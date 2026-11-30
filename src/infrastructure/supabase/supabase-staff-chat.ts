@@ -2,7 +2,9 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { StaffChatConnection, StaffChatListener, StaffChatRepository } from "@/application/ports";
 import type { ChatReads, ChatRole, StaffChatMessage } from "@/domain/staff-chat";
+import type { ReactionEmoji } from "@/domain/reaction";
 import { stickerOf, type StickerId } from "@/domain/sticker";
+import { REACTION_COLUMNS, reactionRowSchema, replaceReaction, toReactions } from "./supabase-reactions";
 import { fail } from "./supabase-repositories";
 
 const CHANNEL = "staff-chat";
@@ -19,11 +21,13 @@ const messageRowSchema = z.object({
   sticker: z.string().nullable(),
   created_at: z.string(),
   author: z.object({ name: z.string().nullable(), role: roleSchema, avatar_url: z.string().nullable() }).nullable(),
+  reactions: z.array(reactionRowSchema),
 });
 
 const readRowSchema = z.object({ last_read_at: z.string(), user: z.object({ role: z.string() }).nullable() });
 
-const MESSAGE_COLUMNS = "id, body, sticker, created_at, author:admin_users(name, role, avatar_url)";
+// Chave explícita: staff_chat_reactions também liga mensagem e usuário.
+const MESSAGE_COLUMNS = `id, body, sticker, created_at, author:admin_users!staff_chat_messages_author_id_fkey(name, role, avatar_url), reactions:staff_chat_reactions(${REACTION_COLUMNS})`;
 
 function toMessage(raw: unknown): StaffChatMessage {
   const row = messageRowSchema.parse(raw);
@@ -33,6 +37,7 @@ function toMessage(raw: unknown): StaffChatMessage {
     sticker: stickerOf(row.sticker)?.id ?? null,
     author: row.author ? { name: row.author.name, role: row.author.role, avatarUrl: row.author.avatar_url } : null,
     createdAt: row.created_at,
+    reactions: toReactions(row.reactions),
   };
 }
 
@@ -71,6 +76,10 @@ export class SupabaseStaffChatRepository implements StaffChatRepository {
   async markRead(): Promise<void> {
     const { error } = await this.client.rpc("mark_staff_chat_read");
     if (error) fail(error);
+  }
+
+  react(messageId: string, emoji: ReactionEmoji | null): Promise<void> {
+    return replaceReaction(this.client, { table: "staff_chat_reactions", column: "message_id" }, messageId, emoji);
   }
 
   connect(role: ChatRole, listener: StaffChatListener): StaffChatConnection {

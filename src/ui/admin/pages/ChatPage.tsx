@@ -1,6 +1,7 @@
 import { CheckCheck, Send } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { listStaffChat, markStaffChatRead, sendStaffChatMessage } from "@/application/chat-use-cases";
+import { reactToStaffChatMessage } from "@/application/reaction-use-cases";
 import type { StaffChatConnection } from "@/application/ports";
 import {
   CHAT_ROLE_NAME,
@@ -12,6 +13,7 @@ import {
   type ChatRole,
   type StaffChatMessage,
 } from "@/domain/staff-chat";
+import { nextReaction, reactionOf, type ReactionEmoji } from "@/domain/reaction";
 import { stickerMessageBody, stickerOf, type Sticker } from "@/domain/sticker";
 import { Button } from "@/ui/components/Button";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
@@ -19,6 +21,7 @@ import { cn } from "@/ui/lib/cn";
 import { useAdminView } from "../admin-view";
 import { LoadingBlock, PageHeader } from "../components/AdminUi";
 import { ConversationExtras, StickerImage } from "../components/ConversationExtras";
+import { MessageReactions } from "../components/MessageReactions";
 import { PersonAvatar } from "../components/PersonAvatar";
 import { useAdminQuery, useMutation, usePolling } from "../hooks";
 import { formatDate, formatRelative } from "../lib/dates";
@@ -71,14 +74,31 @@ function StatusLine({ other, presence, reads }: { other: ChatRole; presence: Cha
   return <span className="text-mist">{lastRead ? `viu o chat ${formatRelative(lastRead)}` : "ainda não abriu o chat"}</span>;
 }
 
-function ChatBubble({ message, own, seen }: { message: StaffChatMessage; own: boolean; seen: boolean }) {
+interface ChatBubbleProps {
+  message: StaffChatMessage;
+  role: ChatRole;
+  own: boolean;
+  seen: boolean;
+  onReact: (messageId: string, emoji: ReactionEmoji | null) => Promise<boolean>;
+}
+
+function ChatBubble({ message, role, own, seen, onReact }: ChatBubbleProps) {
   const sticker = stickerOf(message.sticker);
+  const other = otherChatRole(role);
+  // Toque duplo no balão dá (ou tira) o coração, como no WhatsApp.
+  const heart = () => {
+    window.getSelection()?.removeAllRanges();
+    void onReact(message.id, nextReaction(reactionOf(message.reactions, role), "❤️"));
+  };
   return (
     <li className={cn("flex flex-col", own ? "items-end" : "items-start")}>
       {sticker ? (
-        <StickerImage sticker={sticker} />
+        <div onDoubleClick={heart}>
+          <StickerImage sticker={sticker} />
+        </div>
       ) : (
         <p
+          onDoubleClick={heart}
           className={cn(
             "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap sm:max-w-[70%]",
             own ? "rounded-br-md bg-electric/20 text-white" : "rounded-bl-md border border-line bg-surface text-fog",
@@ -87,6 +107,14 @@ function ChatBubble({ message, own, seen }: { message: StaffChatMessage; own: bo
           {message.body}
         </p>
       )}
+      <MessageReactions
+        reactions={message.reactions}
+        role={role}
+        nameOf={(reaction) => (reaction.role === role ? "Você" : (reaction.name ?? CHAT_ROLE_NAME[other]))}
+        align={own ? "end" : "start"}
+        label={own ? "Curtir a sua mensagem" : `Curtir a mensagem de ${message.author?.name ?? CHAT_ROLE_NAME[other]}`}
+        onReact={(emoji) => onReact(message.id, emoji)}
+      />
       <span className="mt-1 inline-flex items-center gap-1 px-1 text-[0.7rem] text-mist">
         <time dateTime={message.createdAt} title={formatDate(message.createdAt)}>
           {formatRelative(message.createdAt)}
@@ -190,6 +218,10 @@ function ChatScreen({ role }: { role: ChatRole }) {
   const chat = useAdminQuery(listStaffChat, "staff-chat");
   const { run: markRead } = useMutation(markStaffChatRead);
   const send = useMutation(sendStaffChatMessage);
+  const { run: react } = useMutation(async (deps, input: { messageId: string; emoji: ReactionEmoji | null }) => {
+    await reactToStaffChatMessage(deps, input);
+    return true;
+  });
   const sendMessage = send.run;
   const markedFor = useRef<string | null>(null);
   const other = otherChatRole(role);
@@ -230,6 +262,16 @@ function ChatScreen({ role }: { role: ChatRole }) {
     [sendMessage, connection, reload],
   );
 
+  const onReact = useCallback(
+    async (messageId: string, emoji: ReactionEmoji | null) => {
+      const done = (await react({ messageId, emoji })) === true;
+      if (done) connection.current?.announceActivity();
+      reload();
+      return done;
+    },
+    [react, connection, reload],
+  );
+
   const otherAuthor = data?.messages.find((message) => message.author?.role === other)?.author ?? null;
   const lastOwn = data?.messages.filter((message) => message.author?.role === role).at(-1) ?? null;
 
@@ -256,7 +298,16 @@ function ChatScreen({ role }: { role: ChatRole }) {
             <ol aria-label="Mensagens" className="space-y-3">
               {data.messages.map((message) => {
                 const own = message.author?.role === role;
-                return <ChatBubble key={message.id} message={message} own={own} seen={own && message.id === lastOwn?.id && seenByOther(message, role, data.reads)} />;
+                return (
+                  <ChatBubble
+                    key={message.id}
+                    message={message}
+                    role={role}
+                    own={own}
+                    seen={own && message.id === lastOwn?.id && seenByOther(message, role, data.reads)}
+                    onReact={onReact}
+                  />
+                );
               })}
             </ol>
           )}

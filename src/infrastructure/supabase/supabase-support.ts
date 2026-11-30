@@ -27,7 +27,9 @@ import {
   type SupportUpload,
 } from "@/domain/support-ticket";
 import { fail } from "./supabase-repositories";
+import type { ReactionEmoji } from "@/domain/reaction";
 import { stickerOf, type StickerId } from "@/domain/sticker";
+import { REACTION_COLUMNS, reactionRowSchema, replaceReaction, toReactions } from "./supabase-reactions";
 
 const BUCKET = "support";
 /** Tempo do link para ver o anexo. */
@@ -56,7 +58,8 @@ const EXTENSION: Record<string, string> = {
 // O autor vem de admin_users pela chave estrangeira: nome, papel e foto de quem escreveu.
 // No chamado a chave vai explícita: support_ticket_views também liga chamado e usuário.
 const AUTHOR = "author:admin_users(name, role, avatar_url)";
-const REPLY_COLUMNS = `id, body, created_at, reply_to_id, quotes_opening, sticker, ${AUTHOR}`;
+// Chave explícita: support_reply_reactions também liga resposta e usuário.
+const REPLY_COLUMNS = `id, body, created_at, reply_to_id, quotes_opening, sticker, author:admin_users!support_replies_author_id_fkey(name, role, avatar_url), reactions:support_reply_reactions(${REACTION_COLUMNS})`;
 const ATTACHMENT_COLUMNS = "id, reply_id, path, kind, name";
 const EVENT_COLUMNS = `id, from_status, to_status, created_at, ${AUTHOR}`;
 const VIEW_COLUMNS = "seen_at, viewer:admin_users(role)";
@@ -80,6 +83,7 @@ const replyRowSchema = z.object({
   quotes_opening: z.boolean(),
   sticker: z.string().nullable(),
   author: authorSchema,
+  reactions: z.array(reactionRowSchema),
 });
 
 const attachmentRowSchema = z.object({
@@ -152,6 +156,7 @@ function toReply(raw: unknown): SupportReply {
     replyToId: row.quotes_opening ? SUPPORT_OPENING_ID : row.reply_to_id,
     // Figurinha que este painel não conhece (removida do pacote) vira mensagem comum, com o texto "Figurinha …".
     sticker: stickerOf(row.sticker)?.id ?? null,
+    reactions: toReactions(row.reactions),
   };
 }
 
@@ -266,6 +271,10 @@ export class SupabaseSupportTicketRepository implements SupportTicketRepository 
     if (error) failOnMerge(error);
     const reply = toReply(data);
     return { saved: reply, failedUploads: await this.attach(ticketId, reply.id, uploads) };
+  }
+
+  react(replyId: string, emoji: ReactionEmoji | null): Promise<void> {
+    return replaceReaction(this.client, { table: "support_reply_reactions", column: "reply_id" }, replyId, emoji);
   }
 
   async changeStatus(ticketId: string, status: SupportStatus): Promise<void> {
