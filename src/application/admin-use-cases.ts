@@ -1,3 +1,4 @@
+import type { CourseAdminRepository } from "./course-ports";
 import type { AffiliateAdminRepository } from "./affiliate-ports";
 import type { WhatsAppFlow, WhatsAppFlowDraft } from "@/domain/whatsapp-flow";
 import type { Account } from "@/domain/account";
@@ -154,6 +155,8 @@ export interface AdminDeps {
   support: SupportTicketRepository;
   chat: StaffChatRepository;
   access: AccessRepository;
+  /** Área do aluno: curso, alunos e progresso. */
+  course: CourseAdminRepository;
   /** Um leitor por banco conectado: a aba Armazenamento soma todos. */
   storage: readonly StorageUsageReader[];
 }

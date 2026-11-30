@@ -29,6 +29,15 @@ const AffiliateProfilePage = lazy(() => import("@/ui/affiliate/pages/AffiliatePr
 const AffiliateEarningsPage = lazy(() => import("@/ui/affiliate/pages/AffiliateEarningsPage"));
 const AffiliateBalancePage = lazy(() => import("@/ui/affiliate/pages/AffiliateBalancePage"));
 const AffiliateMorePage = lazy(() => import("@/ui/affiliate/pages/AffiliateMorePage"));
+// Área do aluno: login próprio, separado do painel da loja e do painel do afiliado.
+const StudentRoot = lazy(() => import("@/ui/student/StudentLayout").then((module) => ({ default: module.StudentRoot })));
+const StudentProtected = lazy(() => import("@/ui/student/StudentLayout").then((module) => ({ default: module.StudentProtected })));
+const StudentLoginPage = lazy(() => import("@/ui/student/pages/StudentLoginPage"));
+const StudentNewPasswordPage = lazy(() => import("@/ui/student/pages/StudentNewPasswordPage"));
+const StudentSamplesPage = lazy(() => import("@/ui/student/pages/StudentSamplesPage"));
+const StudentHomePage = lazy(() => import("@/ui/student/pages/StudentHomePage"));
+const StudentLessonPage = lazy(() => import("@/ui/student/pages/StudentLessonPage"));
+const StudentProfilePage = lazy(() => import("@/ui/student/pages/StudentProfilePage"));
 const NotFoundPage = lazy(() => import("@/ui/pages/NotFoundPage"));
 
 // Painel em pedaços separados: quem visita a loja não baixa nada dele.
@@ -57,6 +66,7 @@ const UserAccessPage = lazy(() => import("@/ui/admin/pages/UserAccessPage"));
 const UserEditorPage = lazy(() => import("@/ui/admin/pages/UserEditorPage"));
 const SettingsPage = lazy(() => import("@/ui/admin/pages/SettingsPage"));
 const CustomersPage = lazy(() => import("@/ui/admin/pages/CustomersPage"));
+const StudentsAreaPage = lazy(() => import("@/ui/admin/pages/StudentsAreaPage"));
 const CustomerDetailPage = lazy(() => import("@/ui/admin/pages/CustomerDetailPage"));
 const CrmPage = lazy(() => import("@/ui/admin/pages/CrmPage"));
 const LeadEditorPage = lazy(() => import("@/ui/admin/pages/LeadEditorPage"));
@@ -124,6 +134,24 @@ export const router = createBrowserRouter([
     ],
   },
   {
+    path: "aluno",
+    element: <StudentRoot />,
+    errorElement: <RouteErrorPage />,
+    children: [
+      { path: "entrar", element: <StudentLoginPage /> },
+      { path: "nova-senha", element: <StudentNewPasswordPage /> },
+      { path: "amostras", element: <StudentSamplesPage /> },
+      {
+        element: <StudentProtected />,
+        children: [
+          { index: true, element: <StudentHomePage /> },
+          { path: "aula/:id", element: <StudentLessonPage /> },
+          { path: "perfil", element: <StudentProfilePage /> },
+        ],
+      },
+    ],
+  },
+  {
     path: "admin",
     element: <AdminRoot />,
     errorElement: <RouteErrorPage />,
@@ -173,6 +201,7 @@ export const router = createBrowserRouter([
           { path: "cupons/novo", element: <CouponEditorPage /> },
           { path: "cupons/:id", element: <CouponEditorPage /> },
           { path: "lista-de-espera", element: <StockAlertsPage /> },
+          { path: "alunos", element: <StudentsAreaPage /> },
           { path: "parceiros", element: <PartnersPage /> },
           { path: "parceiros/novo", element: <PartnerEditorPage /> },
           { path: "parceiros/:id", element: <PartnerEditorPage /> },

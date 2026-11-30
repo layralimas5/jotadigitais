@@ -1,5 +1,6 @@
 import type { Affiliate } from "@/domain/affiliate";
 import type { AdminUser } from "@/domain/admin-user";
+import type { Student } from "@/domain/course";
 import type { CustomerRecord } from "@/domain/customer";
 import type { EmailAccount, EmailAccountListItem } from "@/domain/email-account";
 import { PreviewReadOnlyError } from "@/domain/errors";
@@ -76,6 +77,14 @@ const maskEmailItem = <T extends EmailAccountListItem | EmailAccount>(item: T): 
 });
 
 const maskEmailAccount = (account: EmailAccount): EmailAccount => ({ ...maskEmailItem(account), password: maskSecret(account.password) });
+
+const maskStudent = (student: Student): Student => ({
+  ...student,
+  name: maskPersonName(student.name),
+  email: maskEmail(student.email) ?? student.email,
+  whatsapp: maskPhone(student.whatsapp),
+  note: maskNote(student.note) ?? "",
+});
 
 const maskUser = (user: AdminUser): AdminUser => ({ ...user, email: maskEmail(user.email) ?? user.email });
 
@@ -174,5 +183,15 @@ export function previewAdminDeps(deps: AdminDeps): AdminDeps {
     },
     images: readOnly(deps.images, {}),
     privacy: readOnly(deps.privacy, { listRequests: each(maskRequest) }),
+    course: readOnly(deps.course, {
+      getSettings: null,
+      listModules: null,
+      listLessons: null,
+      listMaterials: null,
+      materialUrl: null,
+      listAnnouncements: null,
+      listStudents: each(maskStudent),
+      listProgress: null,
+    }),
   };
 }

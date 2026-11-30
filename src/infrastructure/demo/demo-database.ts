@@ -1,4 +1,5 @@
 import type { DemoAffiliateState } from "./demo-affiliates";
+import type { DemoCourseState } from "./demo-course";
 import type { Country } from "@/domain/country";
 import type { WhatsAppFlow } from "@/domain/whatsapp-flow";
 import type { Account } from "@/domain/account";
@@ -92,6 +93,8 @@ export interface DemoState {
   privacyAttempts?: Record<string, string[]>;
   /** Programa de afiliados do modo demonstração (ver demo-affiliates). */
   affiliateProgram?: DemoAffiliateState;
+  /** Área do aluno do modo demonstração (ver demo-course). */
+  courseArea?: DemoCourseState;
 }
 
 function seedState(): DemoState {

@@ -67,6 +67,9 @@ import { PUBLIC_ACCOUNT_COLUMNS } from "@/infrastructure/supabase/rows";
 import { SupabaseAuthService, SupabaseImageStorage } from "@/infrastructure/supabase/supabase-services";
 import { SupabaseSupportTicketRepository } from "@/infrastructure/supabase/supabase-support";
 import { SupabaseStaffChatRepository } from "@/infrastructure/supabase/supabase-staff-chat";
+import { SupabaseCourseAdminRepository, SupabaseStudentPortalService } from "@/infrastructure/supabase/supabase-course";
+import { DemoCourseAdminRepository, DemoStudentPortalService } from "@/infrastructure/demo/demo-course";
+import type { StudentPortalService } from "@/application/course-ports";
 import { SupabaseAccessRepository } from "@/infrastructure/supabase/supabase-access";
 import { SupabaseTagColorRepository } from "@/infrastructure/supabase/supabase-tag-colors";
 import { DemoTagColorRepository } from "@/infrastructure/demo/demo-tag-colors";
@@ -82,12 +85,21 @@ interface Container {
   admin: AdminDeps;
   /** Painel do afiliado (login próprio) e o link de afiliado no site. A aba Parceiros usa `admin.affiliates`. */
   affiliates: Omit<AffiliateDeps, "admin">;
+  /** Área do aluno (login próprio). O painel usa `admin.course`. */
+  students: StudentPortalService;
 }
 
 function supabaseContainer(url: string, anonKey: string): Container {
   // O link de troca de senha do afiliado abre em /afiliado: só o cliente do afiliado lê a sessão que vem nele.
   const onAffiliateArea = typeof window !== "undefined" && window.location.pathname.startsWith("/afiliado");
-  const client = createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !onAffiliateArea } });
+  // O mesmo vale para o aluno: o link de nova senha abre em /aluno e só o cliente do aluno lê a sessão dele.
+  const onStudentArea = typeof window !== "undefined" && window.location.pathname.startsWith("/aluno");
+  const client = createClient(url, anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !onAffiliateArea && !onStudentArea },
+  });
+  const studentClient = createClient(url, anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: onStudentArea, storageKey: "jd-student" },
+  });
   const affiliateClient = createClient(url, anonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: onAffiliateArea, storageKey: "jd-affiliate" },
   });
@@ -152,6 +164,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       support: new SupabaseSupportTicketRepository(client),
       chat: new SupabaseStaffChatRepository(client),
       access: new SupabaseAccessRepository(client),
+      course: new SupabaseCourseAdminRepository(client),
       // Banco novo: acrescente aqui o leitor dele e a aba Armazenamento passa a mostrar os dois.
       storage: [new SupabaseStorageUsageReader(client, backendConfig.supabasePlan)],
     },
@@ -159,6 +172,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       portal: new SupabaseAffiliatePortalService(affiliateClient),
       tracking: new SupabaseAffiliateTrackingService(client),
     },
+    students: new SupabaseStudentPortalService(studentClient),
   };
 }
 
@@ -203,6 +217,7 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     support: new DemoSupportTicketRepository(db, auth),
     chat: new DemoStaffChatRepository(auth),
     access: new DemoAccessRepository(db, users, auth),
+    course: new DemoCourseAdminRepository(db),
     storage: [new DemoStorageUsageReader()],
   };
   return { store, admin };
@@ -217,6 +232,7 @@ function demoContainer(): Container {
     store: { ...store, payments: new DemoPaymentGateway(store.orders), privacy: new DemoPrivacyService(db), coupons: new DemoCouponService(db), stockAlerts: new DemoStockAlertService(db) },
     admin,
     affiliates: { portal: new DemoAffiliatePortalService(db), tracking: new DemoAffiliateTrackingService(db) },
+    students: new DemoStudentPortalService(db),
   };
 }
 
