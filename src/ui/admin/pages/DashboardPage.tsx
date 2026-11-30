@@ -20,6 +20,7 @@ import { BlockHeading } from "../dashboard/StatCard";
 import { TikTokOverview } from "../dashboard/TikTokOverview";
 import { useDashboardPeriod } from "../dashboard/useDashboardPeriod";
 import { RevenueChart3D } from "../finance/RevenueChart3D";
+import { StudentsOverview } from "../students/StudentsOverview";
 import { useAdminQuery } from "../hooks";
 import { useAdminView } from "../admin-view";
 import { EnterPreviewButton } from "../preview/PreviewControls";
@@ -68,6 +69,8 @@ function DashboardContent({ dashboard, period, chartViews, linked, supportPendin
           <CustomersOverview dashboard={dashboard} scope={scope} />
         </Block>
       </div>
+
+      <StudentsOverview linked={linked} />
 
       <Block id="bloco-tiktok" title="Métricas do TikTok" link={linkTo("/admin/contas", "Ver contas")}>
         <TikTokOverview dashboard={dashboard} scope={scope} />
