@@ -1,5 +1,6 @@
 import type { AuthService, StaffChatConnection, StaffChatListener, StaffChatRepository } from "@/application/ports";
 import type { ChatReads, ChatRole, StaffChatMessage } from "@/domain/staff-chat";
+import { withReaction, type ReactionEmoji } from "@/domain/reaction";
 import type { StickerId } from "@/domain/sticker";
 import { newId, simulateLatency } from "./demo-database";
 
@@ -13,7 +14,9 @@ interface DemoChat {
 function readChat(): DemoChat {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as DemoChat | null;
-    return parsed ?? { messages: [], reads: {} };
+    if (!parsed) return { messages: [], reads: {} };
+    // Mensagem salva antes das curtidas chega sem a lista.
+    return { ...parsed, messages: parsed.messages.map((message) => ({ ...message, reactions: message.reactions ?? [] })) };
   } catch (error) {
     console.error("Chat da demonstração ilegível; começando vazio.", error);
     return { messages: [], reads: {} };
@@ -34,7 +37,7 @@ export class DemoStaffChatRepository implements StaffChatRepository {
   async send(body: string, sticker: StickerId | null): Promise<StaffChatMessage> {
     await simulateLatency();
     const author = await this.currentAuthor();
-    const message: StaffChatMessage = { id: newId("chat"), body, sticker, author, createdAt: new Date().toISOString() };
+    const message: StaffChatMessage = { id: newId("chat"), body, sticker, author, createdAt: new Date().toISOString(), reactions: [] };
     const chat = readChat();
     writeChat({ ...chat, messages: [...chat.messages, message] });
     return message;
@@ -44,6 +47,15 @@ export class DemoStaffChatRepository implements StaffChatRepository {
     const { role } = await this.currentAuthor();
     const chat = readChat();
     writeChat({ ...chat, reads: { ...chat.reads, [role]: new Date().toISOString() } });
+  }
+
+  async react(messageId: string, emoji: ReactionEmoji | null): Promise<void> {
+    await simulateLatency();
+    const { role, name } = await this.currentAuthor();
+    const chat = readChat();
+    if (!chat.messages.some((message) => message.id === messageId)) throw new Error("Mensagem não encontrada.");
+    const messages = chat.messages.map((message) => (message.id === messageId ? { ...message, reactions: withReaction(message.reactions, role, name, emoji) } : message));
+    writeChat({ ...chat, messages });
   }
 
   connect(role: ChatRole, listener: StaffChatListener): StaffChatConnection {

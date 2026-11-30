@@ -1,3 +1,4 @@
+import type { MessageReaction } from "./reaction";
 import type { StickerId } from "./sticker";
 
 /** Quem conversa no chat: a desenvolvedora (Lay) e o admin (Jota). */
@@ -16,6 +17,8 @@ export interface StaffChatMessage {
   /** Nulo quando o usuário foi removido do sistema. */
   author: ChatAuthor | null;
   createdAt: string;
+  /** Curtidas: no máximo uma por pessoa. */
+  reactions: MessageReaction[];
 }
 
 /** Última leitura de cada lado: dá o "visto" e as não lidas. */

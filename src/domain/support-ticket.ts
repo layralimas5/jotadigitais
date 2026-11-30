@@ -1,4 +1,5 @@
 import type { AdminRole } from "./admin-user";
+import type { MessageReaction } from "./reaction";
 import type { StickerId } from "./sticker";
 
 /** Onde está o ajuste: no painel (sistema) ou na loja (site). */
@@ -158,6 +159,8 @@ export interface SupportReply {
   replyToId: string | null;
   /** Figurinha enviada no lugar do texto; nula em resposta comum. */
   sticker: StickerId | null;
+  /** Curtidas: no máximo uma por pessoa. */
+  reactions: MessageReaction[];
 }
 
 /** Mensagem citada numa resposta, como aparece no chat. Nula quando a original foi apagada. */

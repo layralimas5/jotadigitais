@@ -1,3 +1,4 @@
+import type { ReactionEmoji } from "@/domain/reaction";
 import type { Coupon, CouponData, CouponPreview } from "@/domain/coupon";
 import type { WhatsAppFlow, WhatsAppFlowDraft } from "@/domain/whatsapp-flow";
 import type { Country } from "@/domain/country";
@@ -492,6 +493,8 @@ export interface StaffChatRepository {
   list(): Promise<{ messages: StaffChatMessage[]; reads: ChatReads }>;
   send(body: string, sticker: StickerId | null): Promise<StaffChatMessage>;
   markRead(): Promise<void>;
+  /** Troca a reação de quem está logado na mensagem; nulo tira. */
+  react(messageId: string, emoji: ReactionEmoji | null): Promise<void>;
   /** Entra no canal em tempo real enquanto o chat está aberto: é isso que faz aparecer "online" para o outro. */
   connect(role: ChatRole, listener: StaffChatListener): StaffChatConnection;
 }
@@ -511,6 +514,8 @@ export interface SupportTicketRepository {
     sticker?: StickerId | null,
   ): Promise<SupportSubmitResult<SupportReply>>;
   changeStatus(ticketId: string, status: SupportStatus): Promise<void>;
+  /** Troca a reação de quem está logado numa resposta; nulo tira. */
+  react(replyId: string, emoji: ReactionEmoji | null): Promise<void>;
   /** Jota ou a desenvolvedora, em chamado ainda não finalizado. */
   changePriority(ticketId: string, priority: SupportPriority): Promise<void>;
   /** Marca que quem está logado abriu o chamado agora. `notify`: a Lay vendo novidade do Jota avisa no sininho dele. */

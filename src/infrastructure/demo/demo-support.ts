@@ -49,6 +49,7 @@ import type { StoredNotification } from "@/domain/notification";
 import type { AdminRole } from "@/domain/admin-user";
 import { newId, simulateLatency, type DemoDatabase } from "./demo-database";
 import { MAX_NOTIFICATIONS, notificationsOf } from "./demo-repositories";
+import { withReaction, type ReactionEmoji } from "@/domain/reaction";
 import type { StickerId } from "@/domain/sticker";
 
 /** Responder avisando e encaminhar no mesmo envio vira um aviso só. */
@@ -76,9 +77,10 @@ function assertUniqueName(labels: readonly SupportLabel[], name: string, exceptI
   if (labels.some((label) => label.id !== exceptId && label.name.trim().toLowerCase() === key)) throw new SupportLabelNameTakenError(name.trim());
 }
 
-/** Chamado salvo antes da checklist, da previsão e do "no ar": os campos novos entram vazios. */
+/** Chamado salvo antes da checklist, da previsão, do "no ar" e das curtidas: os campos novos entram vazios. */
 const withNewFields = (ticket: SupportTicket): SupportTicket => ({
   ...ticket,
+  replies: ticket.replies.map((reply) => ({ ...reply, reactions: reply.reactions ?? [] })),
   checklist: ticket.checklist ?? [],
   dueDate: ticket.dueDate ?? null,
   releasedAt: ticket.releasedAt ?? null,
@@ -149,7 +151,7 @@ export class DemoSupportTicketRepository implements SupportTicketRepository {
     await simulateLatency();
     const author = await this.currentAuthor();
     if (this.db.read().supportTickets?.find((item) => item.id === ticketId)?.mergedInto) throw new SupportMergeError(MERGED_REPLY_MESSAGE);
-    const reply: SupportReply = { id: newId("rep"), body, author, createdAt: new Date().toISOString(), replyToId, sticker };
+    const reply: SupportReply = { id: newId("rep"), body, author, createdAt: new Date().toISOString(), replyToId, sticker, reactions: [] };
     const attachments = this.store(uploads, reply.id);
     this.updateTicket(ticketId, (ticket) => {
       // Igual ao banco: resposta do Jota num chamado que esperava por ele volta para a fila (troca automática, sem autor).
@@ -165,6 +167,17 @@ export class DemoSupportTicketRepository implements SupportTicketRepository {
       };
     });
     return { saved: reply, failedUploads: [] };
+  }
+
+  async react(replyId: string, emoji: ReactionEmoji | null): Promise<void> {
+    await simulateLatency();
+    const author = await this.currentAuthor();
+    const ticketId = this.db.read().supportTickets?.find((ticket) => ticket.replies.some((reply) => reply.id === replyId))?.id;
+    if (!ticketId) throw new SupportTicketNotFoundError();
+    this.updateTicket(ticketId, (ticket) => ({
+      ...ticket,
+      replies: ticket.replies.map((reply) => (reply.id === replyId ? { ...reply, reactions: withReaction(reply.reactions, author.role, author.name, emoji) } : reply)),
+    }));
   }
 
   async changeStatus(ticketId: string, status: SupportStatus): Promise<void> {

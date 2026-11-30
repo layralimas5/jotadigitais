@@ -1,5 +1,5 @@
 import { ArrowLeft, CornerUpLeft, Eye, EyeOff, Hourglass, RefreshCw, Send } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { SUPPORT_TEXT_MAX } from "@/application/schemas";
 import {
@@ -11,6 +11,8 @@ import {
   setSupportTicketVisibility,
   changeSupportPriority,
 } from "@/application/support-use-cases";
+import { reactToSupportReply } from "@/application/reaction-use-cases";
+import type { ReactionEmoji } from "@/domain/reaction";
 import type { AdminRole } from "@/domain/admin-user";
 import {
   canChangeSupportStatus,
@@ -42,6 +44,7 @@ import {
   SUPPORT_OPENING_ID,
   quotedMessageOf,
   type SupportQuote,
+  type SupportReply,
 } from "@/domain/support-ticket";
 import { Button } from "@/ui/components/Button";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
@@ -84,6 +87,7 @@ import { UrgentConfirmDialog } from "../support/UrgentConfirmDialog";
 import { useToast } from "../toast";
 import { stickerMessageBody, stickerOf, type Sticker, type StickerId } from "@/domain/sticker";
 import { ConversationExtras, StickerImage } from "../components/ConversationExtras";
+import { MessageReactions } from "../components/MessageReactions";
 
 const LIST_PATH = "/admin/suporte";
 /** A conversa se atualiza sozinha: a resposta de um aparece para o outro sem recarregar. */
@@ -115,6 +119,8 @@ interface MessageProps {
   highlighted: boolean;
   onReply: () => void;
   onOpenQuote: (id: string) => void;
+  /** Curtidas da resposta; a mensagem que abriu o chamado não tem. */
+  reactions?: ReactNode;
 }
 
 /** Duplo clique no balão também responde; o clique duplo seleciona uma palavra, então a seleção sai. */
@@ -125,7 +131,7 @@ function replyOnDoubleClick(onReply: () => void) {
   };
 }
 
-function Message({ id, author, body, sticker, createdAt, attachments, own, seen, quote, highlighted, onReply, onOpenQuote }: MessageProps) {
+function Message({ id, author, body, sticker, createdAt, attachments, own, seen, quote, highlighted, onReply, onOpenQuote, reactions }: MessageProps) {
   const name = authorNameOf(author);
   return (
     <li id={messageAnchorOf(id)} tabIndex={-1} className={cn("flex scroll-mt-24 gap-3 outline-none", own && "flex-row-reverse")}>
@@ -163,6 +169,7 @@ function Message({ id, author, body, sticker, createdAt, attachments, own, seen,
           <p className="mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-fog">{body}</p>
         )}
         <AttachmentGallery attachments={attachments} />
+        {reactions}
         {seen && <SeenMark {...seen} className="mt-3" />}
       </div>
     </li>
@@ -537,6 +544,30 @@ function useFlash() {
   return { id, show };
 }
 
+/** Curtir uma resposta. Na prévia do "Ver como" só mostra, sem deixar mexer. */
+function ReplyReactions({ reply, role, onChanged }: { reply: SupportReply; role: SupportRole; onChanged: () => void }) {
+  const { previewing } = useAdminView();
+  const { run: react } = useMutation(async (deps, input: { messageId: string; emoji: ReactionEmoji | null }) => {
+    await reactToSupportReply(deps, input);
+    return true;
+  });
+  const name = authorNameOf(reply.author);
+  return (
+    <MessageReactions
+      reactions={reply.reactions}
+      role={role}
+      nameOf={(reaction) => (reaction.role === role ? "Você" : (reaction.name ?? SUPPORT_ROLE_NAME[counterpartOf(role)]))}
+      readOnly={previewing}
+      label={`Curtir a mensagem de ${name}`}
+      onReact={async (emoji) => {
+        const done = (await react({ messageId: reply.id, emoji })) === true;
+        onChanged();
+        return done;
+      }}
+    />
+  );
+}
+
 interface TicketViewProps {
   ticket: SupportTicket;
   labels: readonly SupportLabel[];
@@ -645,6 +676,7 @@ function TicketView({ ticket, labels, role, reload }: TicketViewProps) {
                 attachments={attachmentsOf(item.reply.id)}
                 own={item.reply.author?.role === role}
                 seen={seenOf(item.reply.author?.role, item.reply.createdAt)}
+                reactions={<ReplyReactions reply={item.reply} role={role} onChanged={reload} />}
               />
             ),
           )}
