@@ -47,6 +47,10 @@ const SUPABASE_STUBS = `
     returns bigint language sql as $$
     insert into net.requests (url, body, headers) values (url, body, headers) returning id
   $$;
+  create schema realtime;
+  create table realtime.messages (id bigserial primary key, topic text, payload jsonb);
+  create function realtime.topic() returns text language sql stable as $$ select current_setting('realtime.topic', true) $$;
+  alter table realtime.messages enable row level security;
   create schema storage;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);

@@ -21,6 +21,7 @@ import {
   Users,
   Wallet,
   type LucideIcon,
+  GraduationCap,
   MessagesSquare,
 } from "lucide-react";
 import { matchPath } from "react-router-dom";
@@ -50,6 +51,7 @@ export const SETTINGS_PATH = "/admin/configuracoes";
 export const SUPPORT_PATH = "/admin/suporte";
 export const CHAT_PATH = "/admin/chat";
 export const WHATSAPP_PATH = "/admin/whatsapp";
+export const STUDENTS_PATH = "/admin/alunos";
 
 const EVERYONE: readonly AdminRole[] = ["admin", "developer"];
 /** Telas pessoais (perfil, senha): todo mundo que entra, inclusive o ajudante. */
@@ -90,6 +92,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: STOCK_ALERTS_PATH, label: "Lista de espera", icon: BellRing, inBottomNav: false, description: "Quem pediu aviso de conta nova", roles: STORE, area: "customers" },
       { to: "/admin/parceiros", label: "Parceiros", icon: Handshake, inBottomNav: false, description: "Fornecedores e comissões", roles: STORE, area: "partners" },
       { to: "/admin/crm", label: "CRM", icon: SquareKanban, inBottomNav: false, description: "Leads até fechar", roles: STORE, area: "crm" },
+      { to: STUDENTS_PATH, label: "Alunos", icon: GraduationCap, inBottomNav: false, description: "Área do aluno: aulas, alunos e progresso", roles: EVERYONE },
       { to: WHATSAPP_PATH, label: "WhatsApp", icon: MessageCircle, inBottomNav: true, description: "Conversas, fluxos da IA e entrega automática", roles: STORE, area: "automation" },
     ],
   },
