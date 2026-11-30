@@ -80,7 +80,7 @@ function CourseContent({ data, readOnly, onChanged }: { data: CourseAdminData; r
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="space-y-5">
       {readOnly ? (
         <ReadOnlyNotice />
       ) : (
@@ -96,7 +96,7 @@ function CourseContent({ data, readOnly, onChanged }: { data: CourseAdminData; r
           description="Comece criando um módulo (ex.: Comece por aqui). Depois coloque as aulas dentro dele, com o link do vídeo."
         />
       ) : (
-        <ol className="grid gap-4">
+        <ol className="grid gap-4 xl:grid-cols-2 xl:items-start">
           {data.modules.map((module, index) => (
             <ModuleCard
               key={module.id}

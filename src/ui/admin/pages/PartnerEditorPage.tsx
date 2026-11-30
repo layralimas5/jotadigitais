@@ -251,7 +251,7 @@ function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; on
         />
       </div>
 
-      <form noValidate onSubmit={onSubmit} aria-busy={save.pending} className={cn("mt-6 grid gap-6", summary ? "lg:grid-cols-[1fr_18rem] lg:items-start" : "max-w-3xl")}>
+      <form noValidate onSubmit={onSubmit} aria-busy={save.pending} className={cn("mt-6 grid gap-6", summary && "lg:grid-cols-[1fr_18rem] lg:items-start")}>
         <div className="space-y-5">
           <FormSection title="Dados">
             <TextField

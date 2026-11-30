@@ -50,7 +50,7 @@ function PermissionsForm({ user, currentEmail, reload }: { user: AdminUser; curr
   };
 
   return (
-    <form noValidate onSubmit={onSubmit} aria-busy={save.pending} className="grid max-w-3xl grid-cols-1 gap-6">
+    <form noValidate onSubmit={onSubmit} aria-busy={save.pending} className="grid grid-cols-1 gap-6">
       <AccessFields value={access} onChange={setAccess} error={error} />
       <FormFooter
         submitLabel="Salvar o que pode fazer"
@@ -65,7 +65,7 @@ function PermissionsForm({ user, currentEmail, reload }: { user: AdminUser; curr
 }
 
 function Notice({ children }: { children: string }) {
-  return <p className="mt-6 max-w-3xl rounded-2xl border border-line bg-surface/60 px-4 py-3 text-sm text-fog">{children}</p>;
+  return <p className="mt-6 rounded-2xl border border-line bg-surface/60 px-4 py-3 text-sm text-fog">{children}</p>;
 }
 
 interface RecordProps {

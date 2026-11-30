@@ -68,7 +68,7 @@ function AccessForm({ user, role, isYou, reload, onSend }: AccessFormProps) {
         <AccessProfileForm user={user} viewerRole={role} reload={reload} onSend={onSend} onCancel={() => navigate(ACCESS_PATH)} />
       </div>
 
-      <section aria-labelledby="sessao" className="mt-6 max-w-3xl space-y-4 rounded-3xl border border-line bg-surface/60 p-5 sm:p-6">
+      <section aria-labelledby="sessao" className="mt-6 space-y-4 rounded-3xl border border-line bg-surface/60 p-5 sm:p-6">
         <h2 id="sessao" className="font-display text-base font-semibold text-white">
           Sessões e segurança
         </h2>

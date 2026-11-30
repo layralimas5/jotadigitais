@@ -111,13 +111,13 @@ export default function WhatsAppPage() {
       <div hidden={tab !== "ia"}>
         {opened.has("ia") && <AiSetupPanel enabledOverride={aiFromBar?.enabled ?? null} onSaved={setAiFromForm} />}
       </div>
-      <div hidden={tab !== "entrega"} className="max-w-[68rem]">
+      <div hidden={tab !== "entrega"} className="mx-auto max-w-[68rem]">
         {opened.has("entrega") && <WhatsAppDeliveryPanel />}
       </div>
-      <div hidden={tab !== "mensagens"} className="max-w-[68rem] space-y-6">
+      <div hidden={tab !== "mensagens"} className="space-y-6">
         {opened.has("mensagens") && <MessageTemplatesPanel />}
       </div>
-      <div hidden={tab !== "relatorio"} className="max-w-[68rem]">
+      <div hidden={tab !== "relatorio"}>
         {opened.has("relatorio") && <WhatsAppReportPanel mode={mode} />}
       </div>
     </div>

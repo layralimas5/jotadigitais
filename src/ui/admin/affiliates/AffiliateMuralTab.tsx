@@ -105,7 +105,7 @@ export function AffiliateMuralTab() {
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="space-y-5">
       {editing === null ? (
         <Button onClick={() => setEditing("new")}>
           <Plus aria-hidden className="size-4" /> Novo recado
@@ -120,7 +120,7 @@ export function AffiliateMuralTab() {
         <EmptyState title="Mural vazio" description="Use o mural para avisar os afiliados de contas novas, campanhas e mudanças nas regras." />
       )}
       {announcements.status === "success" && announcements.data.length > 0 && (
-        <ul className="grid gap-3">
+        <ul className="grid gap-3 lg:grid-cols-2 lg:items-start">
           {announcements.data.map((item) => (
             <li key={item.id} className="rounded-3xl border border-line bg-surface/60 p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
