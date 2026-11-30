@@ -94,7 +94,7 @@ export function CourseMuralTab() {
   const announcements = course.status === "success" ? course.data.announcements : [];
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="space-y-5">
       {readOnly ? (
         <ReadOnlyNotice />
       ) : editing === null ? (
@@ -111,7 +111,7 @@ export function CourseMuralTab() {
         <EmptyState title="Mural vazio" description="Use o mural para avisar os alunos de aula nova, live marcada ou mudança no curso." />
       )}
       {announcements.length > 0 && (
-        <ul className="grid gap-3">
+        <ul className="grid gap-3 lg:grid-cols-2 lg:items-start">
           {announcements.map((item) => (
             <li key={item.id} className="rounded-3xl border border-line bg-surface/60 p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">

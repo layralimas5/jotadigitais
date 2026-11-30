@@ -56,6 +56,8 @@ const FORM_ROUTES = [
   "/admin/suporte/:id",
   "/admin/parceiros/afiliados/:id",
   "/admin/acessos/afiliados/:id",
+  "/admin/cupons/:id",
+  "/admin/emails/:id",
 ];
 
 /** Mesmo ponto do `md:` do Tailwind, onde o menu lateral aparece. */

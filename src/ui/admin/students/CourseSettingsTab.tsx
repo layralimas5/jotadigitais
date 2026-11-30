@@ -1,6 +1,9 @@
 import { Copy, ExternalLink } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { courseSettingsSchema, saveCourseSettings } from "@/application/course-use-cases";
+import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  courseSettingsSchema,
+  saveCourseSettings,
+} from "@/application/course-use-cases";
 import { fieldErrorsOf } from "@/application/schemas";
 import type { CourseSettings } from "@/domain/course";
 import { Button } from "@/ui/components/Button";
@@ -11,16 +14,30 @@ import { TextAreaField } from "../components/FormControls";
 import { useCopy } from "../emails/use-copy";
 import { useMutation } from "../hooks";
 import { useToast } from "../toast";
-import { AccessDaysField, accessDaysOf, accessDaysValueOf, type AccessDaysValue } from "./AccessDaysField";
+import {
+  AccessDaysField,
+  accessDaysOf,
+  accessDaysValueOf,
+  type AccessDaysValue,
+} from "./AccessDaysField";
 import { IconButton, ReadOnlyNotice } from "./StudentsUi";
 import { useCourseAdmin, useReadOnly } from "./use-course-admin";
 
 export const STUDENT_LOGIN_PATH = "/aluno/entrar";
 export const STUDENT_SAMPLES_PATH = "/aluno/amostras";
 
-export const studentLoginUrl = () => `${window.location.origin}${STUDENT_LOGIN_PATH}`;
+export const studentLoginUrl = () =>
+  `${window.location.origin}${STUDENT_LOGIN_PATH}`;
 
-function LinkRow({ label, description, path }: { label: string; description: string; path: string }) {
+function LinkRow({
+  label,
+  description,
+  path,
+}: {
+  label: string;
+  description: string;
+  path: string;
+}) {
   const copy = useCopy();
   const url = `${window.location.origin}${path}`;
   return (
@@ -30,7 +47,11 @@ function LinkRow({ label, description, path }: { label: string; description: str
         <p className="truncate text-xs text-mist">{url}</p>
         <p className="mt-0.5 text-xs text-mist">{description}</p>
       </div>
-      <IconButton icon={Copy} label={`Copiar o link: ${label}`} onClick={() => void copy(url, "Link copiado.")} />
+      <IconButton
+        icon={Copy}
+        label={`Copiar o link: ${label}`}
+        onClick={() => void copy(url, "Link copiado.")}
+      />
       <a
         href={path}
         target="_blank"
@@ -59,7 +80,20 @@ const valuesOf = (settings: CourseSettings): FormValues => ({
   access: accessDaysValueOf(settings.defaultAccessDays),
 });
 
-function SettingsForm({ settings, readOnly, onSaved }: { settings: CourseSettings; readOnly: boolean; onSaved: () => void }) {
+interface SettingsFormProps {
+  settings: CourseSettings;
+  readOnly: boolean;
+  onSaved: () => void;
+  /** Fica na coluna da direita, acima do prazo, para a tela larga não sobrar vazia. */
+  aside: ReactNode;
+}
+
+function SettingsForm({
+  settings,
+  readOnly,
+  onSaved,
+  aside,
+}: SettingsFormProps) {
   const toast = useToast();
   const [values, setValues] = useState<FormValues>(() => valuesOf(settings));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -67,7 +101,12 @@ function SettingsForm({ settings, readOnly, onSaved }: { settings: CourseSetting
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const raw = { title: values.title, welcomeTitle: values.welcomeTitle, welcomeMessage: values.welcomeMessage, defaultAccessDays: accessDaysOf(values.access) };
+    const raw = {
+      title: values.title,
+      welcomeTitle: values.welcomeTitle,
+      welcomeMessage: values.welcomeMessage,
+      defaultAccessDays: accessDaysOf(values.access),
+    };
     const result = courseSettingsSchema.safeParse(raw);
     setErrors(result.success ? {} : fieldErrorsOf(result.error));
     if (!result.success) return;
@@ -77,8 +116,16 @@ function SettingsForm({ settings, readOnly, onSaved }: { settings: CourseSetting
   };
 
   return (
-    <form noValidate onSubmit={onSubmit} aria-busy={save.pending} className="space-y-6">
-      <FormSection title="Boas-vindas" description="Aparecem no topo da área do aluno e na tela de login.">
+    <form
+      noValidate
+      onSubmit={onSubmit}
+      aria-busy={save.pending}
+      className="grid gap-6 xl:grid-cols-2 xl:items-start"
+    >
+      <FormSection
+        title="Boas-vindas"
+        description="Aparecem no topo da área do aluno e na tela de login."
+      >
         <div className="space-y-4">
           <TextField
             label="Nome da área do aluno"
@@ -86,7 +133,9 @@ function SettingsForm({ settings, readOnly, onSaved }: { settings: CourseSetting
             maxLength={80}
             disabled={readOnly}
             value={values.title}
-            onChange={(event) => setValues({ ...values, title: event.target.value })}
+            onChange={(event) =>
+              setValues({ ...values, title: event.target.value })
+            }
             error={errors.title}
           />
           <TextField
@@ -95,33 +144,47 @@ function SettingsForm({ settings, readOnly, onSaved }: { settings: CourseSetting
             maxLength={120}
             disabled={readOnly}
             value={values.welcomeTitle}
-            onChange={(event) => setValues({ ...values, welcomeTitle: event.target.value })}
+            onChange={(event) =>
+              setValues({ ...values, welcomeTitle: event.target.value })
+            }
             error={errors.welcomeTitle}
           />
           <TextAreaField
             label="Mensagem de boas-vindas"
             name="welcomeMessage"
-            rows={4}
+            rows={6}
             maxLength={4000}
             disabled={readOnly}
             value={values.welcomeMessage}
-            onChange={(event) => setValues({ ...values, welcomeMessage: event.target.value })}
+            onChange={(event) =>
+              setValues({ ...values, welcomeMessage: event.target.value })
+            }
             error={errors.welcomeMessage}
           />
         </div>
       </FormSection>
-      <FormSection title="Prazo de acesso" description="Vem marcado quando você libera um aluno. Dá para mudar na hora, aluno por aluno.">
-        <AccessDaysField
-          legend="Prazo padrão"
-          name="defaultAccess"
-          value={values.access}
-          onChange={(access) => !readOnly && setValues({ ...values, access })}
-          error={errors.defaultAccessDays}
-        />
-      </FormSection>
-      {save.error && <InlineError message={save.error.message} />}
+      <div className="grid gap-6">
+        {aside}
+        <FormSection
+          title="Prazo de acesso"
+          description="Vem marcado quando você libera um aluno. Dá para mudar na hora, aluno por aluno."
+        >
+          <AccessDaysField
+            legend="Prazo padrão"
+            name="defaultAccess"
+            value={values.access}
+            onChange={(access) => !readOnly && setValues({ ...values, access })}
+            error={errors.defaultAccessDays}
+          />
+        </FormSection>
+      </div>
+      {save.error && (
+        <div className="xl:col-span-2">
+          <InlineError message={save.error.message} />
+        </div>
+      )}
       {!readOnly && (
-        <div className="flex justify-end">
+        <div className="flex justify-end xl:col-span-2">
           <Button type="submit" disabled={save.pending}>
             {save.pending ? "Salvando…" : "Salvar configurações"}
           </Button>
@@ -131,25 +194,63 @@ function SettingsForm({ settings, readOnly, onSaved }: { settings: CourseSetting
   );
 }
 
+function StudentLinks() {
+  return (
+    <section
+      aria-labelledby="student-links"
+      className="rounded-3xl border border-line bg-surface/60 p-5 sm:p-6"
+    >
+      <h2
+        id="student-links"
+        className="font-display text-base font-semibold text-white"
+      >
+        Links da área do aluno
+      </h2>
+      <p className="mt-1 text-xs text-mist">
+        Mande para os alunos pelo WhatsApp ou coloque na bio.
+      </p>
+      <ul className="mt-5 grid gap-2">
+        <LinkRow
+          label="Login do aluno"
+          description="Onde o aluno entra com o e-mail e a senha."
+          path={STUDENT_LOGIN_PATH}
+        />
+        <LinkRow
+          label="Aulas de amostra"
+          description="Abre para qualquer pessoa: só as aulas marcadas como amostra."
+          path={STUDENT_SAMPLES_PATH}
+        />
+      </ul>
+    </section>
+  );
+}
+
 /** Nome, boas-vindas, prazo padrão e os links para mandar aos alunos. */
 export function CourseSettingsTab() {
   const readOnly = useReadOnly();
   const course = useCourseAdmin();
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       {readOnly && <ReadOnlyNotice />}
-      <section aria-labelledby="student-links" className="rounded-3xl border border-line bg-surface/60 p-4 sm:p-5">
-        <h2 id="student-links" className="font-semibold text-white">
-          Links da área do aluno
-        </h2>
-        <ul className="mt-3 grid gap-2">
-          <LinkRow label="Login do aluno" description="Onde o aluno entra com o e-mail e a senha." path={STUDENT_LOGIN_PATH} />
-          <LinkRow label="Aulas de amostra" description="Abre para qualquer pessoa: só as aulas marcadas como amostra." path={STUDENT_SAMPLES_PATH} />
-        </ul>
-      </section>
-      {course.status === "loading" && <LoadingBlock />}
-      {course.status === "error" && <ErrorState message={course.error.message} onRetry={course.reload} />}
-      {course.status === "success" && <SettingsForm settings={course.data.settings} readOnly={readOnly} onSaved={course.reload} />}
+      {course.status === "success" ? (
+        <SettingsForm
+          settings={course.data.settings}
+          readOnly={readOnly}
+          onSaved={course.reload}
+          aside={<StudentLinks />}
+        />
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
+          {course.status === "loading" && <LoadingBlock />}
+          {course.status === "error" && (
+            <ErrorState
+              message={course.error.message}
+              onRetry={course.reload}
+            />
+          )}
+          <StudentLinks />
+        </div>
+      )}
     </div>
   );
 }
