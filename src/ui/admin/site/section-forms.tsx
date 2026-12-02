@@ -324,7 +324,7 @@ const CheckoutPageForm: Form<"checkoutPage"> = (props) => {
       {copy("monetizedTitle", "Confirmação de conta monetizada sem Shop: título", 90)}
       {copy("monetizedNotice", "Confirmação de conta monetizada sem Shop: explicação", 500, {
         multiline: true,
-        hint: "Abre ao finalizar a compra de conta de TikTok monetizada que não tem TikTok Shop. O pedido só é registrado depois que o cliente confirma.",
+        hint: "Abre ao finalizar a compra de conta de TikTok monetizada que não tem TikTok Shop. O pedido só é registrado depois que o cliente confirma. Quanto mais curto, menor o card.",
       })}
       {copy("monetizedConfirm", "Confirmação de conta monetizada: botão de confirmar", 50)}
       {copy("monetizedShopButton", "Confirmação de conta monetizada: botão para ver contas com Shop", 50)}
