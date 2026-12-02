@@ -509,11 +509,10 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     foreignTitle: "Conta de fora do Brasil ({pais}). Leia antes de comprar",
     foreignNotice:
       "País da conta: {pais}. Se você não mora nesse país, mesmo morando no Brasil, precisa ter antes um proxy com IP desse país e um emulador (celular virtual) para usar sem bloqueio. Sem isso, a rede pode limitar ou bloquear a conta. Ficou com dúvida? Fale com a gente no WhatsApp antes de pagar.",
-    monetizedTitle: "Confira antes de pagar: é uma conta monetizada, sem TikTok Shop",
-    monetizedNotice:
-      "Conta monetizada é a que já recebe dinheiro do TikTok pelas visualizações dos vídeos (Programa de Recompensas para Criadores). Ela não tem o TikTok Shop: não dá para vender produtos como afiliada por ela. Se você quer vender produtos no TikTok, escolha uma conta com TikTok Shop.",
-    monetizedConfirm: "Entendi, quero a conta monetizada",
-    monetizedShopButton: "Quero uma conta com TikTok Shop",
+    monetizedTitle: "Essa conta não tem TikTok Shop",
+    monetizedNotice: "Ela recebe do TikTok pelas visualizações, mas não vende produtos.",
+    monetizedConfirm: "Entendi, quero essa",
+    monetizedShopButton: "Ver contas com Shop",
   },
   partnerPage: {
     eyebrow: "Seja parceiro",
