@@ -56,18 +56,18 @@ export function AccountKindsGuide({ className }: { className?: string }) {
         <HelpCircle aria-hidden className="size-4" />
         <span {...editable("catalogPage.guideButton")}>{copy.guideButton}</span>
       </button>
-      <Modal open={open} title={copy.guideTitle} description={copy.guideIntro} onClose={close} placement="center">
-        <dl className="space-y-3">
+      <Modal open={open} title={copy.guideTitle} description={copy.guideIntro} onClose={close} placement="center" size="compact">
+        <dl className="divide-y divide-line">
           {kinds.map((kind) => (
-            <div key={kind.label} className="rounded-2xl border border-line-strong bg-white/[0.03] p-4">
+            <div key={kind.label} className="py-2.5 first:pt-0 last:pb-0">
               <dt className="text-sm font-semibold text-white">{kind.label}</dt>
-              <dd {...editable(kind.path)} className="mt-1 text-sm leading-relaxed text-fog">
+              <dd {...editable(kind.path)} className="mt-0.5 text-[0.8125rem] leading-snug text-fog">
                 {kind.text}
               </dd>
             </div>
           ))}
         </dl>
-        <Button type="button" className="mt-5 w-full" onClick={close}>
+        <Button type="button" className="mt-4 w-full" onClick={close}>
           {copy.guideClose}
         </Button>
       </Modal>
