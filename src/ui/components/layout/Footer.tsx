@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { COMPANY } from "@/domain/company";
 import { useCookieConsent } from "@/ui/components/cookies/CookieConsentProvider";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { useStoreSettings } from "@/ui/hooks/useStoreSettings";
@@ -120,9 +121,14 @@ export function Footer() {
 
       <div className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs leading-relaxed text-mist sm:gap-3 sm:px-6 sm:py-6 md:flex-row md:items-center md:justify-between">
-          <p>
-            © {year} Jota Digitais. <span {...editable("footer.disclaimer")}>{footer.disclaimer}</span>
-          </p>
+          <div className="space-y-1">
+            <p>
+              © {year} Jota Digitais. <span {...editable("footer.disclaimer")}>{footer.disclaimer}</span>
+            </p>
+            <p>
+              {COMPANY.legalName}, CNPJ {COMPANY.cnpj}
+            </p>
+          </div>
           {/* Crédito de quem desenvolveu: fixo no código, sem campo no painel e sem link. */}
           <p>
             Desenvolvido por <span className="text-fog">Layra Lima</span>
