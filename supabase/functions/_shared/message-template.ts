@@ -6,6 +6,7 @@ export const MESSAGE_TEMPLATE_KEYS = [
   "customer_hello",
   "account_offer",
   "community_post",
+  "device_line",
 ] as const;
 
 export type MessageTemplateKey = (typeof MESSAGE_TEMPLATE_KEYS)[number];
@@ -68,6 +69,11 @@ export const MESSAGE_TEMPLATE_INFO: Record<MessageTemplateKey, { title: string; 
     when: "Anunciar conta nova no grupo da comunidade no WhatsApp",
     variables: ["conta", "rede", "detalhes", "valor", "link", "loja"],
   },
+  device_line: {
+    title: "Aparelho na entrega",
+    when: "Vai no fim do \"Conta entregue\" quando a conta tem aparelho marcado na ficha",
+    variables: ["dispositivo"],
+  },
 };
 
 export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
@@ -110,6 +116,7 @@ export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
     "",
     "Unidade única: comprou, sai da vitrine. {loja}",
   ].join("\n"),
+  device_line: "Está em nosso aparelho, para nossa confirmação: *{dispositivo}*.",
 };
 
 export const MAX_TEMPLATE_LENGTH = 1000;
@@ -144,9 +151,6 @@ type OptionalVariable = (typeof OPTIONAL_VARIABLES)[number];
 
 const usesVariable = (text: string, name: OptionalVariable) => text.includes(`{${name}}`);
 
-/** Vai no fim da entrega quando a conta tem aparelho marcado e a mensagem não usa `{dispositivo}` em outro lugar. */
-export const DEVICE_LINE = "Está em nosso aparelho, para nossa confirmação: *{dispositivo}*.";
-
 export interface DeliveryLoginValues {
   email: { email: string; password: string | null } | null;
   profile: { username: string | null; password: string | null } | null;
@@ -155,9 +159,15 @@ export interface DeliveryLoginValues {
 /**
  * Modelo de entrega com o login da conta. Linha com variável de login ou aparelho sem valor (e-mail, senha, usuário,
  * senha do perfil ou aparelho não anotados) sai da mensagem, para não chegar "{senha}" ao cliente. Modelo antigo, sem
- * nenhuma variável de login, ganha o e-mail e a senha no final; sem `{dispositivo}`, ganha a linha do aparelho.
+ * nenhuma variável de login, ganha o e-mail e a senha no final; sem `{dispositivo}`, ganha a linha do aparelho
+ * (`deviceLine`: o modelo "Aparelho na entrega", que o Jota edita em WhatsApp > Mensagens).
  */
-export function fillDeliveryTemplate(body: string, values: TemplateValues, login: DeliveryLoginValues): string {
+export function fillDeliveryTemplate(
+  body: string,
+  values: TemplateValues,
+  login: DeliveryLoginValues,
+  deviceLine: string = DEFAULT_MESSAGE_TEMPLATES.device_line,
+): string {
   const optionalValues: Record<OptionalVariable, string | undefined> = {
     email: login.email?.email,
     senha: login.email?.password ?? undefined,
@@ -165,7 +175,7 @@ export function fillDeliveryTemplate(body: string, values: TemplateValues, login
     senha_perfil: login.profile?.password ?? undefined,
     dispositivo: values.dispositivo,
   };
-  const withDevice = optionalValues.dispositivo && !usesVariable(body, "dispositivo") ? `${body}\n\n${DEVICE_LINE}` : body;
+  const withDevice = optionalValues.dispositivo && !usesVariable(body, "dispositivo") ? `${body}\n\n${deviceLine}` : body;
   const lines = withDevice.split("\n").filter((line) => OPTIONAL_VARIABLES.every((name) => !usesVariable(line, name) || optionalValues[name] !== undefined));
   const filled = fillTemplate(lines.join("\n"), { ...values, ...optionalValues }).replace(/\n{3,}/g, "\n\n").trim();
   const access = login.email;
