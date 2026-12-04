@@ -20,6 +20,7 @@ import { BlockHeading } from "../dashboard/StatCard";
 import { TikTokOverview } from "../dashboard/TikTokOverview";
 import { useDashboardPeriod } from "../dashboard/useDashboardPeriod";
 import { RevenueChart3D } from "../finance/RevenueChart3D";
+import { StockProfitOverview } from "../dashboard/StockProfitOverview";
 import { StudentsOverview } from "../students/StudentsOverview";
 import { useAdminQuery } from "../hooks";
 import { useAdminView } from "../admin-view";
@@ -69,6 +70,10 @@ function DashboardContent({ dashboard, period, chartViews, linked, supportPendin
           <CustomersOverview dashboard={dashboard} scope={scope} />
         </Block>
       </div>
+
+      <Block id="bloco-lucro" title="Lucro previsto do estoque" link={linkTo("/admin/contas", "Ver contas")}>
+        <StockProfitOverview report={dashboard.stockProfit} />
+      </Block>
 
       <StudentsOverview linked={linked} />
 

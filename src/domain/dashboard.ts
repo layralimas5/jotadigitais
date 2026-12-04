@@ -9,6 +9,7 @@ import { summarizePartners, type Partner } from "./partner";
 import { PLATFORMS, type Platform } from "./platform";
 import { deliveredAtOf, finalizedSales } from "./sale";
 import { countStockByCategory, type StockCount } from "./stock";
+import { stockProfitReport, type StockProfitReport } from "./stock-profit";
 import { alertsReadyToNotify, type StockAlert } from "./stock-alert";
 
 export interface DashboardSource {
@@ -87,6 +88,8 @@ export interface Dashboard {
   accounts: AccountStatusCount;
   stock: StockByPlatform[];
   stockValue: Cents;
+  /** Lucro previsto se tudo o que não foi vendido sair pelo preço de hoje, por tipo de conta. */
+  stockProfit: StockProfitReport;
   tiktok: TikTokMetrics;
   customers: CustomerMetrics;
   recentOrders: Order[];
@@ -173,6 +176,7 @@ export function buildDashboard(source: DashboardSource, period: DashboardPeriod,
       reserved: accounts.filter((account) => account.platform === platform && account.status === "reserved").length,
     })),
     stockValue: available.reduce((sum, account) => sum + account.price, 0),
+    stockProfit: stockProfitReport(accounts, source.expenses, partners),
     tiktok: tiktokMetrics(accounts, orders, range),
     customers: customerMetrics(source, range),
     recentOrders: [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, RECENT_ORDERS),
