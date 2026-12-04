@@ -50,7 +50,7 @@ const MODE_LABEL: Record<MessageMode, string> = {
 function useShareMessage(account: Account, name: string, mode: MessageMode, buyer: Order | null, access: DeliveryLogin) {
   const templates = useMessageTemplates();
   const generated = useMemo(() => {
-    if (mode === "buyer" && buyer) return buyerMessage(templates, buyer, access);
+    if (mode === "buyer" && buyer) return buyerMessage(templates, buyer, access, account.device);
     if (mode === "community") {
       return fillTemplate(templates.community_post, offerValuesOf(account, { recipientName: "", siteUrl: siteConfig.url, storeName: siteConfig.name }));
     }

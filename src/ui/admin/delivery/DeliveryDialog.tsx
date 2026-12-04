@@ -1,3 +1,4 @@
+import type { AccountDevice } from "@/domain/account-device";
 import { Check, Copy, MessageCircle, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -88,12 +89,14 @@ interface DeliveryFormProps {
   login: DeliveryLogin;
   /** Tipo da conta vendida: abre com a mensagem desse tipo, se o Jota salvou uma. */
   accountKind: DescriptionKind | null;
+  /** Aparelho marcado na ficha da conta: entra na mensagem sozinho. */
+  device: AccountDevice | null;
   messages: ReturnType<typeof useDeliveryMessages>;
   titleId: string;
   onClose: () => void;
 }
 
-function DeliveryForm({ order, login, accountKind, messages, titleId, onClose }: DeliveryFormProps) {
+function DeliveryForm({ order, login, accountKind, device, messages, titleId, onClose }: DeliveryFormProps) {
   const { options } = messages;
   const [selected, setSelected] = useState<MessageChoice>(
     () => options.find((item) => accountKind !== null && item.accountKind === accountKind)?.choice ?? "default",
@@ -109,7 +112,7 @@ function DeliveryForm({ order, login, accountKind, messages, titleId, onClose }:
 
   const option: MessageOption = options.find((item) => item.choice === selected) ?? options[0]!;
   const body = draft ?? oneOff ?? option.body;
-  const text = deliveryMessage(body, order, login);
+  const text = deliveryMessage(body, order, login, device);
   const missing = missingLoginOf(body, login);
   const phone = order.customer.whatsapp;
 
@@ -272,8 +275,9 @@ function DeliveryContent({ order, titleId, onClose }: { order: Order; titleId: s
   if (messages.loadError) return <ErrorState message={messages.loadError.message} onRetry={messages.retry} />;
   if (login.status === "error") return <ErrorState message="Não deu para buscar o login da conta." onRetry={login.reload} />;
   // Sem a ficha da conta (apagada ou erro ao buscar), abre com a padrão.
-  const accountKind = account.status === "success" && account.data ? descriptionKindOf(account.data) : null;
-  return <DeliveryForm order={order} login={login.data} accountKind={accountKind} messages={messages} titleId={titleId} onClose={onClose} />;
+  const saved = account.status === "success" ? account.data : null;
+  const accountKind = saved ? descriptionKindOf(saved) : null;
+  return <DeliveryForm order={order} login={login.data} accountKind={accountKind} device={saved?.device ?? null} messages={messages} titleId={titleId} onClose={onClose} />;
 }
 
 /**

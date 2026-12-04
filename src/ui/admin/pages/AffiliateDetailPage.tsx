@@ -21,6 +21,7 @@ import { CommissionList } from "@/ui/components/affiliate/CommissionList";
 import { Button, ButtonLink } from "@/ui/components/Button";
 import { TextField } from "@/ui/components/form/Fields";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
+import { RemoveAffiliateSection } from "../affiliates/RemoveAffiliateSection";
 import { AffiliateRulesSection, AssignOrderSection, OwnCommissionSection, PayoutSection, ReferralLinksSection } from "../affiliates/AffiliateDetailSections";
 import { FormSection, InlineError, LoadingBlock, PageHeader } from "../components/AdminUi";
 import { affiliatePreviewPath } from "../affiliates/AffiliatePreviewRoot";
@@ -313,6 +314,7 @@ function AffiliateDetailView({ detail, reload, backPath }: { detail: AffiliateDe
           <AffiliateRulesSection detail={detail} onChanged={reload} />
           <CouponSection detail={detail} onSaved={reload} />
           <AssignOrderSection detail={detail} onAssigned={reload} />
+          <RemoveAffiliateSection detail={detail} backPath={backPath} />
         </div>
       </div>
 
