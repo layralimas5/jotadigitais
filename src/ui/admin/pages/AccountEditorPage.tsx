@@ -1,4 +1,3 @@
-import { ACCOUNT_DEVICES, ACCOUNT_DEVICE_LABEL, isAccountDevice } from "@/domain/account-device";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -23,6 +22,7 @@ import { AccountCard } from "@/ui/components/account/AccountCard";
 import { TextField } from "@/ui/components/form/Fields";
 import { PlatformGlyph } from "@/ui/components/PlatformGlyph";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
+import { AccountDeviceField } from "../accounts/AccountDeviceField";
 import { FormSection, LoadingBlock, PageHeader } from "../components/AdminUi";
 import {
   AccountAccessSection,
@@ -67,7 +67,6 @@ import { useToast } from "../toast";
 import { useViewAccess } from "../admin-view";
 
 const STATUS_OPTIONS = ACCOUNT_STATUSES.map((value) => ({ value, label: ACCOUNT_STATUS_LABEL[value] }));
-const DEVICE_OPTIONS = [{ value: "", label: "Não informar" }, ...ACCOUNT_DEVICES.map((value) => ({ value, label: ACCOUNT_DEVICE_LABEL[value] }))];
 const platformOption = (value: Platform) => ({
   value,
   label: PLATFORM_LABEL[value],
@@ -517,14 +516,7 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
               />
               <SelectField label="Status" name="status" value={values.status} options={STATUS_OPTIONS} onChange={(event) => set("status", event.target.value as AccountStatus)} />
               <TextField label="Anunciada em" name="listedAt" type="date" value={values.listedAt} onChange={(event) => set("listedAt", event.target.value)} error={errors.listedAt} />
-              <SelectField
-                label="Aparelho da conta"
-                name="device"
-                value={values.device ?? ""}
-                options={DEVICE_OPTIONS}
-                onChange={(event) => set("device", isAccountDevice(event.target.value) ? event.target.value : null)}
-                hint="Marcado, vai sozinho na mensagem de entrega para quem comprar."
-              />
+              <AccountDeviceField value={values.device} onChange={(device) => set("device", device)} />
             </div>
             <PartnerField value={values.partnerId} onChange={(partnerId) => set("partnerId", partnerId)} />
           </FormSection>

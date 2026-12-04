@@ -597,6 +597,7 @@ export const messageTemplatesSchema = z.object({
   customer_hello: templateBody,
   account_offer: templateBody,
   community_post: templateBody,
+  device_line: templateBody,
 });
 
 // ---------------------------------------------------------------------------

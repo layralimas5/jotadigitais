@@ -27,15 +27,15 @@ export function orderMessage(templates: MessageTemplates, order: Order, login: D
  */
 export function buyerMessage(templates: MessageTemplates, order: Order, login: DeliveryLogin = EMPTY_DELIVERY_LOGIN, device: AccountDevice | null = null): string {
   if (order.status === "awaiting_payment") return fillTemplate(templates.order_received, orderValuesOf(order));
-  return deliveryMessage(templates.order_delivered, order, login, device);
+  return deliveryMessage(templates.order_delivered, order, login, device, templates.device_line);
 }
 
 /**
  * Mensagem de entrega (a padrão ou uma salva) com o e-mail e o login do perfil, para mandar depois do pagamento.
- * Com o aparelho marcado na ficha da conta, leva também a linha de confirmação do aparelho.
+ * Com o aparelho marcado na ficha da conta, leva também a linha do aparelho (modelo "Aparelho na entrega").
  */
-export function deliveryMessage(body: string, order: Order, login: DeliveryLogin, device: AccountDevice | null = null): string {
-  return fillDeliveryTemplate(body, { ...orderValuesOf(order), dispositivo: deviceLabelOf(device) }, login);
+export function deliveryMessage(body: string, order: Order, login: DeliveryLogin, device: AccountDevice | null = null, deviceLine?: string): string {
+  return fillDeliveryTemplate(body, { ...orderValuesOf(order), dispositivo: deviceLabelOf(device) }, login, deviceLine);
 }
 
 const orderValuesOf = (order: Order) => ({
