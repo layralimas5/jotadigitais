@@ -5,6 +5,7 @@ import type { LeadSource } from "@/domain/lead";
 import { formatCentsInput, parseMoneyToCents, type Cents } from "@/domain/money";
 import { checkSplit, type PaymentPlan } from "@/domain/payment";
 import { formatInternationalInput, normalizeWhatsapp } from "@/domain/whatsapp-number";
+import { forgetSavedCheckout, loadSavedCheckout, saveCheckout, type SavedCheckout } from "@/ui/lib/saved-checkout";
 
 /** Primeiro nível da escolha: Pix, um cartão ou dividir em duas partes. */
 export type PaymentChoice = "pix" | "card" | "split";
@@ -100,9 +101,32 @@ function validate(values: CheckoutValues, total: Cents, defaultSource: LeadSourc
   return result.success && !errors.firstPart && !errors.whatsappConfirm ? { data: result.data, errors } : { data: null, errors };
 }
 
-/** Checkout numa tela só com validação zod; depois da primeira tentativa, cada campo é revalidado enquanto a pessoa corrige. */
+/** Dados guardados de uma compra anterior: o WhatsApp já foi conferido naquela vez. */
+const valuesFrom = (saved: SavedCheckout | null, total: Cents): CheckoutValues => ({
+  ...INITIAL_VALUES,
+  firstPart: halfOf(total),
+  ...(saved && { ...saved, whatsappConfirm: saved.whatsapp }),
+});
+
+const savedOf = (values: CheckoutValues): SavedCheckout => ({
+  name: values.name,
+  whatsapp: values.whatsapp,
+  abroad: values.abroad,
+  document: values.document,
+  source: values.source,
+  referredBy: values.referredBy,
+  paymentChoice: values.paymentChoice,
+});
+
+/**
+ * Checkout numa tela só com validação zod; depois da primeira tentativa, cada campo é revalidado enquanto a pessoa corrige.
+ * Com "Lembrar meus dados" marcado, a próxima compra neste aparelho já abre preenchida.
+ */
 export function useCheckoutForm(total: Cents, onValid: (data: CheckoutData) => void, defaultSource: LeadSource | null = null) {
-  const [values, setValues] = useState<CheckoutValues>(() => ({ ...INITIAL_VALUES, firstPart: halfOf(total) }));
+  const [saved] = useState(loadSavedCheckout);
+  const [prefilled, setPrefilled] = useState(saved !== null);
+  const [remember, setRemember] = useState(true);
+  const [values, setValues] = useState<CheckoutValues>(() => valuesFrom(saved, total));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitted, setSubmitted] = useState(false);
 
@@ -119,6 +143,21 @@ export function useCheckoutForm(total: Cents, onValid: (data: CheckoutData) => v
     if (submitted) setErrors(validate(next, total, defaultSource).errors);
   };
 
+  /** Outra pessoa no mesmo aparelho: apaga o que estava guardado e limpa o formulário. */
+  const forgetSaved = () => {
+    forgetSavedCheckout();
+    setPrefilled(false);
+    setValues(valuesFrom(null, total));
+    setErrors({});
+    setSubmitted(false);
+  };
+
+  /** Pedido registrado: guarda (ou apaga) os dados conforme a escolha do cliente. */
+  const persistChoice = () => {
+    if (remember) saveCheckout(savedOf(values));
+    else forgetSavedCheckout();
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitted(true);
@@ -132,5 +171,5 @@ export function useCheckoutForm(total: Cents, onValid: (data: CheckoutData) => v
     if (first) event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
   };
 
-  return { values, errors, setField, setAbroad, handleSubmit };
+  return { values, errors, setField, setAbroad, handleSubmit, prefilled, remember, setRemember, forgetSaved, persistChoice };
 }
