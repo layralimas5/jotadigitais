@@ -1,5 +1,6 @@
 import { FLOW_LIMITS, FLOW_NAME_MAX, flowProblems, type FlowEdge, type FlowNode } from "@/domain/whatsapp-flow";
 import { z } from "zod";
+import { ACCOUNT_DEVICES } from "@/domain/account-device";
 import { DESCRIPTION_KINDS, DESCRIPTION_TEMPLATE_MAX, type DescriptionKind } from "@/domain/account-description";
 import { normalizePermissions, STAFF_PERMISSIONS } from "@/domain/admin-user";
 import {
@@ -336,6 +337,8 @@ export const accountBaseSchema = z.object({
   mockup: accountMockupSchema,
   specs: accountSpecsSchema,
   tags: accountTagsSchema,
+  // Contas de antes do aparelho (e o banco antes da migration) chegam sem: valem como não informado.
+  device: z.enum(ACCOUNT_DEVICES).nullable().default(null),
 });
 
 /** Mesma regra da checagem `accounts_compare_at_price` no banco: o valor riscado é maior que o preço. */

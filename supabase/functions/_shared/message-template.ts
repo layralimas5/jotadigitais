@@ -25,6 +25,7 @@ export const TEMPLATE_VARIABLES = [
   "senha",
   "usuario",
   "senha_perfil",
+  "dispositivo",
 ] as const;
 
 export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
@@ -45,7 +46,7 @@ export const MESSAGE_TEMPLATE_INFO: Record<MessageTemplateKey, { title: string; 
   order_delivered: {
     title: "Conta entregue",
     when: "Pedido pago ou entregue: leva o e-mail e o login do perfil",
-    variables: ["nome", "pedido", "conta", "rede", "email", "senha", "usuario", "senha_perfil", "loja"],
+    variables: ["nome", "pedido", "conta", "rede", "email", "senha", "usuario", "senha_perfil", "dispositivo", "loja"],
   },
   crm_follow_up: {
     title: "Retorno do CRM",
@@ -132,12 +133,19 @@ export const VARIABLE_LABEL: Record<TemplateVariable, string> = {
   senha: "Senha do e-mail",
   usuario: "Usuário do perfil",
   senha_perfil: "Senha do perfil",
+  dispositivo: "Aparelho da conta (iPhone ou Android)",
 };
 
 const LOGIN_VARIABLES = ["email", "senha", "usuario", "senha_perfil"] as const;
-type LoginVariable = (typeof LOGIN_VARIABLES)[number];
 
-const usesVariable = (text: string, name: LoginVariable) => text.includes(`{${name}}`);
+/** Variáveis que podem faltar: a linha que usa uma delas sem valor sai da mensagem. */
+const OPTIONAL_VARIABLES = [...LOGIN_VARIABLES, "dispositivo"] as const;
+type OptionalVariable = (typeof OPTIONAL_VARIABLES)[number];
+
+const usesVariable = (text: string, name: OptionalVariable) => text.includes(`{${name}}`);
+
+/** Vai no fim da entrega quando a conta tem aparelho marcado e a mensagem não usa `{dispositivo}` em outro lugar. */
+export const DEVICE_LINE = "Está em nosso aparelho, para nossa confirmação: *{dispositivo}*.";
 
 export interface DeliveryLoginValues {
   email: { email: string; password: string | null } | null;
@@ -145,19 +153,21 @@ export interface DeliveryLoginValues {
 }
 
 /**
- * Modelo de entrega com o login da conta. Linha com variável de login sem valor (e-mail, senha, usuário ou senha do
- * perfil não anotados) sai da mensagem, para não chegar "{senha}" ao cliente. Modelo antigo, sem nenhuma variável de
- * login, ganha o e-mail e a senha no final.
+ * Modelo de entrega com o login da conta. Linha com variável de login ou aparelho sem valor (e-mail, senha, usuário,
+ * senha do perfil ou aparelho não anotados) sai da mensagem, para não chegar "{senha}" ao cliente. Modelo antigo, sem
+ * nenhuma variável de login, ganha o e-mail e a senha no final; sem `{dispositivo}`, ganha a linha do aparelho.
  */
 export function fillDeliveryTemplate(body: string, values: TemplateValues, login: DeliveryLoginValues): string {
-  const loginValues: Record<LoginVariable, string | undefined> = {
+  const optionalValues: Record<OptionalVariable, string | undefined> = {
     email: login.email?.email,
     senha: login.email?.password ?? undefined,
     usuario: login.profile?.username ?? undefined,
     senha_perfil: login.profile?.password ?? undefined,
+    dispositivo: values.dispositivo,
   };
-  const lines = body.split("\n").filter((line) => LOGIN_VARIABLES.every((name) => !usesVariable(line, name) || loginValues[name] !== undefined));
-  const filled = fillTemplate(lines.join("\n"), { ...values, ...loginValues }).replace(/\n{3,}/g, "\n\n").trim();
+  const withDevice = optionalValues.dispositivo && !usesVariable(body, "dispositivo") ? `${body}\n\n${DEVICE_LINE}` : body;
+  const lines = withDevice.split("\n").filter((line) => OPTIONAL_VARIABLES.every((name) => !usesVariable(line, name) || optionalValues[name] !== undefined));
+  const filled = fillTemplate(lines.join("\n"), { ...values, ...optionalValues }).replace(/\n{3,}/g, "\n\n").trim();
   const access = login.email;
   if (!access || LOGIN_VARIABLES.some((name) => usesVariable(body, name))) return filled;
   const block = [`*E-mail:* ${access.email}`, access.password ? `*Senha:* ${access.password}` : null].filter(Boolean).join("\n");

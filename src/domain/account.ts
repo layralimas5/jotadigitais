@@ -1,3 +1,4 @@
+import type { AccountDevice } from "./account-device";
 import type { Cents } from "./money";
 import type { Platform } from "./platform";
 
@@ -93,6 +94,8 @@ export interface AccountBase {
   specs: AccountSpec[] | null;
   /** Etiquetas que o Jota cria (ex.: "Nicho quente", "Pronta pra live"). Aparecem no card e na página da conta. */
   tags: string[];
+  /** Aparelho em que a conta está logada: vai na mensagem de entrega. Nulo = não informado. */
+  device: AccountDevice | null;
 }
 
 /** Desconto da oferta em porcentagem inteira (550 → 499 = 9%). Nulo quando a conta não está em oferta. */

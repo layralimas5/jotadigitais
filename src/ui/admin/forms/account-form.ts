@@ -1,3 +1,4 @@
+import type { AccountDevice } from "@/domain/account-device";
 import { useState } from "react";
 import { accountDataSchema, fieldErrorsOf } from "@/application/schemas";
 import { discountPercentOf, shopTierOf, slugify, type Account, type AccountData, type AccountSpec, type AccountStatus, type FacebookKind, type ShopTier } from "@/domain/account";
@@ -54,6 +55,8 @@ export interface AccountFormValues {
   /** Ficha técnica escrita para esta conta; nula = automática. */
   specs: AccountSpec[] | null;
   tags: string[];
+  /** iPhone ou Android em que a conta está logada; nulo = não informado. */
+  device: AccountDevice | null;
 }
 
 export type AccountFormErrors = Record<string, string>;
@@ -97,6 +100,7 @@ export function emptyAccountForm(): AccountFormValues {
     mockupPosts: [],
     specs: null,
     tags: [],
+    device: null,
   };
 }
 
@@ -139,6 +143,7 @@ export function fromAccount(account: Account): AccountFormValues {
     mockupPosts: account.mockup?.posts ?? [],
     specs: account.specs ?? null,
     tags: account.tags ?? [],
+    device: account.device ?? null,
   };
   switch (account.platform) {
     case "tiktok":
@@ -236,6 +241,7 @@ export function toRawAccount(values: AccountFormValues) {
     mockup: { bio: values.mockupBio || null, coverUrl: values.mockupCoverUrl || null, posts: values.mockupPosts },
     specs: values.specs,
     tags: values.tags,
+    device: values.device,
   };
 }
 

@@ -4,12 +4,12 @@ import type { StoredNotification } from "@/domain/notification";
 import type { Testimonial } from "@/domain/testimonial";
 import type { DistributiveOmit } from "@/shared/types";
 
-type SeedAccount = DistributiveOmit<Account, "country" | "countryName" | "reservedUntil" | "description" | "images" | "avatarUrl" | "partnerId" | "profileUrl" | "statsSyncedAt" | "mockup" | "specs" | "tags" | "compareAtPrice"> & {
+type SeedAccount = DistributiveOmit<Account, "country" | "countryName" | "reservedUntil" | "description" | "images" | "avatarUrl" | "partnerId" | "profileUrl" | "statsSyncedAt" | "mockup" | "specs" | "tags" | "compareAtPrice" | "device"> & {
   compareAtPrice?: number | null;
 };
 
 function account(seed: SeedAccount): Account {
-  return { country: DEFAULT_COUNTRY, countryName: "Brasil", description: null, avatarUrl: null, images: [], reservedUntil: null, partnerId: null, profileUrl: null, statsSyncedAt: null, mockup: EMPTY_MOCKUP, specs: null, tags: [], compareAtPrice: null, ...seed };
+  return { country: DEFAULT_COUNTRY, countryName: "Brasil", description: null, avatarUrl: null, images: [], reservedUntil: null, partnerId: null, profileUrl: null, statsSyncedAt: null, mockup: EMPTY_MOCKUP, specs: null, tags: [], compareAtPrice: null, device: null, ...seed };
 }
 
 /** Estoque de demonstração com perfis fictícios. Só aparece quando o Supabase não está configurado. */
