@@ -21,6 +21,7 @@ import { isShownInStorefront } from "@/domain/storefront";
 import { CheckoutPaymentStep } from "@/ui/sections/checkout/CheckoutPaymentStep";
 import { CheckoutProfileFields, useCheckoutSources } from "@/ui/sections/checkout/CheckoutProfileFields";
 import { MonetizedConfirmDialog } from "@/ui/sections/checkout/MonetizedConfirmDialog";
+import { PrefilledNotice, RememberDataField } from "@/ui/sections/checkout/SavedCheckoutControls";
 import { OrderSummary, subtotalOf } from "@/ui/sections/checkout/OrderSummary";
 
 interface CheckoutFormProps {
@@ -46,6 +47,7 @@ function CheckoutForm({ accounts, coupon, preview, onPlaced }: CheckoutFormProps
     const accountIds = accounts.map((account) => account.id);
     const placed = await placeOrder.submit(accountIds, { ...data, couponCode: coupon.code });
     if (!placed) return;
+    persistChoice();
     savePendingOrder({ code: placed.order.code, expiresAt: placed.order.expiresAt });
     navigate(`/pedido/${placed.order.code}`, { replace: true });
     onPlaced?.(accountIds);
@@ -65,13 +67,19 @@ function CheckoutForm({ accounts, coupon, preview, onPlaced }: CheckoutFormProps
     setAwaitingConfirmation(null);
     if (data) void register(data);
   };
-  const { values, errors, setField, setAbroad, handleSubmit } = useCheckoutForm(coupon.total, onValid, defaultSource);
+  const { values, errors, setField, setAbroad, handleSubmit, prefilled, remember, setRemember, forgetSaved, persistChoice } = useCheckoutForm(
+    coupon.total,
+    onValid,
+    defaultSource,
+  );
   const pixEnabled = acceptsPix(useStoreSettings());
 
   return (
     <form noValidate onSubmit={handleSubmit} className="space-y-8 sm:space-y-10" aria-busy={submitting}>
+      {prefilled && !preview && <PrefilledNotice onForget={forgetSaved} />}
       <CheckoutProfileFields accounts={accounts} values={values} errors={errors} setField={setField} setAbroad={setAbroad} />
       <CheckoutPaymentStep total={coupon.total} pixEnabled={pixEnabled} values={values} errors={errors} setField={setField} />
+      {!preview && <RememberDataField checked={remember} onChange={setRemember} />}
 
       {placeOrder.state.status === "error" && (
         <p role="alert" className="rounded-2xl border border-alert/30 bg-alert/[0.07] p-4 text-sm text-white">
