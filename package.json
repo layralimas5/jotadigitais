@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "db:test": "node scripts/db-test.mjs",
     "db:test:students": "node scripts/db-test-students.mjs",
+    "db:test:referrals": "node scripts/db-test-referrals.mjs",
     "test:referral": "node scripts/referral-match-check.ts"
   },
   "dependencies": {
