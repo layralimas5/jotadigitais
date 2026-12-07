@@ -191,6 +191,22 @@ export class DemoAccountRepository implements AccountRepository, AdminAccountRep
       for (const order of state.orders) if (order.accountId === id) order.accountId = null;
     });
   }
+
+  async deleteTag(tag: string): Promise<number> {
+    await simulateLatency();
+    const target = tag.trim().replace(/\s+/g, " ").toLowerCase();
+    return this.db.write((state) => {
+      let changed = 0;
+      for (const account of state.accounts) {
+        const kept = account.tags.filter((current) => current.toLowerCase() !== target);
+        if (kept.length === account.tags.length) continue;
+        account.tags = kept;
+        changed += 1;
+      }
+      if (state.tagColors) delete state.tagColors[`tag:${target}`];
+      return changed;
+    });
+  }
 }
 
 /** Espelha a tabela `countries`: lista de fábrica mais o que o painel criar. */
