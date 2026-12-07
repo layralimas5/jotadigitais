@@ -321,6 +321,14 @@ export class CountryTakenError extends Error {
   }
 }
 
+/** A tabela de preços já tem uma faixa do mesmo tipo com o mesmo mínimo de seguidores. */
+export class PricingTierTakenError extends Error {
+  constructor() {
+    super("Já existe uma faixa desse tipo com esse mínimo de seguidores. Edite a que já existe.");
+    this.name = "PricingTierTakenError";
+  }
+}
+
 export class CouponCodeTakenError extends Error {
   constructor(code: string) {
     super(`Já existe um cupom com o código ${code}. Escolha outro.`);

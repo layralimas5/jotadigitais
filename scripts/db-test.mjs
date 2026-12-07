@@ -82,6 +82,9 @@ async function main() {
     insert into auth.sessions (id, user_id, ip) values ('${SESSION_OF[ADMIN_ID]}', '${ADMIN_ID}', '203.0.113.1'), ('${SESSION_OF[STRANGER_ID]}', '${STRANGER_ID}', null);
   `);
 
+  // Só depende dos usuários: roda cedo, antes das checagens de pedido.
+  await pricingRuleChecks();
+
   console.log("\ncontas");
   const created = await as("authenticated", ADMIN_ID, () =>
     db.query(
@@ -2717,6 +2720,42 @@ async function tagColorChecks() {
   await asAdmin(() => db.query(`delete from public.account_tag_colors where tag_key = 'fixed:shop-full'`));
   const left = await db.query(`select count(*)::int as n from public.account_tag_colors`);
   check(left.rows[0].n === 1, "tirar a cor apaga só a linha da tag");
+}
+
+async function pricingRuleChecks() {
+  console.log("\ntabela de preços das contas");
+  const asAdmin = (fn) => as("authenticated", ADMIN_ID, fn);
+  const insert = (platform, category, minFollowers, priceCents) =>
+    db.query(
+      `insert into public.account_pricing_rules (platform, category, min_followers, price_cents) values ($1, $2, $3, $4) returning id, active`,
+      [platform, category, minFollowers, priceCents],
+    );
+
+  const pilot = await asAdmin(() => insert("tiktok", "shop_pilot", 1000, 42000));
+  await asAdmin(() => insert("tiktok", "shop_full", 2000, 52000));
+  check(pilot.rows[0].active === true, "admin cadastra faixa e ela nasce ligada");
+
+  check(await rejects(() => as("anon", null, () => db.query(`select id from public.account_pricing_rules`)), /permission denied/), "visitante não lê a tabela de preços");
+  check(await rejects(() => as("anon", null, () => insert("tiktok", "shop_full", 3000, 60000)), /permission denied|row-level security/), "visitante não grava faixa");
+  const strangerRead = await as("authenticated", STRANGER_ID, () => db.query(`select id from public.account_pricing_rules`));
+  check(strangerRead.rows.length === 0, "usuário sem acesso a Contas não lê a tabela");
+  check(
+    await rejects(() => as("authenticated", STRANGER_ID, () => insert("tiktok", "shop_full", 3000, 60000)), /row-level security/),
+    "usuário sem acesso a Contas não grava faixa",
+  );
+
+  check(await rejects(() => asAdmin(() => insert("tiktok", "shop_pilot", 1000, 45000)), /account_pricing_rules_unique_tier/), "faixa repetida (mesmo tipo e mínimo) é recusada");
+  check(await rejects(() => asAdmin(() => insert("instagram", "shop_full", 500, 10000)), /account_pricing_rules_platform_category/), "tipo de outra rede é recusado");
+  check(await rejects(() => asAdmin(() => insert("youtube", "youtube", -1, 10000)), /account_pricing_rules_min_followers/), "mínimo negativo é recusado");
+  check(await rejects(() => asAdmin(() => insert("youtube", "youtube", 1000, 0)), /account_pricing_rules_price/), "preço zero é recusado");
+
+  const toggled = await asAdmin(() =>
+    db.query(`update public.account_pricing_rules set active = false where id = $1 returning active`, [pilot.rows[0].id]),
+  );
+  check(toggled.rows[0]?.active === false, "admin desliga a faixa");
+  await asAdmin(() => db.query(`delete from public.account_pricing_rules`));
+  const left = await db.query(`select count(*)::int as n from public.account_pricing_rules`);
+  check(left.rows[0].n === 0, "admin apaga as faixas");
 }
 
 const AFFILIATE_A = "00000000-0000-0000-0000-0000000af001";

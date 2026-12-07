@@ -75,6 +75,8 @@ import { SupabaseTagColorRepository } from "@/infrastructure/supabase/supabase-t
 import { DemoTagColorRepository } from "@/infrastructure/demo/demo-tag-colors";
 import { DemoStockAlertRepository, DemoStockAlertService } from "@/infrastructure/demo/demo-stock-alerts";
 import { SupabaseStockAlertRepository, SupabaseStockAlertService } from "@/infrastructure/supabase/supabase-stock-alerts";
+import { SupabaseAccountPricingRepository } from "@/infrastructure/supabase/supabase-account-pricing";
+import { DemoAccountPricingRepository } from "@/infrastructure/demo/demo-account-pricing";
 import { backendConfig, defaultStoreSettings } from "./config";
 
 export type BackendMode = "supabase" | "demo";
@@ -153,6 +155,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       coupons: new SupabaseCouponRepository(client),
       affiliates: new SupabaseAffiliateAdminRepository(client),
       stockAlerts: new SupabaseStockAlertRepository(client),
+      pricingRules: new SupabaseAccountPricingRepository(client),
       countries,
       users: new SupabaseAdminUserRepository(client),
       profiles: new SupabaseProfileLookupService(client),
@@ -207,6 +210,7 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     coupons: new DemoCouponRepository(db),
     affiliates: new DemoAffiliateAdminRepository(db),
     stockAlerts: new DemoStockAlertRepository(db),
+    pricingRules: new DemoAccountPricingRepository(db),
     users,
     profiles: new DevServerProfileLookupService(),
     notifications: new DemoNotificationRepository(db),

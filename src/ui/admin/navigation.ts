@@ -64,6 +64,9 @@ export const FINALIZED_PATH = "/admin/finalizados";
 export const ACCESS_PATH = "/admin/acessos";
 export const NEW_ACCESS_PATH = `${ACCESS_PATH}/novo`;
 
+/** Tabela de preços das contas: fica dentro de Contas e segue a mesma permissão. */
+export const PRICING_PATH = "/admin/contas/precos";
+
 /** Quem pediu no site para ser avisado quando chegar conta nova. */
 export const STOCK_ALERTS_PATH = "/admin/lista-de-espera";
 

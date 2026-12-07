@@ -44,6 +44,7 @@ import { AccountTagsField } from "../accounts/AccountTagsField";
 import { CountryField } from "../accounts/CountryField";
 import { ProfileImport } from "../accounts/ProfileImport";
 import { ShareAccountDialog } from "../accounts/ShareAccountDialog";
+import { TablePriceHint, useTablePrice } from "../accounts/TablePriceHint";
 import { ANNOUNCE_STATE_KEY } from "../accounts/announce";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { SegmentedField, SelectField, TextAreaField, ToggleField } from "../components/FormControls";
@@ -334,6 +335,7 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
   const toast = useToast();
   const form = useAccountForm(account ? fromAccount(account) : emptyAccountForm());
   const { values, errors, set } = form;
+  const tablePrice = useTablePrice({ values, autoFill: account === null, setPrice: (price) => set("price", price) });
   const [sharing, setSharing] = useState(false);
   const showAccess = initialAccess !== undefined;
   const [accessStart] = useState(() => accessFormOf(initialAccess ?? null));
@@ -503,8 +505,7 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
 
           <FormSection title="Venda">
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Valor da conta (R$)" name="price" inputMode="decimal" placeholder="550,00" value={values.price} onChange={(event) => set("price", event.target.value)} error={errors.price} />
-              <TextField
+              <TextField label="Valor da conta (R$)" name="price" inputMode="decimal" placeholder="550,00" value={values.price} onChange={(event) => set("price", event.target.value)} error={errors.price} />              <TextField
                 label="Valor com desconto (opcional)"
                 name="salePrice"
                 inputMode="decimal"
@@ -514,6 +515,9 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
                 error={errors.salePrice}
                 hint={offerHintOf(values) ?? "Preenchido, o valor da conta aparece riscado e o cliente paga o com desconto."}
               />
+              <div className="sm:col-span-2">
+                <TablePriceHint values={values} rules={tablePrice.rules} match={tablePrice.match} onApply={(price) => set("price", price)} />
+              </div>
               <SelectField label="Status" name="status" value={values.status} options={STATUS_OPTIONS} onChange={(event) => set("status", event.target.value as AccountStatus)} />
               <TextField label="Anunciada em" name="listedAt" type="date" value={values.listedAt} onChange={(event) => set("listedAt", event.target.value)} error={errors.listedAt} />
               <AccountDeviceField value={values.device} onChange={(device) => set("device", device)} />

@@ -3,13 +3,14 @@ import type { AffiliateAdminRepository } from "./affiliate-ports";
 import type { WhatsAppFlow, WhatsAppFlowDraft } from "@/domain/whatsapp-flow";
 import type { Account } from "@/domain/account";
 import type { StockAlert } from "@/domain/stock-alert";
+import { hasDuplicateTier, sortPricingRules, type AccountPricingRule } from "@/domain/account-pricing";
 import { sameEmail, type AdminUser } from "@/domain/admin-user";
 import { groupCustomers, withoutHidden, type CustomerRecord, type CustomerSummary } from "@/domain/customer";
 import type { Coupon } from "@/domain/coupon";
 import { sortCountries, type Country } from "@/domain/country";
 import type { DashboardSource } from "@/domain/dashboard";
 import { accessOf, type AccountAccess, type EmailAccount, type EmailAccountListItem } from "@/domain/email-account";
-import { CannotChangeAccessError, CannotRemoveAdminUserError, InvalidTransitionError, NoReferralPayoutDueError, PartnerNotFoundError } from "@/domain/errors";
+import { CannotChangeAccessError, CannotRemoveAdminUserError, InvalidTransitionError, NoReferralPayoutDueError, PartnerNotFoundError, PricingTierTakenError } from "@/domain/errors";
 import { REFERRAL_PAYOUT_POINTS } from "@/domain/referral";
 import { ACCOUNT_EXPENSE_CATEGORY, accountBalanceOf, type AccountBalance, type Expense, type Revenue } from "@/domain/finance";
 import type { Cents } from "@/domain/money";
@@ -52,6 +53,7 @@ import type {
   AdminCustomerRepository,
   AdminCouponRepository,
   AdminStockAlertRepository,
+  AdminAccountPricingRepository,
   AdminCountryRepository,
   AdminDeliveryMessageRepository,
   AdminEmailAccountRepository,
@@ -114,6 +116,7 @@ import {
   signInSchema,
   siteContentSchema,
   tagColorSchema,
+  accountPricingRuleSchema,
   legalPublishSchema,
   soldTotalSchema,
   storeSettingsSchema,
@@ -144,6 +147,8 @@ export interface AdminDeps {
   coupons: AdminCouponRepository;
   affiliates: AffiliateAdminRepository;
   stockAlerts: AdminStockAlertRepository;
+  /** Tabela de preços das contas: sugere o preço na ficha. */
+  pricingRules: AdminAccountPricingRepository;
   countries: AdminCountryRepository;
   users: AdminUserRepository;
   profiles: ProfileLookupService;
@@ -846,4 +851,29 @@ export async function publishLegalDocuments(deps: AdminDeps, raw: unknown): Prom
 
 export function uploadImage(deps: AdminDeps, image: PreparedImage, folder: MediaFolder): Promise<UploadedImage> {
   return deps.images.upload(image, folder);
+}
+
+export function listPricingRules(deps: AdminDeps): Promise<AccountPricingRule[]> {
+  return deps.pricingRules.listAll().then(sortPricingRules);
+}
+
+/** Cria (id nulo) ou altera uma faixa da tabela de preços. Recusa faixa repetida (mesmo tipo e mesmo mínimo). */
+export async function savePricingRule(deps: AdminDeps, id: string | null, raw: unknown): Promise<AccountPricingRule> {
+  const data = parseOrThrow(accountPricingRuleSchema, raw);
+  const current = await deps.pricingRules.listAll();
+  if (hasDuplicateTier(current, data, id)) {
+    const { message } = new PricingTierTakenError();
+    throw new ValidationError(message, { minFollowers: message });
+  }
+  return id ? deps.pricingRules.update(id, data) : deps.pricingRules.create(data);
+}
+
+/** Liga ou desliga uma faixa sem mexer no resto. */
+export function setPricingRuleActive(deps: AdminDeps, rule: AccountPricingRule, active: boolean): Promise<AccountPricingRule> {
+  const { category, minFollowers, price } = rule;
+  return deps.pricingRules.update(rule.id, { category, minFollowers, price, active });
+}
+
+export function removePricingRule(deps: AdminDeps, id: string): Promise<void> {
+  return deps.pricingRules.remove(id);
 }

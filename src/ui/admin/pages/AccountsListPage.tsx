@@ -1,5 +1,5 @@
 import { PreviousPrice } from "@/ui/components/account/PreviousPrice";
-import { BadgeDollarSign, ChevronDown, ExternalLink, MessageCircle, Plus, Search } from "lucide-react";
+import { BadgeDollarSign, ChevronDown, ExternalLink, MessageCircle, Plus, Search, Tags } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { normalizeSearch } from "@/application/catalog";
@@ -26,6 +26,7 @@ import { useAdminQuery, useMutation } from "../hooks";
 import { useBulkDelete, type Noun } from "../lib/use-bulk-delete";
 import { useSelection, type Selection } from "../lib/use-selection";
 import { useToast } from "../toast";
+import { PRICING_PATH } from "../navigation";
 
 const statusTone: Record<AccountStatus, string> = {
   available: "bg-emerald-400/10 text-emerald-300 border-emerald-400/30",
@@ -339,9 +340,14 @@ export default function AccountsListPage() {
             : "Contas de TikTok, Instagram e YouTube."
         }
         action={
-          <ButtonLink to="/admin/contas/nova" className="max-md:hidden lg:hidden">
-            <Plus aria-hidden className="size-4" /> Nova conta
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink to={PRICING_PATH} variant="secondary">
+              <Tags aria-hidden className="size-4" /> Tabela de preços
+            </ButtonLink>
+            <ButtonLink to="/admin/contas/nova" className="max-md:hidden lg:hidden">
+              <Plus aria-hidden className="size-4" /> Nova conta
+            </ButtonLink>
+          </div>
         }
       />
 
