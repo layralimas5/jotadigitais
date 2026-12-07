@@ -71,6 +71,7 @@ function CheckoutForm({ accounts, coupon, preview, onPlaced }: CheckoutFormProps
     coupon.total,
     onValid,
     defaultSource,
+    !preview,
   );
   const pixEnabled = acceptsPix(useStoreSettings());
 

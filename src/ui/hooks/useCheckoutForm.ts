@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import { checkoutSchema, fieldErrorsOf, type CheckoutData, type CheckoutInput } from "@/application/schemas";
 import type { LeadSource } from "@/domain/lead";
@@ -101,16 +101,21 @@ function validate(values: CheckoutValues, total: Cents, defaultSource: LeadSourc
   return result.success && !errors.firstPart && !errors.whatsappConfirm ? { data: result.data, errors } : { data: null, errors };
 }
 
-/** Dados guardados de uma compra anterior: o WhatsApp já foi conferido naquela vez. */
+/** Dados guardados neste aparelho: o WhatsApp só é guardado depois de conferido nos dois campos. */
 const valuesFrom = (saved: SavedCheckout | null, total: Cents): CheckoutValues => ({
   ...INITIAL_VALUES,
   firstPart: halfOf(total),
   ...(saved && { ...saved, whatsappConfirm: saved.whatsapp }),
 });
 
+/** Espera a pessoa parar de digitar antes de gravar no aparelho. */
+const AUTOSAVE_DELAY_MS = 400;
+
+const hasTypedData = (values: CheckoutValues) => [values.name, values.whatsapp, values.document, values.referredBy].some((field) => field.trim() !== "");
+
 const savedOf = (values: CheckoutValues): SavedCheckout => ({
   name: values.name,
-  whatsapp: values.whatsapp,
+  whatsapp: normalizeWhatsapp(values.whatsapp) === normalizeWhatsapp(values.whatsappConfirm) ? values.whatsapp : "",
   abroad: values.abroad,
   document: values.document,
   source: values.source,
@@ -120,9 +125,11 @@ const savedOf = (values: CheckoutValues): SavedCheckout => ({
 
 /**
  * Checkout numa tela só com validação zod; depois da primeira tentativa, cada campo é revalidado enquanto a pessoa corrige.
- * Com "Lembrar meus dados" marcado, a próxima compra neste aparelho já abre preenchida.
+ * Com "Lembrar meus dados" marcado, os dados ficam guardados neste aparelho enquanto a pessoa preenche, mesmo sem
+ * finalizar: quando ela voltar ao checkout (com ou sem compra antes), o formulário já abre preenchido.
+ * `autosave` desligado (prévia do painel) não grava nada no aparelho de quem está vendo.
  */
-export function useCheckoutForm(total: Cents, onValid: (data: CheckoutData) => void, defaultSource: LeadSource | null = null) {
+export function useCheckoutForm(total: Cents, onValid: (data: CheckoutData) => void, defaultSource: LeadSource | null = null, autosave = true) {
   const [saved] = useState(loadSavedCheckout);
   const [prefilled, setPrefilled] = useState(saved !== null);
   const [remember, setRemember] = useState(true);
@@ -135,6 +142,15 @@ export function useCheckoutForm(total: Cents, onValid: (data: CheckoutData) => v
     setValues(next);
     if (submitted) setErrors(validate(next, total, defaultSource).errors);
   };
+
+  useEffect(() => {
+    if (!autosave) return;
+    const timer = window.setTimeout(() => {
+      if (!remember) forgetSavedCheckout();
+      else if (hasTypedData(values)) saveCheckout(savedOf(values));
+    }, AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [autosave, remember, values]);
 
   /** Trocar entre Brasil e fora muda o formato do número: os dois campos de WhatsApp recomeçam. */
   const setAbroad = (abroad: boolean) => {

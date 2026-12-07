@@ -1,6 +1,6 @@
 import { UserCheck } from "lucide-react";
 
-/** Topo do checkout quando os dados vieram de uma compra anterior neste aparelho. */
+/** Topo do checkout quando os dados já estavam guardados neste aparelho (de uma compra ou de um checkout não finalizado). */
 export function PrefilledNotice({ onForget }: { onForget: () => void }) {
   return (
     <div role="status" className="flex flex-col gap-3 rounded-2xl border border-electric/35 bg-electric/[0.07] p-4 sm:flex-row sm:items-center">
@@ -31,7 +31,7 @@ export function RememberDataField({ checked, onChange }: { checked: boolean; onC
         className="mt-0.5 size-5 shrink-0 accent-electric"
       />
       <span>
-        Lembrar meus dados neste aparelho para a próxima compra sair mais rápido.
+        Lembrar meus dados neste aparelho para a próxima vez sair mais rápido.
         <span className="block text-xs text-mist">Nome, WhatsApp, CPF e forma de pagamento. Os dados do cartão nunca ficam salvos.</span>
       </span>
     </label>
