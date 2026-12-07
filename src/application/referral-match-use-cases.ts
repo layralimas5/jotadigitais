@@ -125,21 +125,29 @@ export const referralApprovalSchema = z
   .array(
     z.object({
       affiliateId: z.string().min(1, "Escolha o afiliado."),
-      saleCodes: z.array(saleCodeField).min(1, "Escolha pelo menos uma venda.").max(MAX_REFERRAL_BATCH, `Aprove no máximo ${MAX_REFERRAL_BATCH} vendas por vez.`),
+      saleCodes: z.array(saleCodeField).min(1, "Escolha pelo menos uma venda."),
     }),
   )
   .min(1, "Escolha pelo menos uma venda.");
 
 export type ReferralApproval = z.input<typeof referralApprovalSchema>;
 
-/** "Aprovar selecionadas": um lote por afiliado, um depois do outro. Soma as comissões criadas e as vendas puladas. */
+const chunksOf = <T>(items: readonly T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
+
+/**
+ * "Aprovar selecionadas": um lote por afiliado (de até 200 vendas), um depois do outro. Soma as comissões criadas e
+ * as vendas puladas.
+ */
 export async function approveReferralMatches(deps: ReferralDeps, raw: ReferralApproval): Promise<BatchAssignResult> {
   const batches = parseOrThrow(referralApprovalSchema, raw);
   const total: BatchAssignResult = { created: 0, skipped: 0 };
   for (const batch of batches) {
-    const result = await deps.affiliates.assignOrders(batch.saleCodes, batch.affiliateId);
-    total.created += result.created;
-    total.skipped += result.skipped;
+    for (const saleCodes of chunksOf(batch.saleCodes, MAX_REFERRAL_BATCH)) {
+      const result = await deps.affiliates.assignOrders(saleCodes, batch.affiliateId);
+      total.created += result.created;
+      total.skipped += result.skipped;
+    }
   }
   return total;
 }
