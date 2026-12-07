@@ -1,165 +1,123 @@
-import { Check, Megaphone, Store } from "lucide-react";
-import { useState } from "react";
-import { getSiteContent, saveSiteContent } from "@/application/admin-use-cases";
-import { siteConfig } from "@/app/config";
-import type { SiteContent } from "@/domain/site-content";
-import { STOCK_CATEGORIES, STOCK_CATEGORY_LABEL, type StockCategory } from "@/domain/stock";
-import { isStorefrontClosed } from "@/domain/storefront";
-import { Button } from "@/ui/components/Button";
-import { TextField } from "@/ui/components/form/Fields";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useId } from "react";
 import { cn } from "@/ui/lib/cn";
-import { TextAreaField, ToggleField } from "../components/FormControls";
-import { useAdminQuery, useMutation } from "../hooks";
-import { useToast } from "../toast";
+import { EASE_OUT_EXPO } from "@/ui/lib/motion";
+import { CompactSwitch } from "./storefront/CompactSwitch";
+import { StorefrontAdjustments } from "./storefront/StorefrontAdjustments";
+import { storefrontStatusOf, type StorefrontTone } from "./storefront/storefront-status";
+import { StorefrontSummary } from "./storefront/StorefrontSummary";
+import { useStorefrontPanelOpen } from "./storefront/useStorefrontPanelOpen";
+import { useStorefrontSettings, type CatalogPage } from "./storefront/useStorefrontSettings";
 
-const CATALOG_URL = `${siteConfig.url}/contas`;
+const PANEL_CLASS: Record<StorefrontTone, string> = {
+  on: "border-line-strong bg-surface",
+  partial: "border-line-strong bg-surface",
+  off: "border-pink/40 bg-pink/[0.06]",
+};
 
-type CatalogPage = SiteContent["catalogPage"];
+const CONTROL_FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric";
 
-/** Mensagem pronta para a comunidade: o WhatsApp abre o seletor de conversa (grupo não aceita envio por sistema). */
-function communityPostUrl(content: SiteContent): string {
-  const text = content.catalogPage.reopenMessage.replaceAll("{link}", CATALOG_URL);
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+function StorefrontPanelSkeleton() {
+  return <div aria-hidden className="h-[7.125rem] rounded-2xl border border-line bg-surface/60 motion-safe:animate-pulse sm:h-24 xl:h-[4.125rem]" />;
 }
 
-function toggledCategories(hidden: readonly StockCategory[], category: StockCategory): StockCategory[] {
-  return hidden.includes(category) ? hidden.filter((item) => item !== category) : [...hidden, category];
-}
-
-interface ClosedNoticeEditorProps {
-  page: CatalogPage;
-  saving: boolean;
-  onSave: (patch: Pick<CatalogPage, "closedTitle" | "closedMessage">) => void;
-}
-
-/** O aviso que o site mostra no lugar das contas: o Jota edita aqui mesmo, sem procurar na aba Site. */
-function ClosedNoticeEditor({ page, saving, onSave }: ClosedNoticeEditorProps) {
-  const [title, setTitle] = useState(page.closedTitle);
-  const [message, setMessage] = useState(page.closedMessage);
-  const changed = title !== page.closedTitle || message !== page.closedMessage;
-  const valid = title.trim().length > 0 && message.trim().length > 0;
+function StorefrontPanelError({ onRetry }: { onRetry: () => void }) {
   return (
-    <details className="group rounded-xl border border-line-strong bg-ink px-4 py-3">
-      <summary className="cursor-pointer text-sm font-medium text-white">Editar o aviso de fora de estoque</summary>
-      <div className="mt-3 space-y-3">
-        <TextField label="Título" value={title} maxLength={90} onChange={(event) => setTitle(event.target.value)} />
-        <TextAreaField label="Texto" value={message} maxLength={400} rows={4} onChange={(event) => setMessage(event.target.value)} />
-        <Button
-          type="button"
-          className="w-full sm:w-auto"
-          disabled={!changed || !valid || saving}
-          onClick={() => onSave({ closedTitle: title.trim(), closedMessage: message.trim() })}
-        >
-          Salvar o aviso
-        </Button>
-      </div>
-    </details>
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-alert/30 bg-alert/[0.06] px-4 py-3">
+      <p className="text-sm text-fog">Não deu para carregar a vitrine do site.</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className={cn("inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-white hover:bg-white/[0.05]", CONTROL_FOCUS)}
+      >
+        <RotateCcw aria-hidden className="size-4" /> Tentar de novo
+      </button>
+    </div>
+  );
+}
+
+interface AdjustButtonProps {
+  open: boolean;
+  controls: string;
+  onToggle: () => void;
+}
+
+function AdjustButton({ open, controls, onToggle }: AdjustButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      className={cn(
+        "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors",
+        open ? "border-electric/40 bg-electric/10 text-white" : "border-line-strong text-fog hover:border-white/30 hover:text-white",
+        CONTROL_FOCUS,
+      )}
+    >
+      <SlidersHorizontal aria-hidden className="size-4" />
+      <span>
+        Ajustar<span className="max-sm:sr-only"> vitrine</span>
+      </span>
+      <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
+    </button>
   );
 }
 
 /**
  * Chamados do Jota: desligar a vitrine entre uma remessa e outra (ou só alguns tipos de estoque), avisar a comunidade
- * quando voltar e ligar ou desligar a lista de espera ("Me avise").
+ * quando voltar e ligar ou desligar a lista de espera ("Me avise"). Recolhido, o painel cabe numa linha com o estado
+ * e o interruptor geral; o resto abre em "Ajustar vitrine" e a escolha fica lembrada neste navegador.
  */
 export function StorefrontSwitch() {
-  const content = useAdminQuery(getSiteContent, "site-content:storefront");
-  const save = useMutation(saveSiteContent);
-  const toast = useToast();
+  const settings = useStorefrontSettings();
+  const panel = useStorefrontPanelOpen();
+  const reduceMotion = useReducedMotion();
+  const adjustmentsId = useId();
 
-  if (content.status !== "success") return null;
-  const page = content.data.catalogPage;
-  const closed = isStorefrontClosed(page);
+  if (settings.status === "loading") return <StorefrontPanelSkeleton />;
+  if (settings.status === "error") return <StorefrontPanelError onRetry={settings.retry} />;
 
-  const update = async (patch: Partial<CatalogPage>, message: string) => {
-    const saved = await save.run({ ...content.data, catalogPage: { ...page, ...patch } });
-    if (!saved) {
-      toast.show("Não deu para salvar. Tente de novo.", "error");
-      return;
-    }
-    content.reload();
-    toast.show(message);
-  };
+  const { content, page, saving, update } = settings;
+  const status = storefrontStatusOf(page);
+  const onUpdate = (patch: Partial<CatalogPage>, message: string) => void update(patch, message);
 
   return (
-    <section
-      aria-label="Vitrine do site"
-      className={cn("space-y-3 rounded-2xl border p-4", closed ? "border-pink/40 bg-pink/[0.06]" : "border-line-strong bg-surface")}
-    >
-      <div className="flex items-start gap-3">
-        <Store aria-hidden className={cn("mt-0.5 size-5 shrink-0", closed ? "text-pink" : "text-emerald-300")} />
-        <p className="text-sm text-fog">
-          {closed ? (
-            <>
-              <strong className="text-white">Vitrine desligada.</strong> Nenhuma conta aparece no site; o cliente vê “{page.closedTitle}”.
-            </>
-          ) : page.hiddenCategories.length > 0 ? (
-            <>
-              <strong className="text-white">Vitrine ligada em parte.</strong> Fora do site:{" "}
-              {page.hiddenCategories.map((category) => STOCK_CATEGORY_LABEL[category]).join(", ")}.
-            </>
-          ) : (
-            <>
-              <strong className="text-white">Vitrine ligada.</strong> As contas disponíveis aparecem no site.
-            </>
-          )}
-        </p>
+    <section aria-label="Vitrine do site" className={cn("rounded-2xl border px-4 py-3", PANEL_CLASS[status.tone])}>
+      {/* Cabendo, estado e controles dividem a linha; sem espaço, os controles descem e ocupam a largura toda. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <StorefrontSummary status={status} className="min-w-0 flex-[999_1_18rem]" />
+        <div className="flex flex-[1_0_auto] items-center justify-between gap-3">
+          <CompactSwitch
+            checked={!page.closed}
+            busy={saving}
+            onChange={(open) =>
+              onUpdate({ closed: !open }, open ? "Vitrine ligada: as contas já aparecem no site." : "Vitrine desligada: o site mostra o aviso de estoque.")
+            }
+          >
+            Mostrar <span className="max-lg:hidden">as contas </span>no site
+          </CompactSwitch>
+          <AdjustButton open={panel.open} controls={adjustmentsId} onToggle={panel.toggle} />
+        </div>
       </div>
-      <ToggleField
-        label="Mostrar as contas no site"
-        description="Desligue quando acabar o estoque ou antes de lançar uma remessa nova."
-        checked={!page.closed}
-        onChange={(open) =>
-          void update({ closed: !open }, open ? "Vitrine ligada: as contas já aparecem no site." : "Vitrine desligada: o site mostra o aviso de estoque.")
-        }
-      />
-      {!page.closed && (
-        <fieldset>
-          <legend className="text-xs font-semibold text-mist">Tipos na vitrine (toque para tirar ou voltar)</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {STOCK_CATEGORIES.map((category) => {
-              const shown = !page.hiddenCategories.includes(category);
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  aria-pressed={shown}
-                  disabled={save.pending}
-                  onClick={() =>
-                    void update(
-                      { hiddenCategories: toggledCategories(page.hiddenCategories, category) },
-                      `${STOCK_CATEGORY_LABEL[category]}: ${shown ? "fora da vitrine" : "de volta na vitrine"}.`,
-                    )
-                  }
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-60",
-                    shown ? "border-electric/40 bg-electric/10 text-white" : "border-line-strong text-mist line-through",
-                  )}
-                >
-                  {shown && <Check aria-hidden className="size-3.5 text-electric" />}
-                  {STOCK_CATEGORY_LABEL[category]}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
-      <ClosedNoticeEditor page={page} saving={save.pending} onSave={(patch) => void update(patch, "Aviso de fora de estoque salvo.")} />
-      <ToggleField
-        label="Lista de espera (“Me avise quando chegar”)"
-        description="Desligada, os botões de “Me avise” somem do site. Os cadastros que já existem continuam em Lista de espera."
-        checked={page.waitlist}
-        onChange={(waitlist) => void update({ waitlist }, waitlist ? "Lista de espera ligada no site." : "Lista de espera fora do site.")}
-      />
-      {!closed && (
-        <a
-          href={communityPostUrl(content.data)}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 text-sm font-medium text-electric underline-offset-4 hover:underline"
-        >
-          <Megaphone aria-hidden className="size-4" /> Avisar a comunidade que chegou remessa nova
-        </a>
-      )}
+      <AnimatePresence initial={false}>
+        {panel.open && (
+          <motion.div
+            id={adjustmentsId}
+            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={reduceMotion ? undefined : { height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+            // Folga de 4px dos lados e embaixo: o contorno de foco dos campos não fica cortado pelo overflow da animação.
+            className="-mx-1 overflow-hidden px-1 pb-1"
+          >
+            <div className="pt-3">
+              <StorefrontAdjustments content={content} page={page} saving={saving} onUpdate={onUpdate} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
