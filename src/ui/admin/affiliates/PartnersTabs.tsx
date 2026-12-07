@@ -4,6 +4,7 @@ import { cn } from "@/ui/lib/cn";
 export const PARTNERS_TABS = [
   { id: "parceiros", label: "Parceiros" },
   { id: "afiliados", label: "Afiliados" },
+  { id: "indicacoes", label: "Indicações para conferir" },
   { id: "pagamentos", label: "Pagamentos" },
   { id: "brindes", label: "Brindes" },
   { id: "programa", label: "Programa" },
@@ -33,8 +34,8 @@ export function usePartnersTab(): [PartnersTab, (tab: PartnersTab) => void] {
 
 export const partnersTabPath = (tab: PartnersTab) => (tab === DEFAULT_TAB ? "/admin/parceiros" : `/admin/parceiros?${TAB_PARAM}=${tab}`);
 
-/** Contador em cada aba: afiliados esperando aprovação e afiliados com lote pronto para pagar. */
-const BADGE_HINT: Partial<Record<PartnersTab, string>> = { afiliados: "esperando aprovação", pagamentos: "prontos para pagar" };
+/** Contador em cada aba: afiliados esperando aprovação, vendas com indicação para conferir e afiliados com lote pronto para pagar. */
+const BADGE_HINT: Partial<Record<PartnersTab, string>> = { afiliados: "esperando aprovação", indicacoes: "vendas para conferir", pagamentos: "prontos para pagar" };
 
 export function PartnersTabBar({
   tab,
