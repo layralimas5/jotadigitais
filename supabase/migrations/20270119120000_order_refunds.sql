@@ -301,6 +301,12 @@ begin
     clean_note
   );
 
+  -- Termos do programa: venda reembolsada não gera comissão. Cancela a que ainda não foi paga (a já paga fica
+  -- registrada no lote; o Jota acerta com o afiliado).
+  update public.affiliate_commissions c
+    set status = 'canceled', canceled_reason = 'order_canceled'
+    where c.order_id = target.id and c.status = 'pending' and c.payout_id is null;
+
   if not coalesce(p_restock, false) or target.account_id is null then
     return false;
   end if;
