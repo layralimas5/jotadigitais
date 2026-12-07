@@ -1,4 +1,5 @@
-import { isMonetized, shopTierOf, type Account } from "./account";
+import { isMonetized, shopTierOf, type Account, type ShopTier } from "./account";
+import type { Platform } from "./platform";
 
 /**
  * Tipos de conta do estoque, na ordem da vitrine pedida pelo Jota: Shop ativo, Shop piloto, TikTok monetizado e depois
@@ -21,12 +22,36 @@ export const STOCK_CATEGORY_LABEL: Record<StockCategory, string> = {
 /** Com essa quantidade disponível ou menos, o tipo aparece como "acabando" para o Jota repor. */
 export const LOW_STOCK_THRESHOLD = 2;
 
-export function stockCategoryOf(account: Account): StockCategory {
-  if (account.platform !== "tiktok") return account.platform;
-  const shop = shopTierOf(account);
+/** O que decide o tipo: a rede e, no TikTok, a situação do Shop e a monetização. */
+export interface StockCategoryTraits {
+  platform: Platform;
+  shop: ShopTier;
+  monetized: boolean;
+}
+
+export function stockCategoryOfTraits({ platform, shop, monetized }: StockCategoryTraits): StockCategory {
+  if (platform !== "tiktok") return platform;
   if (shop === "full") return "shop_full";
   if (shop === "pilot") return "shop_pilot";
-  return isMonetized(account) ? "tiktok_monetized" : "tiktok";
+  return monetized ? "tiktok_monetized" : "tiktok";
+}
+
+export function stockCategoryOf(account: Account): StockCategory {
+  if (account.platform !== "tiktok") return account.platform;
+  return stockCategoryOfTraits({ platform: account.platform, shop: shopTierOf(account), monetized: isMonetized(account) });
+}
+
+/** Rede de cada tipo: os quatro primeiros são do TikTok; os outros têm o nome da rede. */
+export function platformOfStockCategory(category: StockCategory): Platform {
+  switch (category) {
+    case "shop_full":
+    case "shop_pilot":
+    case "tiktok_monetized":
+    case "tiktok":
+      return "tiktok";
+    default:
+      return category;
+  }
 }
 
 export interface StockCount {

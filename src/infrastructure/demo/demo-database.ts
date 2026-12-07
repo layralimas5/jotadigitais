@@ -6,6 +6,7 @@ import type { Account } from "@/domain/account";
 import type { AdminUser } from "@/domain/admin-user";
 import type { CustomerRecord, HiddenCustomer } from "@/domain/customer";
 import type { StockAlert } from "@/domain/stock-alert";
+import type { AccountPricingRule } from "@/domain/account-pricing";
 import type { StoredCoupon } from "./demo-coupons";
 import type { EmailAccount } from "@/domain/email-account";
 import type { ProfileLogin } from "@/domain/delivery-login";
@@ -78,6 +79,8 @@ export interface DemoState {
   soldBase?: { total: number; at: string };
   /** Lista de espera de conta nova (site > "Me avise quando chegar"). */
   stockAlerts?: StockAlert[];
+  /** Tabela de preços das contas. Sem nada salvo, valem as faixas de exemplo. */
+  pricingRules?: AccountPricingRule[];
   /** Sem a lista guardada, valem os países de fábrica. */
   countries?: Country[];
   adminUsers?: AdminUser[];

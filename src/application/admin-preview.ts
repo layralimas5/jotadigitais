@@ -165,6 +165,7 @@ export function previewAdminDeps(deps: AdminDeps): AdminDeps {
       listAccountRules: null,
     }),
     stockAlerts: readOnly(deps.stockAlerts, { listAll: each(maskStockAlert) }),
+    pricingRules: readOnly(deps.pricingRules, { listAll: null }),
     emailAccounts: readOnly(deps.emailAccounts, {
       listAll: each(maskEmailItem),
       findById: maybe(maskEmailAccount),

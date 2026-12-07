@@ -6,6 +6,8 @@ import { DEFAULT_COUNTRY, fallbackCountryName } from "@/domain/country";
 import { formatBRL, formatCentsInput, parseMoneyToCents } from "@/domain/money";
 import type { Platform } from "@/domain/platform";
 import type { ProfileLookup, StoredProfileImages } from "@/domain/profile-lookup";
+import type { PricingSubject } from "@/domain/account-pricing";
+import { stockCategoryOfTraits } from "@/domain/stock";
 
 /**
  * Estado do formulário: números como texto (o que a pessoa digita) e os campos de todas as redes juntos,
@@ -408,6 +410,13 @@ export const ACCOUNT_FIELD_ORDER = [
   "mockup.posts",
   "specs",
 ] as const;
+
+/** Tipo e seguidores da ficha, para procurar o preço na tabela. Nulo enquanto os seguidores não forem um número. */
+export function pricingSubjectOf(values: Pick<AccountFormValues, "platform" | "shop" | "monetized" | "followers">): PricingSubject | null {
+  const followers = parseInteger(values.followers);
+  if (Number.isNaN(followers)) return null;
+  return { category: stockCategoryOfTraits({ platform: values.platform, shop: values.shop, monetized: values.monetized }), followers };
+}
 
 export function useAccountForm(initial: AccountFormValues) {
   const [values, setValues] = useState(initial);

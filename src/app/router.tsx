@@ -46,6 +46,7 @@ const AdminProtected = lazy(() => import("@/ui/admin/AdminLayout").then((module)
 const LoginPage = lazy(() => import("@/ui/admin/pages/LoginPage"));
 const AccountsListPage = lazy(() => import("@/ui/admin/pages/AccountsListPage"));
 const AccountEditorPage = lazy(() => import("@/ui/admin/pages/AccountEditorPage"));
+const AccountPricingPage = lazy(() => import("@/ui/admin/pages/AccountPricingPage"));
 const TestimonialsListPage = lazy(() => import("@/ui/admin/pages/TestimonialsListPage"));
 const TestimonialEditorPage = lazy(() => import("@/ui/admin/pages/TestimonialEditorPage"));
 const OrdersPage = lazy(() => import("@/ui/admin/pages/OrdersPage"));
@@ -179,6 +180,7 @@ export const router = createBrowserRouter([
           { path: "dashboard", element: <DashboardPage /> },
           { path: "contas", element: <AccountsListPage /> },
           { path: "contas/nova", element: <AccountEditorPage /> },
+          { path: "contas/precos", element: <AccountPricingPage /> },
           { path: "contas/:id", element: <AccountEditorPage /> },
           { path: "emails", element: <EmailAccountsPage /> },
           { path: "emails/novo", element: <EmailAccountEditorPage /> },

@@ -13,6 +13,7 @@ import type { Expense, ExpenseData, Revenue, RevenueData } from "@/domain/financ
 import type { Lead, LeadData, LeadStage } from "@/domain/lead";
 import type { AccountKind } from "@/domain/account-kind";
 import type { StockAlert, StockAlertData } from "@/domain/stock-alert";
+import type { AccountPricingRule, AccountPricingRuleData } from "@/domain/account-pricing";
 import type { MessageTemplates } from "@/domain/message-template";
 import type {
   AiDraft,
@@ -139,6 +140,14 @@ export interface AdminStockAlertRepository {
   listAll(): Promise<StockAlert[]>;
   /** Marca como avisado (true) ou devolve para "aguardando" (false). */
   setNotified(id: string, notified: boolean): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+
+/** Tabela de preços das contas (aba Contas > Tabela de preços). Só o painel lê e grava. */
+export interface AdminAccountPricingRepository {
+  listAll(): Promise<AccountPricingRule[]>;
+  create(data: AccountPricingRuleData): Promise<AccountPricingRule>;
+  update(id: string, data: AccountPricingRuleData): Promise<AccountPricingRule>;
   remove(id: string): Promise<void>;
 }
 

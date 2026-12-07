@@ -49,6 +49,7 @@ import { HEX_COLOR_PATTERN, MAX_TAG_KEY_LENGTH, TAG_KEY_PATTERN } from "@/domain
 import { STOCK_ALERT_CATEGORIES } from "@/domain/stock-alert";
 import { TESTIMONIAL_KINDS } from "@/domain/testimonial";
 import { STOCK_CATEGORIES } from "@/domain/stock";
+import { MAX_PRICING_MIN_FOLLOWERS, MAX_PRICING_PRICE, MIN_PRICING_PRICE } from "@/domain/account-pricing";
 import { STICKER_IDS } from "@/domain/sticker";
 
 const onlyDigits = (value: string) => value.replace(/\D/g, "");
@@ -1190,6 +1191,22 @@ export const dataRequestAnswerSchema = z
     path: ["response"],
     message: "Explique o motivo da recusa: o titular vai ler.",
   });
+
+/** Uma faixa da tabela de preços. Mesmas regras das checagens de `account_pricing_rules` no banco. */
+export const accountPricingRuleSchema = z.object({
+  category: z.enum(STOCK_CATEGORIES, { message: "Escolha o tipo de conta." }),
+  minFollowers: z
+    .number({ message: "Informe a partir de quantos seguidores." })
+    .int("Use um número inteiro.")
+    .min(0, "Use zero ou mais.")
+    .max(MAX_PRICING_MIN_FOLLOWERS, "Número alto demais."),
+  price: z
+    .number({ message: "Informe o preço." })
+    .int()
+    .min(MIN_PRICING_PRICE, "O preço mínimo é R$ 1,00.")
+    .max(MAX_PRICING_PRICE, "Preço alto demais."),
+  active: z.boolean(),
+});
 
 export class ValidationError extends Error {
   constructor(
