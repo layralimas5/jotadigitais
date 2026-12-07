@@ -70,6 +70,7 @@ import { DeliveryBadges } from "../support/DeliveryBadges";
 import { DeliverySection } from "../support/DeliverySection";
 import { ReopenTicket } from "../support/ReopenTicket";
 import { StaleBadge } from "../support/StaleBadge";
+import { ConversationJump } from "../support/ConversationJump";
 import {
   ApprovedByAdminBadge,
   authorNameOf,
@@ -92,6 +93,7 @@ import { MessageReactions } from "../components/MessageReactions";
 const LIST_PATH = "/admin/suporte";
 /** A conversa se atualiza sozinha: a resposta de um aparece para o outro sem recarregar. */
 const REFRESH_MS = 20_000;
+const CONVERSATION_START_ID = "conversa-inicio";
 
 const statusOptionsFor = (ticket: SupportTicket) =>
   statusesFor(ticket).map((value) => ({
@@ -647,7 +649,7 @@ function TicketView({ ticket, labels, role, reload }: TicketViewProps) {
       <ReopenTicket ticket={ticket} role={role} onReopened={reload} />
       <MergedTicketsSection ticket={ticket} role={role} onChanged={reload} />
 
-      <section aria-labelledby="conversa">
+      <section id={CONVERSATION_START_ID} aria-labelledby="conversa" className="scroll-mt-24">
         <h2 id="conversa" className="mb-3 text-xs font-semibold tracking-[0.16em] text-mist uppercase">
           Conversa
         </h2>
@@ -686,6 +688,9 @@ function TicketView({ ticket, labels, role, reload }: TicketViewProps) {
       {!ticket.mergedInto && (
         <ReplyForm ticket={ticket} role={role} replyingTo={replyingTo} onCancelReply={() => setReplyingToId(null)} onSent={reload} />
       )}
+      {/* Respiro no fim da página: as setas flutuantes não cobrem o botão de enviar. */}
+      <div aria-hidden className="h-12" />
+      <ConversationJump topId={CONVERSATION_START_ID} />
     </div>
   );
 }
