@@ -13,6 +13,7 @@ import { cn } from "@/ui/lib/cn";
 import { Fab, LoadingBlock, PageHeader } from "../components/AdminUi";
 import { DeleteDialog, MobileSelectAll, RowTrashButton, SelectAllCheckbox, SelectCheckbox, SelectionBar } from "../components/BulkSelection";
 import { Kpi } from "../components/Kpi";
+import { Pagination } from "../components/Pagination";
 import { PersonAvatar } from "../components/PersonAvatar";
 import { SearchInput } from "../components/SearchInput";
 import { useAdminQuery } from "../hooks";
@@ -25,6 +26,7 @@ import { PartnersTabBar, usePartnersTab, type PartnersTab } from "../affiliates/
 import { ReferralMatchesTab } from "../affiliates/ReferralMatchesTab";
 import { formatPercent } from "../lib/percent";
 import { useBulkDelete, type Noun } from "../lib/use-bulk-delete";
+import { usePagination } from "../lib/use-pagination";
 import { useSelection, type Selection } from "../lib/use-selection";
 import { PayoutDueBadge, ReferralPayoutAlerts } from "../partners/ReferralPayout";
 
@@ -173,8 +175,9 @@ function PartnersListTab() {
   const [query, setQuery] = useState("");
   const data = summaries.status === "success" ? summaries.data : null;
   const visible = useMemo(() => (data ? data.filter((summary) => matches(summary, query)) : []), [data, query]);
-  const visibleIds = useMemo(() => visible.map((summary) => summary.partner.id), [visible]);
-  const selection = useSelection(visibleIds);
+  const pagination = usePagination(visible, { list: "partners", resetKey: query });
+  const pageIds = useMemo(() => pagination.pageItems.map((summary) => summary.partner.id), [pagination.pageItems]);
+  const selection = useSelection(pageIds);
   const trash = useBulkDelete<PartnerSummary>({
     noun: PARTNER_NOUN,
     remove: (deps, items) => deletePartners(deps, items.map((summary) => summary.partner.id)),
@@ -183,7 +186,7 @@ function PartnersListTab() {
       summaries.reload();
     },
   });
-  const listProps: ListProps = { summaries: visible, selection, onDelete: (summary) => trash.ask([summary]) };
+  const listProps: ListProps = { summaries: pagination.pageItems, selection, onDelete: (summary) => trash.ask([summary]) };
 
   return (
     <div className="space-y-6">
@@ -222,18 +225,19 @@ function PartnersListTab() {
           {visible.length === 0 ? (
             <EmptyState title="Ninguém encontrado" description="Confira o nome ou o número digitado." />
           ) : (
-            <>
-              <MobileSelectAll selection={selection} total={visible.length} />
+            <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
+              <MobileSelectAll selection={selection} total={pagination.pageItems.length} />
               <PartnersTable {...listProps} />
               <PartnersCards {...listProps} />
-            </>
+              <Pagination pagination={pagination} noun={PARTNER_NOUN} />
+            </div>
           )}
         </>
       )}
       <SelectionBar
         selection={selection}
         noun={PARTNER_NOUN}
-        onDelete={() => trash.ask(visible.filter((summary) => selection.selected.has(summary.partner.id)))}
+        onDelete={() => trash.ask(pagination.pageItems.filter((summary) => selection.selected.has(summary.partner.id)))}
       />
       <DeleteDialog
         open={trash.open}

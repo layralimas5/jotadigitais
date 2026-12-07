@@ -22,8 +22,10 @@ import { StorefrontSwitch } from "../accounts/StorefrontSwitch";
 import { DeleteDialog, MobileSelectAll, RowTrashButton, SelectAllCheckbox, SelectCheckbox, SelectionBar } from "../components/BulkSelection";
 import { Fab, LoadingBlock, PageHeader } from "../components/AdminUi";
 import { FilterSelect } from "../components/FilterSelect";
+import { Pagination } from "../components/Pagination";
 import { useAdminQuery, useMutation } from "../hooks";
 import { useBulkDelete, type Noun } from "../lib/use-bulk-delete";
+import { usePagination } from "../lib/use-pagination";
 import { useSelection, type Selection } from "../lib/use-selection";
 import { useToast } from "../toast";
 import { PRICING_PATH } from "../navigation";
@@ -300,8 +302,12 @@ export default function AccountsListPage() {
     );
   }, [accounts, query, platform, status, country, monetization, category]);
 
-  const visibleIds = useMemo(() => visible.map((account) => account.id), [visible]);
-  const selection = useSelection(visibleIds);
+  const pagination = usePagination(visible, {
+    list: "accounts",
+    resetKey: [query, platform, status, country, monetization, category].join("|"),
+  });
+  const pageIds = useMemo(() => pagination.pageItems.map((account) => account.id), [pagination.pageItems]);
+  const selection = useSelection(pageIds);
   const trash = useBulkDelete<Account>({
     noun: ACCOUNT_NOUN,
     remove: (deps, items) => deleteAccounts(deps, items.map((account) => account.id)),
@@ -310,10 +316,10 @@ export default function AccountsListPage() {
       accounts.reload();
     },
   });
-  const askDeleteSelected = () => trash.ask(visible.filter((account) => selection.selected.has(account.id)));
+  const askDeleteSelected = () => trash.ask(pagination.pageItems.filter((account) => selection.selected.has(account.id)));
 
   const listProps: ListProps = {
-    accounts: visible,
+    accounts: pagination.pageItems,
     onStatusChange,
     onShare: setSharing,
     onDelete: (account) => trash.ask([account]),
@@ -417,11 +423,12 @@ export default function AccountsListPage() {
         />
       )}
       {visible.length > 0 && (
-        <>
-          <MobileSelectAll selection={selection} total={visible.length} />
+        <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
+          <MobileSelectAll selection={selection} total={pagination.pageItems.length} />
           <AccountsTable {...listProps} />
           <AccountsCards {...listProps} />
-        </>
+          <Pagination pagination={pagination} noun={ACCOUNT_NOUN} />
+        </div>
       )}
       <ShareAccountDialog
         account={sharing}

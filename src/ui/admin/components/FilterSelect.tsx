@@ -22,14 +22,18 @@ interface FilterSelectProps<T extends string> {
   options: readonly FilterOption<T>[];
   onChange: (value: T) => void;
   className?: string;
+  /** "top" abre a lista para cima: para seletores no pé da página, acima da barra do celular. */
+  placement?: "bottom" | "top";
 }
 
 /**
  * Seletor de filtro com a lista no visual do painel (o select nativo abre a janela clara do sistema).
  * Segue o padrão de listbox: setas, Home/End, Enter ou espaço para escolher, Esc para fechar.
  */
-export function FilterSelect<T extends string>({ label, value, options, onChange, className }: FilterSelectProps<T>) {
+export function FilterSelect<T extends string>({ label, value, options, onChange, className, placement = "bottom" }: FilterSelectProps<T>) {
   const reduceMotion = useReducedMotion();
+  const opensUp = placement === "top";
+  const hiddenOffset = opensUp ? 4 : -4;
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -126,11 +130,14 @@ export function FilterSelect<T extends string>({ label, value, options, onChange
             aria-label={label}
             aria-activedescendant={optionId(activeIndex)}
             onKeyDown={onListKeyDown}
-            initial={reduceMotion ? false : { opacity: 0, y: -4, scale: 0.98 }}
+            initial={reduceMotion ? false : { opacity: 0, y: hiddenOffset, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: hiddenOffset, scale: 0.98 }}
             transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute top-full left-0 z-30 mt-2 max-h-72 w-full min-w-44 origin-top overflow-y-auto rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.85)] focus:outline-none"
+            className={cn(
+              "absolute left-0 z-30 max-h-72 w-full min-w-44 overflow-y-auto rounded-2xl border border-line-strong bg-surface-2 p-1.5 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.85)] focus:outline-none",
+              opensUp ? "bottom-full mb-2 origin-bottom" : "top-full mt-2 origin-top",
+            )}
           >
             {options.map((option, index) => {
               const isSelected = option.value === value;

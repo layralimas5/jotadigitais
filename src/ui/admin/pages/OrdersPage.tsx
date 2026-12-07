@@ -19,6 +19,7 @@ import { SendAccessButton } from "../accounts/SendAccessButton";
 import { InlineError, LoadingBlock, PageHeader } from "../components/AdminUi";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FilterSelect, type FilterOption } from "../components/FilterSelect";
+import { Pagination } from "../components/Pagination";
 import { DashboardPeriodPicker } from "../dashboard/DashboardPeriodPicker";
 import { useDashboardPeriod } from "../dashboard/useDashboardPeriod";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
@@ -28,6 +29,8 @@ import { useViewAccess } from "../admin-view";
 import { useAdminQuery, useMessageTemplates, useMutation } from "../hooks";
 import { PIX_CONFIRMED_EVENT } from "../PixReconciler";
 import { formatDate } from "../lib/dates";
+import type { Noun } from "../lib/use-bulk-delete";
+import { usePagination } from "../lib/use-pagination";
 import { orderMessage } from "../lib/messages";
 import { canOpen, FINALIZED_PATH } from "../navigation";
 import { RefundOrderDialog, type RefundOutcome } from "../orders/RefundOrderDialog";
@@ -35,6 +38,8 @@ import { WhatsAppContactLink } from "../whatsapp/WhatsAppContactLink";
 import { useToast } from "../toast";
 
 type Tab = OrderStage | "all";
+
+const ORDER_NOUN: Noun = { one: "pedido", many: "pedidos", feminine: false };
 
 /** Sem período na URL, Pedidos mostra tudo, como antes. */
 const ALL_TIME: DashboardPeriod = { kind: "preset", preset: "all" };
@@ -450,6 +455,10 @@ export default function OrdersPage() {
     () => sortOrders(searched.filter(({ stage }) => tab === "all" || stage === tab).map(({ order }) => order), sort),
     [searched, tab, sort],
   );
+  const pagination = usePagination(visible, {
+    list: "orders",
+    resetKey: [tab, query, JSON.stringify(period), payment, sort].join("|"),
+  });
   const narrowed = query.trim() !== "" || filtered;
   const cartSizes = useMemo(() => {
     const sizes = new Map<string, number>();
@@ -573,26 +582,30 @@ export default function OrdersPage() {
         />
       )}
       {visible.length > 0 && (
-        <ul className="space-y-3">
-          <AnimatePresence initial={false}>
-            {visible.map((order) => (
-              <OrderCard
-                key={order.code}
-                order={order}
-                cartSize={order.cartCode ? (cartSizes.get(order.cartCode) ?? 0) : 0}
-                onShowCart={showCart}
-                guaranteeDays={data?.guaranteeDays ?? 0}
-                templates={templates}
-                busy={change.pending || confirmPix.pending || refund.pending}
-                onAction={onAction}
-                onConfirmPix={(order, payment) => setPixToConfirm({ order, payment })}
-                onRefunded={setToRefund}
-                onRefund={setSaleToRefund}
-                showFinalized={showFinalized}
-              />
-            ))}
-          </AnimatePresence>
-        </ul>
+        <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
+          {/* Trocar de página monta a lista de novo: os cards da página anterior não ficam animando a saída. */}
+          <ul key={`${pagination.page}-${pagination.pageSize}`} className="space-y-3">
+            <AnimatePresence initial={false}>
+              {pagination.pageItems.map((order) => (
+                <OrderCard
+                  key={order.code}
+                  order={order}
+                  cartSize={order.cartCode ? (cartSizes.get(order.cartCode) ?? 0) : 0}
+                  onShowCart={showCart}
+                  guaranteeDays={data?.guaranteeDays ?? 0}
+                  templates={templates}
+                  busy={change.pending || confirmPix.pending || refund.pending}
+                  onAction={onAction}
+                  onConfirmPix={(order, payment) => setPixToConfirm({ order, payment })}
+                  onRefunded={setToRefund}
+                  onRefund={setSaleToRefund}
+                  showFinalized={showFinalized}
+                />
+              ))}
+            </AnimatePresence>
+          </ul>
+          <Pagination pagination={pagination} noun={ORDER_NOUN} />
+        </div>
       )}
 
       <ConfirmDialog

@@ -20,10 +20,15 @@ import { useAdminView } from "../admin-view";
 import { LoadingBlock, PageHeader } from "../components/AdminUi";
 import { FilterSelect, type FilterOption } from "../components/FilterSelect";
 import { Kpi } from "../components/Kpi";
+import { Pagination } from "../components/Pagination";
 import { SearchInput } from "../components/SearchInput";
 import { useAdminQuery, useMutation } from "../hooks";
+import type { Noun } from "../lib/use-bulk-delete";
+import { usePagination } from "../lib/use-pagination";
 import { firstNameOf, formatPhone, whatsappChatUrl } from "../lib/whatsapp";
 import { useToast } from "../toast";
+
+const PERSON_NOUN: Noun = { one: "pessoa", many: "pessoas", feminine: true };
 
 type StatusFilter = "waiting" | "ready" | "notified" | "all";
 type CategoryFilter = StockAlertCategory | "all";
@@ -186,6 +191,8 @@ export default function StockAlertsPage() {
     });
   }, [data, status, category, query, inStock]);
 
+  const pagination = usePagination(visible, { list: "stock-alerts", resetKey: `${status}|${category}|${query}` });
+
   const waiting = data ? data.alerts.filter(isWaiting) : [];
   const readyCount = waiting.filter((alert) => readyCategoriesOf(alert, inStock).length > 0).length;
   const top = mostRequested(waiting);
@@ -228,11 +235,14 @@ export default function StockAlertsPage() {
           {visible.length === 0 ? (
             <EmptyState title="Ninguém com esses filtros" description="Troque a situação ou o tipo de conta." />
           ) : (
-            <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-              {visible.map((alert) => (
-                <AlertCard key={alert.id} alert={alert} inStock={inStock} readOnly={previewing} onChanged={board.reload} />
-              ))}
-            </ul>
+            <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
+              <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+                {pagination.pageItems.map((alert) => (
+                  <AlertCard key={alert.id} alert={alert} inStock={inStock} readOnly={previewing} onChanged={board.reload} />
+                ))}
+              </ul>
+              <Pagination pagination={pagination} noun={PERSON_NOUN} />
+            </div>
           )}
         </>
       )}

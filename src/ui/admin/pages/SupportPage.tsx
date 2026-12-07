@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CheckCircle2, ChevronDown, Crosshair, FilterX, Layers, ListTodo, MessageSquare, Paperclip, Plus, type LucideIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { listSupportLabels, listSupportTickets } from "@/application/support-use-cases";
 import {
@@ -43,8 +43,11 @@ import { AnimatedHourglass } from "@/ui/components/AnimatedHourglass";
 import { cn } from "@/ui/lib/cn";
 import { Fab, LoadingBlock, PageHeader } from "../components/AdminUi";
 import { FilterSelect } from "../components/FilterSelect";
+import { Pagination } from "../components/Pagination";
 import { useAdminQuery, usePolling } from "../hooks";
 import { formatRelative } from "../lib/dates";
+import type { Noun } from "../lib/use-bulk-delete";
+import { usePagination } from "../lib/use-pagination";
 import { useViewRole } from "../admin-view";
 import { LABEL_TONE } from "../support/label-tone";
 import { LabelManager } from "../support/LabelManager";
@@ -94,6 +97,8 @@ interface Filters {
 const DEFAULT_FILTERS: Filters = { sort: "priority", age: "all", period: "all", status: "active", kind: "all", priority: "all", label: "all" };
 
 const NEW_TICKET_PATH = "/admin/suporte/novo";
+
+const TICKET_NOUN: Noun = { one: "chamado", many: "chamados", feminine: false };
 
 /** Chamado recém-aberto que a ficha manda para a listagem abrir no andamento. */
 function openedTicketIdOf(state: unknown): string | null {
@@ -456,13 +461,15 @@ function groupByStatus(tickets: readonly SupportTicket[]): { status: SupportStat
 interface StatusGroupProps extends Omit<RowProps, "ticket" | "expanded" | "onToggle" | "selection"> {
   status: SupportStatus;
   tickets: SupportTicket[];
+  /** Quantos chamados o grupo tem em todas as páginas. */
+  total: number;
   expanded: ReadonlySet<string>;
   onToggle: (id: string) => void;
   /** Com o modo de juntar ligado: os marcados e como marcar. */
   selection: { selected: ReadonlySet<string>; onToggle: (id: string) => void } | null;
 }
 
-function StatusGroup({ status, tickets, role, labels, expanded, onToggle, onChanged, selection }: StatusGroupProps) {
+function StatusGroup({ status, tickets, total, role, labels, expanded, onToggle, onChanged, selection }: StatusGroupProps) {
   const { icon: Icon, hint, tone, iconClassName } = STATUS_GROUP[status];
   const headingId = `grupo-${status}`;
   return (
@@ -470,7 +477,7 @@ function StatusGroup({ status, tickets, role, labels, expanded, onToggle, onChan
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-2">
         <h2 id={headingId} className={cn("flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase", tone)}>
           <Icon aria-hidden className={cn("size-4", iconClassName)} /> {SUPPORT_STATUS_LABEL[status]}
-          <span className="rounded-full border border-line-strong px-2 py-0.5 text-[0.7rem] tracking-normal text-fog">{tickets.length}</span>
+          <span className="rounded-full border border-line-strong px-2 py-0.5 text-[0.7rem] tracking-normal text-fog">{total}</span>
         </h2>
         <p className="text-xs text-mist">{hint[role]}</p>
       </header>
@@ -508,6 +515,13 @@ export default function SupportPage() {
     () => (data ? orderTickets(data.filter((ticket) => matchesFilters(ticket, filters, role)), filters.sort) : []),
     [data, filters, role],
   );
+
+  const groups = useMemo(() => groupByStatus(visible), [visible]);
+  const groupTotals = useMemo(() => new Map(groups.map((group) => [group.status, group.tickets.length])), [groups]);
+  /** Na ordem da tela (agrupada por situação), para cada página continuar de onde a outra parou. */
+  const ordered = useMemo(() => groups.flatMap((group) => group.tickets), [groups]);
+  const pagination = usePagination(ordered, { list: "support", resetKey: [role, ...Object.values(filters)].join("|") });
+  useRevealOpenedTicket(openedTicketId, ordered, pagination.showItemAt);
 
   const toggle = (id: string) =>
     setExpanded((current) => {
@@ -578,12 +592,13 @@ export default function SupportPage() {
               }
             />
           ) : (
-            <div className="space-y-8">
-              {groupByStatus(visible).map((group) => (
+            <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-8">
+              {groupByStatus(pagination.pageItems).map((group) => (
                 <StatusGroup
                   key={group.status}
                   status={group.status}
                   tickets={group.tickets}
+                  total={groupTotals.get(group.status) ?? group.tickets.length}
                   role={role}
                   labels={labelList}
                   expanded={expanded}
@@ -592,6 +607,7 @@ export default function SupportPage() {
                   selection={merging.active ? { selected: merging.selected, onToggle: merging.toggle } : null}
                 />
               ))}
+              <Pagination pagination={pagination} noun={TICKET_NOUN} />
             </div>
           )}
         </>
@@ -604,6 +620,18 @@ export default function SupportPage() {
       <MergeDialog tickets={merging.reviewing} role={role} onClose={merging.closeReview} onMerged={merging.done} />
     </div>
   );
+}
+
+/** Chamado recém-aberto: a lista abre na página dele uma vez, para ele não ficar escondido em outra página. */
+function useRevealOpenedTicket(openedTicketId: string | null, ordered: readonly SupportTicket[], showItemAt: (index: number) => void) {
+  const revealed = useRef(false);
+  useEffect(() => {
+    if (revealed.current || !openedTicketId) return;
+    const index = ordered.findIndex((ticket) => ticket.id === openedTicketId);
+    if (index < 0) return;
+    revealed.current = true;
+    showItemAt(index);
+  }, [openedTicketId, ordered, showItemAt]);
 }
 
 /** Modo de juntar: marca os chamados, revisa na janela e, juntando, volta para a lista normal. */

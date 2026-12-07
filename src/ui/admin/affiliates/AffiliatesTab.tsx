@@ -18,14 +18,19 @@ import { csvMoney, downloadCsv } from "@/ui/lib/csv";
 import { InlineError } from "../components/AdminUi";
 import { FilterChips } from "../components/FilterChips";
 import { Kpi } from "../components/Kpi";
+import { Pagination } from "../components/Pagination";
 import { PersonAvatar } from "../components/PersonAvatar";
 import { SearchInput } from "../components/SearchInput";
 import { useMutation } from "../hooks";
 import { localIsoDate } from "../lib/dates";
+import type { Noun } from "../lib/use-bulk-delete";
+import { usePagination } from "../lib/use-pagination";
 import { useToast } from "../toast";
 import { AffiliateInvitesSection } from "./AffiliateInvites";
 
 type StatusFilter = AffiliateStatus | "all";
+
+const AFFILIATE_NOUN: Noun = { one: "afiliado", many: "afiliados", feminine: false };
 
 const STATUS_FILTERS = [{ value: "all" as const, label: "Todos" }, ...AFFILIATE_STATUSES.map((status) => ({ value: status, label: AFFILIATE_STATUS_LABEL[status] }))];
 
@@ -178,6 +183,7 @@ export function AffiliatesTab({ board, onReload, onOpenProgram }: AffiliatesTabP
     () => board.summaries.filter((summary) => (status === "all" || summary.affiliate.status === status) && matches(summary, query)),
     [board.summaries, status, query],
   );
+  const pagination = usePagination(visible, { list: "affiliates", resetKey: `${status}|${query}` });
   const approved = board.summaries.filter((summary) => summary.affiliate.status === "approved").length;
 
   return (
@@ -224,7 +230,7 @@ export function AffiliatesTab({ board, onReload, onOpenProgram }: AffiliatesTabP
           {visible.length === 0 ? (
             <EmptyState title="Ninguém encontrado" description="Confira a busca ou troque a situação." />
           ) : (
-            <>
+            <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
               <div className="hidden overflow-hidden rounded-3xl border border-line lg:block">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-surface text-xs text-mist">
@@ -239,18 +245,19 @@ export function AffiliatesTab({ board, onReload, onOpenProgram }: AffiliatesTabP
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {visible.map((summary) => (
+                    {pagination.pageItems.map((summary) => (
                       <AffiliateRow key={summary.affiliate.id} summary={summary} />
                     ))}
                   </tbody>
                 </table>
               </div>
               <ul className="grid gap-2.5 lg:hidden">
-                {visible.map((summary) => (
+                {pagination.pageItems.map((summary) => (
                   <AffiliateCard key={summary.affiliate.id} summary={summary} />
                 ))}
               </ul>
-            </>
+              <Pagination pagination={pagination} noun={AFFILIATE_NOUN} />
+            </div>
           )}
         </>
       )}
