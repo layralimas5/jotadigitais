@@ -1,11 +1,12 @@
-/** Aparelho em que a conta está logada. Vai na mensagem de entrega para quem comprou (mesma checagem do banco). */
-export const ACCOUNT_DEVICES = ["iphone", "android"] as const;
+/** Aparelho (celular ou computador) em que a conta está logada. Vai na mensagem de entrega para quem comprou (mesma checagem do banco). */
+export const ACCOUNT_DEVICES = ["iphone", "android", "pc"] as const;
 
 export type AccountDevice = (typeof ACCOUNT_DEVICES)[number];
 
 export const ACCOUNT_DEVICE_LABEL: Record<AccountDevice, string> = {
   iphone: "iPhone",
   android: "Android",
+  pc: "PC",
 };
 
 export const isAccountDevice = (value: unknown): value is AccountDevice => ACCOUNT_DEVICES.includes(value as AccountDevice);

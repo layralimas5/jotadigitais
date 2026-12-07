@@ -57,7 +57,7 @@ export interface AccountFormValues {
   /** Ficha técnica escrita para esta conta; nula = automática. */
   specs: AccountSpec[] | null;
   tags: string[];
-  /** iPhone ou Android em que a conta está logada; nulo = não informado. */
+  /** iPhone, Android ou PC em que a conta está logada; nulo = não informado. */
   device: AccountDevice | null;
 }
 

@@ -16,7 +16,7 @@ const optionsOf = (fallback: AccountDevice | null) => [
 ];
 
 /**
- * iPhone ou Android da conta, com a frase que vai na entrega (modelo "Aparelho na entrega") e o atalho para editá-la.
+ * iPhone, Android ou PC da conta, com a frase que vai na entrega (modelo "Aparelho na entrega") e o atalho para editá-la.
  * Sem aparelho marcado, vale o padrão das contas (WhatsApp > Mensagens).
  */
 export function AccountDeviceField({ value, onChange }: { value: AccountDevice | null; onChange: (device: AccountDevice | null) => void }) {
