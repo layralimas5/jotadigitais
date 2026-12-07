@@ -18,6 +18,7 @@ import type {
 } from "@/domain/affiliate";
 import type { AffiliateCommissionRule, CommissionRuleData, CommissionRuleOwner, MyCommissionRule } from "@/domain/affiliate-commission-rules";
 import type { AffiliateInvite, AffiliateInviteData, AffiliateInvitePreview } from "@/domain/affiliate-invite";
+import type { ReferralCandidateOrder } from "@/domain/referral-match";
 import type {
   AffiliateBalanceCoupon,
   AffiliateGift,
@@ -64,6 +65,12 @@ export interface AffiliateAdminRepository {
   setGiftDelivered(giftId: string, affiliateId: string, delivered: boolean): Promise<void>;
   /** Venda atribuída à mão. Devolve quantas comissões nasceram agora (pedido já pago). */
   assignOrder(orderCode: string, affiliateId: string): Promise<number>;
+  /** Vendas em que o cliente escreveu quem indicou e que ainda não contam para afiliado (Indicações para conferir). */
+  listReferralCandidates(): Promise<ReferralCandidateOrder[]>;
+  /** "Não é dela/dele": a venda (pedido ou carrinho) sai das indicações para conferir. */
+  dismissReferralMatch(saleCode: string): Promise<void>;
+  /** Várias vendas para um afiliado de uma vez. Venda que mudou desde a lista é pulada, não derruba as outras. */
+  assignOrders(saleCodes: readonly string[], affiliateId: string): Promise<BatchAssignResult>;
   listWhatsAppLeads(): Promise<AffiliateWhatsAppLead[]>;
   storeStats(days: number): Promise<AffiliateStoreStats>;
   /** Regras de comissão personalizadas (de todos, de afiliados e de convites). */
@@ -74,6 +81,12 @@ export interface AffiliateAdminRepository {
   createInvite(data: AffiliateInviteData): Promise<AffiliateInvite>;
   updateInvite(id: string, data: AffiliateInviteData): Promise<AffiliateInvite>;
   revokeInvite(id: string): Promise<void>;
+}
+
+/** Comissões criadas agora e vendas puladas (já tinham afiliado ou foram canceladas). */
+export interface BatchAssignResult {
+  created: number;
+  skipped: number;
 }
 
 export type AffiliateAuthState = { status: "signed-out" } | { status: "signed-in"; email: string };
