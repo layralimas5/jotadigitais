@@ -186,6 +186,7 @@ const orderRowSchema = z.object({
   refunded_at: z.string().nullish(),
   refund_amount_cents: z.number().int().nullish(),
   refund_note: z.string().nullish(),
+  refund_credit_code: z.string().nullish(),
   // Pedidos de antes do carrinho vêm sem estes; cart_items só vem na página pública do pedido principal.
   cart_code: z.string().nullish(),
   cart_items: z
@@ -230,7 +231,7 @@ const ORDER_PAYMENT_COLUMNS =
 
 export const ORDER_COLUMNS =
   // O CPF/CNPJ fica cifrado no banco; customer_document_plain devolve o número aberto só para administrador.
-  "code, account_id, account_handle, account_name, account_platform, customer_name, customer_email, customer_whatsapp, customer_document:customer_document_plain, customer_birth_date, customer_instagram, customer_city, customer_state, customer_source, customer_referred_by, payment_method, total_cents, coupon_code, discount_cents, status, expires_at, created_at, delivered_at, refunded_at, refund_amount_cents, refund_note, cart_code, " +
+  "code, account_id, account_handle, account_name, account_platform, customer_name, customer_email, customer_whatsapp, customer_document:customer_document_plain, customer_birth_date, customer_instagram, customer_city, customer_state, customer_source, customer_referred_by, payment_method, total_cents, coupon_code, discount_cents, status, expires_at, created_at, delivered_at, refunded_at, refund_amount_cents, refund_note, refund_credit_code, cart_code, " +
   `payments:order_payments(${ORDER_PAYMENT_COLUMNS})`;
 
 export function toOrder(raw: unknown): Order {
@@ -264,6 +265,7 @@ export function toOrder(raw: unknown): Order {
     refundedAt: row.refunded_at ?? null,
     refundAmount: row.refund_amount_cents ?? null,
     refundNote: row.refund_note ?? null,
+    refundCreditCode: row.refund_credit_code ?? null,
     cartCode: row.cart_code ?? null,
     cartItems: (row.cart_items ?? []).map((item) => ({
       code: item.code,

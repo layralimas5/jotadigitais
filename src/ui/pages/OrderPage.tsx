@@ -54,6 +54,7 @@ const PREVIEW_ORDER: Order = {
   refundedAt: null,
   refundAmount: null,
   refundNote: null,
+  refundCreditCode: null,
   payments: [],
   cartCode: null,
   cartItems: [],

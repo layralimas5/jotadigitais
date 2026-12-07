@@ -76,6 +76,8 @@ export interface Order {
   refundAmount: Cents | null;
   /** Motivo anotado no "Reembolsar". */
   refundNote: string | null;
+  /** Código do cupom de saldo quando o "Reembolsar" virou saldo em vez de dinheiro. */
+  refundCreditCode: string | null;
   /** Cobranças do pedido, na ordem. Pedidos de antes do pagamento dividido chegam sem nenhuma. */
   payments: OrderPayment[];
   /**
@@ -136,8 +138,19 @@ export function paidAmountOf(order: Pick<Order, "payments">): Cents {
     .reduce((sum, payment) => sum + (payment.card?.paidAmount ?? payment.pix?.paidAmount ?? payment.amount), 0);
 }
 
+/**
+ * Dinheiro: o valor volta para o cliente e entra como despesa "Reembolsos".
+ * Saldo: o valor vira um cupom de valor fixo e uso único para a próxima compra, sem despesa (o dinheiro fica no caixa).
+ */
+export const REFUND_METHODS = ["money", "credit"] as const;
+export type RefundMethod = (typeof REFUND_METHODS)[number];
+
+/** Mesmo mínimo de qualquer cupom de valor fixo (checagem de coupons.value no banco). */
+export const MIN_CREDIT_CENTS: Cents = 100;
+
 /** O que o Jota informa no "Reembolsar". */
 export interface OrderRefund {
+  method: RefundMethod;
   amount: Cents;
   /** A conta volta para a vitrine (disponível para venda de novo). */
   restock: boolean;
@@ -148,8 +161,16 @@ export interface OrderRefund {
 /** Mesmo limite da checagem de orders.refund_note no banco. */
 export const MAX_REFUND_NOTE_LENGTH = 280;
 
-/** Dinheiro devolvido ao cliente, pelo "Reembolsar" ou pelo "Já estornei". */
+export interface OrderRefundResult {
+  restocked: boolean;
+  /** Código do cupom criado quando o reembolso virou saldo. */
+  creditCode: string | null;
+}
+
+/** Venda desfeita: dinheiro devolvido ("Reembolsar" ou "Já estornei") ou valor que virou saldo. */
 export const isRefunded = (order: Pick<Order, "refundedAt">) => Boolean(order.refundedAt);
+
+export const isRefundedToCredit = (order: Pick<Order, "refundCreditCode">) => Boolean(order.refundCreditCode);
 
 /** Só venda paga ou entregue, uma vez. O pedido segue pago/entregue: a despesa de reembolso é que desconta o lucro. */
 export function canRefund(order: Pick<Order, "status" | "refundedAt">): boolean {

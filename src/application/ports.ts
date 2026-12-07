@@ -38,7 +38,7 @@ import type { DeliveryMessage, DeliveryMessageData } from "@/domain/delivery-mes
 import type { ProfileLogin } from "@/domain/delivery-login";
 import type { StoredNotification } from "@/domain/notification";
 import type { PushDeviceStatus, PushKind } from "@/domain/push";
-import type { Customer, Order, OrderRefund, OrderStatus, PaymentMethod } from "@/domain/order";
+import type { Customer, Order, OrderRefund, OrderRefundResult, OrderStatus, PaymentMethod } from "@/domain/order";
 import type { EmailAccount, EmailAccountData, EmailAccountListItem } from "@/domain/email-account";
 import type { Partner, PartnerData } from "@/domain/partner";
 import type { Platform } from "@/domain/platform";
@@ -346,10 +346,11 @@ export interface AdminOrderRepository {
   /** O Jota devolveu o dinheiro de quem pagou depois do cancelamento. */
   markRefunded(code: string): Promise<void>;
   /**
-   * Reembolso de venda paga ou entregue: marca o pedido, lança a despesa "Reembolsos" e, com `restock`, devolve a
-   * conta para a vitrine. Devolve se a conta voltou (não volta quando outro pedido ativo está com ela).
+   * Reembolso de venda paga ou entregue: marca o pedido e, com `restock`, devolve a conta para a vitrine (não volta
+   * quando outro pedido ativo está com ela). Em dinheiro lança a despesa "Reembolsos"; em saldo cria o cupom de uso
+   * único e devolve o código.
    */
-  refund(code: string, refund: OrderRefund): Promise<{ restocked: boolean }>;
+  refund(code: string, refund: OrderRefund): Promise<OrderRefundResult>;
 }
 
 export interface AdminCustomerRepository {

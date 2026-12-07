@@ -53,7 +53,7 @@ import {
   TooManyPrivacyAttemptsError,
   CannotChangeAccessError,
 } from "@/domain/errors";
-import { MAX_CART_ITEMS, RESERVATION_HOLD_MINUTES, type Order, type OrderRefund, type OrderStatus } from "@/domain/order";
+import { MAX_CART_ITEMS, RESERVATION_HOLD_MINUTES, type Order, type OrderRefund, type OrderRefundResult, type OrderStatus } from "@/domain/order";
 import { BRAZIL_STATES, type CustomerRecord, type CustomerRecordData, type HiddenCustomer } from "@/domain/customer";
 import {
   EXPENSE_CATEGORIES,
@@ -121,6 +121,16 @@ function failFromOrderRpc(error: PostgrestError): never {
   const rejection = couponRejectionOf(error.message);
   if (rejection && isCouponOwnRejection(rejection)) throw new CouponRejectedError(rejection, COUPON_REJECTION_MESSAGE[rejection]);
   if (error.message.includes("too_many_attempts")) throw new TooManyAttemptsError();
+  return failFromRpc(error);
+}
+
+/** `refund_order_to_credit` devolve uma linha só: se a conta voltou e o código do saldo. */
+const creditRefundRow = z.tuple([z.object({ restocked: z.boolean(), credit_code: z.string() })]);
+
+function failFromRefund(error: PostgrestError): never {
+  if (error.message.includes("refund_not_allowed")) throw new InvalidTransitionError();
+  if (error.message.includes("invalid_amount")) throw new BackendError(error, "O valor do reembolso passa do que foi cobrado neste pedido.");
+  if (error.message.includes("credit_too_low")) throw new BackendError(error, "O saldo precisa ser de pelo menos R$ 1,00.");
   return failFromRpc(error);
 }
 
@@ -389,19 +399,17 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
     if (error) failFromRpc(error);
   }
 
-  async refund(code: string, refund: OrderRefund): Promise<{ restocked: boolean }> {
-    const { data, error } = await this.client.rpc("refund_order", {
-      p_code: code,
-      p_amount_cents: refund.amount,
-      p_restock: refund.restock,
-      p_note: refund.note,
-    });
-    if (error) {
-      if (error.message.includes("refund_not_allowed")) throw new InvalidTransitionError();
-      if (error.message.includes("invalid_amount")) throw new BackendError(error, "O valor do reembolso passa do que foi cobrado neste pedido.");
-      failFromRpc(error);
+  async refund(code: string, refund: OrderRefund): Promise<OrderRefundResult> {
+    const args = { p_code: code, p_amount_cents: refund.amount, p_restock: refund.restock, p_note: refund.note };
+    if (refund.method === "credit") {
+      const { data, error } = await this.client.rpc("refund_order_to_credit", args);
+      if (error) failFromRefund(error);
+      const [row] = creditRefundRow.parse(data);
+      return { restocked: row.restocked, creditCode: row.credit_code };
     }
-    return { restocked: z.boolean().parse(data) };
+    const { data, error } = await this.client.rpc("refund_order", args);
+    if (error) failFromRefund(error);
+    return { restocked: z.boolean().parse(data), creditCode: null };
   }
 
   async confirmPixPayment(paymentId: string): Promise<void> {

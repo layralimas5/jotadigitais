@@ -7,7 +7,18 @@ import { dashboardRangeOf, type DashboardPeriod } from "@/domain/dashboard-perio
 import type { MessageTemplates } from "@/domain/message-template";
 import { matchesOrderFilters, ORDER_SORT_LABEL, sortOrders, type OrderSort, type PaymentFilter } from "@/domain/order-filters";
 import { formatBRL } from "@/domain/money";
-import { canRefund, isCartLead, isRefunded, needsRefund, nextStatusesOf, paidAmountOf, type Order, type OrderStatus } from "@/domain/order";
+import {
+  canRefund,
+  isCartLead,
+  isRefunded,
+  isRefundedToCredit,
+  needsRefund,
+  nextStatusesOf,
+  paidAmountOf,
+  refundedAmountOf,
+  type Order,
+  type OrderStatus,
+} from "@/domain/order";
 import { paymentPartLabel, PAYMENT_PLANS, PAYMENT_PLAN_LABEL, type OrderPayment } from "@/domain/payment";
 import { PLATFORM_LABEL } from "@/domain/platform";
 import { ORDER_STAGES, ORDER_STAGE_LABEL, deliveredAtOf, matchesOrderQuery, orderStageOf, type OrderStage } from "@/domain/sale";
@@ -30,6 +41,7 @@ import { PIX_CONFIRMED_EVENT } from "../PixReconciler";
 import { formatDate } from "../lib/dates";
 import { orderMessage } from "../lib/messages";
 import { canOpen, FINALIZED_PATH } from "../navigation";
+import { creditWhatsappUrlOf } from "../orders/credit-message";
 import { RefundOrderDialog, type RefundOutcome } from "../orders/RefundOrderDialog";
 import { WhatsAppContactLink } from "../whatsapp/WhatsAppContactLink";
 import { useToast } from "../toast";
@@ -210,15 +222,36 @@ function RefundButton({ order, busy, onRefund }: { order: Order; busy: boolean; 
   );
 }
 
-/** Venda reembolsada pelo painel: quando e o motivo anotado. O valor já aparece no selo do status. */
+/** Saldo enviado de novo à cliente pelo card do pedido, caso ela tenha perdido o código. */
+function ResendCreditLink({ order, code }: { order: Order; code: string }) {
+  const url = creditWhatsappUrlOf(order.customer, { code, amount: refundedAmountOf(order) });
+  if (!url) return null;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-semibold text-sky-200 hover:underline">
+      Enviar o código no WhatsApp
+    </a>
+  );
+}
+
+/** Venda reembolsada pelo painel: quando, como (dinheiro ou saldo) e o motivo anotado. O valor já aparece no selo do status. */
 function RefundSummary({ order }: { order: Order }) {
   if (!order.refundedAt || order.status === "canceled") return null;
+  const when = dateTime.format(new Date(order.refundedAt));
+  const creditCode = isRefundedToCredit(order) ? order.refundCreditCode : null;
   return (
     <p className="mt-4 flex gap-2 rounded-xl border border-sky-300/30 bg-sky-300/[0.06] px-3 py-2 text-xs text-fog">
       <Undo2 aria-hidden className="mt-0.5 size-3.5 shrink-0 text-sky-200" />
       <span>
-        Reembolsado em {dateTime.format(new Date(order.refundedAt))}. A venda segue no histórico e o valor está em Reembolsos, no Financeiro.
+        {creditCode ? (
+          <>
+            Virou saldo em {when}: código <strong className="font-mono text-white">{creditCode}</strong>, vale uma compra. A venda segue no histórico
+            e o valor não entrou em despesas.
+          </>
+        ) : (
+          <>Reembolsado em {when}. A venda segue no histórico e o valor está em Reembolsos, no Financeiro.</>
+        )}
         {order.refundNote && <span className="mt-1 block text-mist">“{order.refundNote}”</span>}
+        {creditCode && <ResendCreditLink order={order} code={creditCode} />}
       </span>
     </p>
   );
@@ -409,11 +442,12 @@ export default function OrdersPage() {
     board.reload();
   };
   const [saleToRefund, setSaleToRefund] = useState<Order | null>(null);
-  const onSaleRefunded = ({ restocked, restockAsked }: RefundOutcome) => {
+  const onSaleRefunded = ({ restocked, restockAsked, creditCode }: RefundOutcome) => {
     setSaleToRefund(null);
-    if (restocked) toast.show("Reembolso registrado. A conta voltou para a vitrine e o valor entrou em despesas.");
-    else if (restockAsked) toast.show("Reembolso registrado, mas a conta não voltou: outro pedido está com ela.", "error");
-    else toast.show("Reembolso registrado. O valor entrou em despesas.");
+    const done = creditCode ? `Saldo ${creditCode} criado.` : "Reembolso registrado.";
+    if (restocked) toast.show(`${done} A conta voltou para a vitrine.`);
+    else if (restockAsked) toast.show(`${done} A conta não voltou: outro pedido está com ela.`, "error");
+    else toast.show(creditCode ? done : `${done} O valor entrou em despesas.`);
     board.reload();
   };
   const showRefunds = () => {

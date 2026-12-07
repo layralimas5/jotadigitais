@@ -33,7 +33,7 @@ import { CONTROLLER_FIELDS, LEGAL_DOCUMENT_SLUGS } from "@/domain/legal/legal-do
 import { LEGAL_LIMITS } from "@/domain/legal/legal-editing";
 import { MAX_PARTNER_TAGS } from "@/domain/partner";
 import { formatBRL, type Cents } from "@/domain/money";
-import { MAX_REFUND_NOTE_LENGTH } from "@/domain/order";
+import { MAX_REFUND_NOTE_LENGTH, MIN_CREDIT_CENTS, REFUND_METHODS } from "@/domain/order";
 import { PAYMENT_PLANS } from "@/domain/payment";
 import { PLATFORMS } from "@/domain/platform";
 import { REFERRED_BY_MAX_LENGTH } from "@/domain/referral";
@@ -713,11 +713,17 @@ export const expenseDataSchema = z.object({
 
 /** "Reembolsar" no pedido. O teto vem do pedido (`maxRefundOf`), como na função `refund_order` do banco. */
 export const orderRefundSchema = (maxAmount: Cents) =>
-  z.object({
-    amount: moneyAmount.max(maxAmount, `O reembolso vai até ${formatBRL(maxAmount)}, o que foi cobrado neste pedido.`),
-    restock: z.boolean(),
-    note: optionalText(MAX_REFUND_NOTE_LENGTH),
-  });
+  z
+    .object({
+      method: z.enum(REFUND_METHODS),
+      amount: moneyAmount.max(maxAmount, `O reembolso vai até ${formatBRL(maxAmount)}, o que foi cobrado neste pedido.`),
+      restock: z.boolean(),
+      note: optionalText(MAX_REFUND_NOTE_LENGTH),
+    })
+    .refine((refund) => refund.method !== "credit" || refund.amount >= MIN_CREDIT_CENTS, {
+      path: ["amount"],
+      message: `O saldo precisa ser de pelo menos ${formatBRL(MIN_CREDIT_CENTS)}.`,
+    });
 
 /** Mesmas regras da tabela revenues. */
 export const revenueDataSchema = z.object({

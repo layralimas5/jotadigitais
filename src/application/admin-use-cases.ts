@@ -41,7 +41,17 @@ import { z } from "zod";
 import type { DeliveryLogin, ProfileLogin } from "@/domain/delivery-login";
 import { MAX_SAVED_DELIVERY_MESSAGES, type DeliveryMessage } from "@/domain/delivery-message";
 import { TooManyDeliveryMessagesError } from "@/domain/errors";
-import { buyerOrderOf, canRefund, isReservationExpired, maxRefundOf, needsRefund, nextStatusesOf, type Order, type OrderStatus } from "@/domain/order";
+import {
+  buyerOrderOf,
+  canRefund,
+  isReservationExpired,
+  maxRefundOf,
+  needsRefund,
+  nextStatusesOf,
+  type Order,
+  type OrderRefundResult,
+  type OrderStatus,
+} from "@/domain/order";
 import { PLATFORM_LABEL } from "@/domain/platform";
 import { summarizePartners, type Partner, type PartnerSummary } from "@/domain/partner";
 import type { ProfileLookup } from "@/domain/profile-lookup";
@@ -280,9 +290,10 @@ export async function markOrderRefunded(deps: AdminDeps, order: Order): Promise<
 
 /**
  * "Reembolsar" uma venda paga ou entregue (uma conta por vez; no carrinho, a conta deste pedido). O pedido segue
- * pago/entregue e o valor vira despesa "Reembolsos": assim o lucro desconta o reembolso uma vez só.
+ * pago/entregue. Em dinheiro, o valor vira despesa "Reembolsos"; em saldo, vira um cupom para a próxima compra e só
+ * desconta o lucro quando for usado. Nos dois casos o lucro desconta o valor uma vez só.
  */
-export async function refundOrder(deps: AdminDeps, order: Order, raw: unknown): Promise<{ restocked: boolean }> {
+export async function refundOrder(deps: AdminDeps, order: Order, raw: unknown): Promise<OrderRefundResult> {
   if (!canRefund(order)) throw new InvalidTransitionError();
   const refund = parseOrThrow(orderRefundSchema(maxRefundOf(order)), raw);
   return deps.orders.refund(order.code, refund);
