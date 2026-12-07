@@ -236,11 +236,13 @@ async function main() {
   );
 
   console.log("\nreserva vencida");
-  // Simula o relógio passando do prazo (na vida real ninguém atualiza a linha: o tempo só passa).
+  // Simula o relógio passando do prazo (na vida real ninguém atualiza a linha: o tempo só passa). Passa também da
+  // folga de checkout_grace_minutes(), em que a conta ainda espera o Pix pago no último segundo.
+  const pastGrace = `now() - make_interval(mins => public.checkout_grace_minutes() + 1)`;
   await db.exec(`alter table public.accounts disable trigger accounts_normalize_reservation`);
-  await db.query(`update public.accounts set reserved_until = now() - interval '1 minute' where id = $1`, [tiktokId]);
+  await db.query(`update public.accounts set reserved_until = ${pastGrace} where id = $1`, [tiktokId]);
   await db.exec(`alter table public.accounts enable trigger accounts_normalize_reservation`);
-  await db.query(`update public.orders set expires_at = now() - interval '1 minute' where code = $1`, [order.code]);
+  await db.query(`update public.orders set expires_at = ${pastGrace} where code = $1`, [order.code]);
   const retaken = await as("anon", null, () =>
     db.query(`select public.place_order($1, 'Joana Lima', 'joana@exemplo.com', '11912345678', '529.982.247-25', '1990-05-10', '', 'Natal', 'RN', 'card', ${CONSENT}) as data`, [tiktokId]),
   );
