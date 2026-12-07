@@ -58,6 +58,7 @@ import {
   offerHintOf,
   previewAccountOf,
   useAccountForm,
+  withPlatform,
   type AccountFormErrors,
   type AccountFormValues,
 } from "../forms/account-form";
@@ -421,12 +422,21 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
 
       <form noValidate onSubmit={onSubmit} aria-busy={save.pending || logDraftExpenses.pending} className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-5">
-          <FormSection title="Puxar dados da rede" description="Cole o link do perfil e o sistema preenche nome, @, foto, números, bio e as fotos do mockup.">
+          <FormSection title="Rede e link da conta" description="Escolha a rede e digite só o usuário: o sistema preenche nome, @, foto, números, bio e as fotos do mockup.">
+            <SegmentedField<Platform>
+              legend="Em qual rede é a conta?"
+              name="platform"
+              value={values.platform}
+              options={PLATFORM_OPTIONS}
+              onChange={(platform) => form.replace(withPlatform(values, platform))}
+              columns={4}
+            />
             <ProfileImport
+              platform={values.platform}
               url={values.profileUrl}
               syncedAt={values.statsSyncedAt}
               error={errors.profileUrl}
-              onUrlChange={(url) => set("profileUrl", url)}
+              onLinkChange={({ platform, url }) => form.replace({ ...values, platform, profileUrl: url })}
               onImported={({ profile, images }) => {
                 form.replace(applyProfileLookup(values, profile, images));
                 toast.show(`Dados de ${profile.handle} puxados. Revise e salve.`);
@@ -434,15 +444,7 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
             />
           </FormSection>
 
-          <FormSection title="Rede social">
-            <SegmentedField<Platform>
-              legend="Em qual rede é a conta?"
-              name="platform"
-              value={values.platform}
-              options={PLATFORM_OPTIONS}
-              onChange={(value) => set("platform", value)}
-              columns={values.platform === "facebook" ? 4 : 3}
-            />
+          <FormSection title="Perfil">
             <AvatarField
               label="Foto de perfil"
               hint={`Use a mesma foto do perfil no ${PLATFORM_LABEL[values.platform]}. Aparece na vitrine e na página da conta.`}
@@ -450,9 +452,6 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
               onChange={(url) => set("avatarUrl", url)}
               error={errors.avatarUrl}
             />
-          </FormSection>
-
-          <FormSection title="Perfil">
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField label="Nome do perfil" name="displayName" value={values.displayName} onChange={(event) => set("displayName", event.target.value)} error={errors.displayName} />
               <TextField

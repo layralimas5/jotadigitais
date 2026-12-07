@@ -1,16 +1,18 @@
 import { AlertTriangle, DownloadCloud, ExternalLink, RefreshCw, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { lookupAccountProfile, uploadImage, type AdminDeps } from "@/application/admin-use-cases";
 import { formatCount } from "@/domain/account";
-import { insightsOf, isProfileLink, type ProfileLookup, type StoredProfileImages } from "@/domain/profile-lookup";
+import type { Platform } from "@/domain/platform";
+import type { ProfileLinkInput } from "@/domain/profile-link";
+import { canLookupProfile, insightsOf, isProfileLink, type ProfileLookup, type StoredProfileImages } from "@/domain/profile-lookup";
 import { Button } from "@/ui/components/Button";
-import { TextField } from "@/ui/components/form/Fields";
 import { PlatformGlyph } from "@/ui/components/PlatformGlyph";
 import { InlineError } from "../components/AdminUi";
 import { useMutation } from "../hooks";
 import { formatDate } from "../lib/dates";
 import { blobFromDataUrl } from "../lib/data-url";
 import { prepareImage } from "../lib/prepare-image";
+import { ProfileLinkField, type ProfileLinkChange } from "./ProfileLinkField";
 
 export interface ImportedProfile {
   profile: ProfileLookup;
@@ -118,23 +120,28 @@ function ImportSummary({ imported }: { imported: ImportedProfile }) {
 }
 
 interface ProfileImportProps {
+  platform: Platform;
   url: string;
   syncedAt: string | null;
   error?: string;
-  onUrlChange: (url: string) => void;
+  onLinkChange: (next: ProfileLinkInput) => void;
   onImported: (imported: ImportedProfile) => void;
 }
 
-/** Espera o Jota parar de digitar antes de buscar sozinho; colar o link inteiro dispara logo depois disso. */
-const AUTO_FETCH_DELAY_MS = 700;
+const LOOKUP_HINT =
+  "Digite só o usuário e clique em Puxar dados, ou cole o link inteiro, que a busca começa sozinha. Seguidores, nome, foto, bio e as capas das últimas publicações vêm do perfil público. O site mostra um botão para o cliente abrir a conta.";
+
+const MANUAL_HINT =
+  "Digite só o nome da página ou cole o link inteiro. No Facebook os dados ainda não vêm sozinhos: preencha nome, @, foto e números à mão. O site mostra um botão para o cliente abrir a conta.";
 
 /**
  * Link do perfil + botão que puxa seguidores, curtidas, foto e o resto direto da rede.
- * Colou (ou trocou) o link de um perfil, a busca roda sozinha; o botão continua para atualizar os números depois.
+ * Colou o link (ou o @), a busca roda sozinha; digitando, ela espera o botão ou o Enter para não buscar um usuário pela metade.
  */
-export function ProfileImport({ url, syncedAt, error, onUrlChange, onImported }: ProfileImportProps) {
+export function ProfileImport({ platform, url, syncedAt, error, onLinkChange, onImported }: ProfileImportProps) {
   const lookup = useMutation(importProfile);
   const [last, setLast] = useState<ImportedProfile | null>(null);
+  const canLookup = canLookupProfile(platform);
   const canFetch = url.trim().length > 0 && !lookup.pending;
   // O link que já foi buscado (ou que veio salvo com dados puxados): não busca de novo só por abrir a ficha.
   const fetchedUrl = useRef(syncedAt ? url.trim() : "");
@@ -153,52 +160,36 @@ export function ProfileImport({ url, syncedAt, error, onUrlChange, onImported }:
     setLast(imported);
     onImportedRef.current(imported);
   };
-  const runRef = useRef(run);
-  useEffect(() => {
-    runRef.current = run;
-  });
 
-  useEffect(() => {
-    const target = url.trim();
-    if (!isProfileLink(target) || target === fetchedUrl.current) return;
-    const timer = window.setTimeout(() => void runRef.current(target), AUTO_FETCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [url]);
-
-  /** Enter no campo busca os dados em vez de enviar o formulário inteiro. */
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    void run();
+  const onChange = (next: ProfileLinkInput, change: ProfileLinkChange) => {
+    onLinkChange(next);
+    if (change === "paste" && isProfileLink(next.url) && next.url !== fetchedUrl.current) void run(next.url);
   };
 
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-        <TextField
-          label="Link da conta"
-          name="profileUrl"
-          type="url"
-          inputMode="url"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="https://www.tiktok.com/@nome"
-          className="min-w-0 flex-1"
-          value={url}
-          onChange={(event) => onUrlChange(event.target.value)}
-          onKeyDown={onKeyDown}
+        <ProfileLinkField
+          platform={platform}
+          url={url}
           error={error}
-          hint="TikTok, Instagram ou YouTube. Colou o link, os seguidores, o nome, a foto, a bio e as capas das últimas publicações vêm sozinhos do perfil público. O site mostra um botão para o cliente abrir a conta."
+          hint={canLookup ? LOOKUP_HINT : MANUAL_HINT}
+          className="min-w-0 flex-1"
+          onChange={onChange}
+          onEnter={() => {
+            if (canLookup) void run();
+          }}
         />
-        <Button type="button" variant="secondary" size="lg" className="shrink-0 sm:mt-7" disabled={!canFetch} onClick={() => void run()}>
-          {lookup.pending ? (
-            <RefreshCw aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
-          ) : (
-            <DownloadCloud aria-hidden className="size-4" />
-          )}
-          {lookup.pending ? "Buscando…" : syncedAt ? "Atualizar dados" : "Puxar dados"}
-        </Button>
+        {canLookup && (
+          <Button type="button" variant="secondary" size="lg" className="shrink-0 sm:mt-7" disabled={!canFetch} onClick={() => void run()}>
+            {lookup.pending ? (
+              <RefreshCw aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+            ) : (
+              <DownloadCloud aria-hidden className="size-4" />
+            )}
+            {lookup.pending ? "Buscando…" : syncedAt ? "Atualizar dados" : "Puxar dados"}
+          </Button>
+        )}
       </div>
 
       {syncedAt && !last && (
