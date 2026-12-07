@@ -2,7 +2,7 @@
 // Uso: npm run test:referral (Node 22.18+ roda TypeScript direto).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { matchReferral, normalizeReferralText, referralSalesOf, type ReferralAffiliate, type ReferralCandidateOrder } from "../src/domain/referral-match.ts";
+import { matchReferral, normalizeReferralText, referralSalesOf, soldWhileAffiliate, type ReferralAffiliate, type ReferralCandidateOrder } from "../src/domain/referral-match.ts";
 
 const thais: ReferralAffiliate = { id: "thais", name: "Thais Favero", code: "thaise5c", email: "contato.loja@exemplo.com" };
 const ana: ReferralAffiliate = { id: "ana", name: "Ana Souza", code: "ana3f1", email: "ana@exemplo.com" };
@@ -107,4 +107,12 @@ test("carrinho vira uma venda só, com o total somado", () => {
       ["JD-AAAAA1", 1, 100],
     ],
   );
+});
+
+test("venda de antes da aprovação do afiliado não entra para ele", () => {
+  const approvedAt = "2026-12-03T15:00:00+00:00";
+  assert.equal(soldWhileAffiliate({ createdAt: "2026-11-27T12:00:00.000Z" }, { approvedAt }), false);
+  assert.equal(soldWhileAffiliate({ createdAt: "2026-12-03T14:59:59-03:00" }, { approvedAt }), true);
+  assert.equal(soldWhileAffiliate({ createdAt: "2026-12-04T10:00:00+00:00" }, { approvedAt }), true);
+  assert.equal(soldWhileAffiliate({ createdAt: "2026-01-01T00:00:00Z" }, { approvedAt: null }), true);
 });
