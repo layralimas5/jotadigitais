@@ -217,6 +217,12 @@ export class SupabaseAccountRepository implements AccountRepository, AdminAccoun
     if (error) fail(error);
   }
 
+  async deleteTag(tag: string): Promise<number> {
+    const { data, error } = await this.client.rpc("delete_account_tag", { p_tag: tag });
+    if (error) fail(error);
+    return typeof data === "number" ? data : 0;
+  }
+
   private failOnWrite(error: PostgrestError, slug: string): never {
     if (error.code === UNIQUE_VIOLATION) throw new SlugTakenError(slug);
     return fail(error);

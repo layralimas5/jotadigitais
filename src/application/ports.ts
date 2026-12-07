@@ -324,6 +324,8 @@ export interface AdminAccountRepository {
   create(data: AccountData): Promise<Account>;
   update(id: string, data: AccountData): Promise<Account>;
   remove(id: string): Promise<void>;
+  /** Tira a tag criada de todas as contas (e apaga a cor dela). Devolve quantas contas mudaram. */
+  deleteTag(tag: string): Promise<number>;
 }
 
 export interface AdminTestimonialRepository {

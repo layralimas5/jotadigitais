@@ -7,6 +7,7 @@ import { MONETIZED_TAG_KEY, SHOP_TAG_KEY, customTagKey } from "@/domain/tag-colo
 import { tagColorStyle } from "@/ui/components/account/AccountBadges";
 import { cn } from "@/ui/lib/cn";
 import { useAdminQuery } from "../hooks";
+import { DeleteTagPanel, type DeletableTag } from "./DeleteTagPanel";
 import { TagColorPicker, useAdminTagColors, type ColorableTag } from "./TagColorPicker";
 
 type ChipTone = "pink" | "electric" | "emerald" | "custom";
@@ -103,13 +104,17 @@ function CreateTag({ onCreate, disabled }: { onCreate: (tag: string) => void; di
   );
 }
 
-/** Tags já criadas em qualquer conta: viram opções para marcar nas outras. */
-function useCreatedTags(): string[] {
+/** Tags já criadas em qualquer conta: viram opções para marcar nas outras. Também conta quantas contas usam cada uma. */
+function useCreatedTags(): { tags: string[]; usage: ReadonlyMap<string, number>; reload: () => void } {
   const accounts = useAdminQuery(listAllAccounts, "account-tags");
-  return useMemo(
-    () => (accounts.status === "success" ? normalizeAccountTags(accounts.data.flatMap((account) => account.tags)) : []),
-    [accounts],
-  );
+  const loaded = accounts.status === "success" ? accounts.data : null;
+  const { tags, usage } = useMemo(() => {
+    const all = loaded ? loaded.flatMap((account) => account.tags) : [];
+    const counts = new Map<string, number>();
+    for (const tag of all) counts.set(tag.toLowerCase(), (counts.get(tag.toLowerCase()) ?? 0) + 1);
+    return { tags: normalizeAccountTags(all), usage: counts };
+  }, [loaded]);
+  return { tags, usage, reload: accounts.reload };
 }
 
 const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -133,7 +138,7 @@ interface AccountTagsFieldProps {
  * as outras o Jota cria e reaproveita.
  */
 export function AccountTagsField({ platform, value, error, onChange }: AccountTagsFieldProps) {
-  const created = useCreatedTags();
+  const { tags: created, usage, reload } = useCreatedTags();
   const colors = useAdminTagColors();
   // Criada nesta ficha e desmarcada antes de salvar: continua na lista até sair da página.
   const [drafted, setDrafted] = useState<string[]>([]);
@@ -147,6 +152,15 @@ export function AccountTagsField({ platform, value, error, onChange }: AccountTa
   const create = (tag: string) => {
     setDrafted((current) => normalizeAccountTags([...current, tag]));
     if (!isSelected(tag)) onChange({ tags: normalizeAccountTags([...value.tags, tag]) });
+  };
+
+  const deletable: DeletableTag[] = options.map((tag) => ({ label: tag, accounts: usage.get(tag.toLowerCase()) ?? 0 }));
+
+  /** Tag apagada de todas as contas: sai também desta ficha (sem precisar salvar) e da lista. */
+  const onTagDeleted = (tag: string) => {
+    setDrafted((current) => current.filter((item) => !sameTag(item, tag)));
+    if (isSelected(tag)) onChange({ tags: value.tags.filter((current) => !sameTag(current, tag)) });
+    reload();
   };
 
   const monetizedLabel = platform === "youtube" ? "Monetizado" : "Monetizada";
@@ -204,6 +218,7 @@ export function AccountTagsField({ platform, value, error, onChange }: AccountTa
         </p>
       )}
       <TagColorPicker tags={colorable} />
+      <DeleteTagPanel tags={deletable} onDeleted={onTagDeleted} />
     </fieldset>
   );
 }

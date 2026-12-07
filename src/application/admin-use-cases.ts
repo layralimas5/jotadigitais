@@ -199,6 +199,13 @@ export function deleteAccount(deps: AdminDeps, id: string): Promise<void> {
   return deps.accounts.remove(id);
 }
 
+/** Apaga uma tag criada de todas as contas de uma vez. Devolve quantas contas tinham a tag. */
+export function deleteAccountTag(deps: AdminDeps, tag: string): Promise<number> {
+  const name = tag.trim();
+  if (!name) throw new ValidationError("Escolha a tag.", { tag: "Escolha a tag." });
+  return deps.accounts.deleteTag(name);
+}
+
 /** Resultado de apagar vários de uma vez: um que falhe não impede os outros. */
 export interface BulkDeleteResult {
   removed: number;
