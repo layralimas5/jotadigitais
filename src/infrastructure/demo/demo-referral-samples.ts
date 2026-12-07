@@ -63,6 +63,7 @@ function toOrder(sample: Sample, account: Account | undefined, now: number): Ord
     refundedAt: null,
     refundAmount: null,
     refundNote: null,
+    refundCreditCode: null,
     payments: [],
     cartCode: sample.cartCode ?? null,
     cartItems: [],

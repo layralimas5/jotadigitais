@@ -717,6 +717,7 @@ async function main() {
   await affiliateChecks();
   await affiliateV3Checks();
   await refundChecks();
+  await creditRefundChecks();
 
   console.log(failures === 0 ? "\nTudo certo." : `\n${failures} verificação(ões) falharam.`);
   process.exitCode = failures === 0 ? 0 : 1;
@@ -3555,4 +3556,51 @@ async function refundChecks() {
   await as("authenticated", ADMIN_ID, () => db.query(`select public.mark_order_refunded($1)`, [late]));
   check((await orderOf(late)).refunded_at !== null, "Já estornei segue valendo para pedido cancelado com pagamento");
   check(await rejects(() => refund(late, 100, true), /refund_not_allowed/), "pedido cancelado não passa pelo Reembolsar");
+}
+
+async function creditRefundChecks() {
+  console.log("\nreembolso como saldo");
+  const toCredit = (code, cents, restock, note = null, user = ADMIN_ID) =>
+    as("authenticated", user, () =>
+      db.query(`select * from public.refund_order_to_credit($1, $2, $3, $4)`, [code, cents, restock, note]),
+    ).then((result) => result.rows[0]);
+  const orderOf = async (code) =>
+    (await db.query(`select status, refunded_at, refund_amount_cents, refund_credit_code from public.orders where code = $1`, [code])).rows[0];
+  const expensesOf = async (code) =>
+    (await db.query(`select count(*)::int as total from public.expenses where description = $1`, [`Reembolso do pedido ${code}`])).rows[0].total;
+  const couponOf = async (code) => (await db.query(`select kind, value, max_uses, active, notes from public.coupons where code = $1`, [code])).rows[0];
+
+  const accountId = await newAccount("saldo-conta-errada");
+  const code = await refundPaidOrder(accountId, 37000);
+  check(await rejects(() => toCredit(code, 37000, true, null, STRANGER_ID), /forbidden/), "usuário sem permissão de pedidos não gera saldo");
+  check(
+    await rejects(() => as("anon", null, () => db.query(`select * from public.refund_order_to_credit($1, 100, true, null)`, [code])), /permission denied/),
+    "visitante não gera saldo",
+  );
+  check(await rejects(() => toCredit(code, 99, true), /credit_too_low/), "saldo abaixo de R$ 1,00 é recusado");
+  check(await rejects(() => toCredit(code, 37001, true), /invalid_amount/), "saldo acima do cobrado é recusado");
+  check(
+    await rejects(() => as("authenticated", ADMIN_ID, () => db.query(`select public.apply_order_refund($1, 100, true, null, null)`, [code])), /permission denied/),
+    "a parte comum do reembolso não é chamada direto",
+  );
+
+  const result = await toCredit(code.toLowerCase(), 37000, true, "comprou a conta errada");
+  check(result.restocked === true && /^SALDO-[0-9A-F]{6}$/.test(result.credit_code), "saldo devolve a conta para a vitrine e gera o código");
+  const refunded = await orderOf(code);
+  check(
+    refunded.status === "paid" && refunded.refunded_at !== null && refunded.refund_amount_cents === 37000 && refunded.refund_credit_code === result.credit_code,
+    "pedido segue pago, marcado como reembolsado com o código do saldo",
+  );
+  const coupon = await couponOf(result.credit_code);
+  check(
+    coupon?.kind === "fixed" && coupon.value === 37000 && coupon.max_uses === 1 && coupon.active && coupon.notes.includes(code),
+    "o saldo vira cupom de valor fixo e uso único, com o pedido nas observações",
+  );
+  check((await expensesOf(code)) === 0, "saldo não entra como despesa: o dinheiro não saiu do caixa");
+  check(await rejects(() => toCredit(code, 100, true), /refund_not_allowed/), "pedido não vira saldo duas vezes");
+
+  const moneyAccount = await newAccount("saldo-em-dinheiro");
+  const money = await refundPaidOrder(moneyAccount, 37000);
+  await as("authenticated", ADMIN_ID, () => db.query(`select public.refund_order($1, 37000, true, null)`, [money]));
+  check((await expensesOf(money)) === 1 && (await orderOf(money)).refund_credit_code === null, "reembolso em dinheiro continua lançando a despesa, sem código de saldo");
 }

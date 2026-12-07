@@ -57,6 +57,7 @@ import {
   maskEmail,
   type Order,
   type OrderRefund,
+  type OrderRefundResult,
   type OrderStatus,
 } from "@/domain/order";
 import type { CustomerRecord, CustomerRecordData, HiddenCustomer } from "@/domain/customer";
@@ -300,6 +301,41 @@ function isActiveOrder(order: Order, now: number): boolean {
   );
 }
 
+/** Conta da venda reembolsada volta para a vitrine, a não ser que outro pedido ativo esteja com ela. */
+function restockRefunded(state: DemoState, order: Order, now: Date): boolean {
+  const account = state.accounts.find((item) => item.id === order.accountId);
+  if (!account) return false;
+  const otherActive = state.orders.some((item) => item.accountId === account.id && item.code !== order.code && isActiveOrder(item, now.getTime()));
+  if (otherActive) return false;
+  account.status = "available";
+  account.reservedUntil = null;
+  return true;
+}
+
+/** Como `refund_order_to_credit`: cupom de valor fixo e uso único com o valor do reembolso. Devolve o código. */
+function addCreditCoupon(state: DemoState, order: Order, amount: number): string {
+  const taken = new Set((state.coupons ?? []).map((coupon) => coupon.code));
+  let code: string;
+  do code = `SALDO-${Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, "0")}`;
+  while (taken.has(code));
+  state.coupons = [
+    ...(state.coupons ?? []),
+    {
+      id: newId("cpn"),
+      code,
+      kind: "fixed",
+      value: amount,
+      active: true,
+      startsAt: null,
+      endsAt: null,
+      maxUses: 1,
+      notes: `Saldo de ${order.customer.name.trim()} (reembolso do pedido ${order.code}). Vale uma compra.`.slice(0, 500),
+      createdAt: new Date().toISOString(),
+    },
+  ];
+  return code;
+}
+
 /** Pedidos salvos no navegador antes do pagamento dividido não têm a lista de cobranças. */
 const withPayments = (order: Order): Order => ({ ...order, payments: order.payments ?? [] });
 
@@ -310,6 +346,7 @@ const withCart = (order: Order): Order => ({
   cartItems: [],
   refundAmount: order.refundAmount ?? null,
   refundNote: order.refundNote ?? null,
+  refundCreditCode: order.refundCreditCode ?? null,
 });
 
 /** Como `public_order_json`: só o pedido principal lista as contas do carrinho, ele primeiro. */
@@ -445,6 +482,7 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
         refundedAt: null,
         refundAmount: null,
         refundNote: null,
+        refundCreditCode: null,
         // Só o principal cobra, e cobra o carrinho inteiro.
         payments:
           index > 0
@@ -516,8 +554,11 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
     });
   }
 
-  /** Espelha `refund_order`: marca o pedido, lança a despesa "Reembolsos" e, se pedido, devolve a conta. */
-  async refund(code: string, refund: OrderRefund): Promise<{ restocked: boolean }> {
+  /**
+   * Espelha `refund_order` e `refund_order_to_credit`: marca o pedido e, se pedido, devolve a conta. Em dinheiro
+   * lança a despesa "Reembolsos"; em saldo cria o cupom de uso único, sem despesa.
+   */
+  async refund(code: string, refund: OrderRefund): Promise<OrderRefundResult> {
     await simulateLatency();
     return this.db.write((state) => {
       const order = state.orders.find((item) => item.code === code);
@@ -527,6 +568,9 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
       order.refundedAt = now.toISOString();
       order.refundAmount = refund.amount;
       order.refundNote = refund.note;
+      order.refundCreditCode = refund.method === "credit" ? addCreditCoupon(state, order, refund.amount) : null;
+      const restocked = refund.restock && restockRefunded(state, order, now);
+      if (order.refundCreditCode) return { restocked, creditCode: order.refundCreditCode };
       state.expenses = [
         {
           id: newId("exp"),
@@ -542,16 +586,7 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
         },
         ...(state.expenses ?? []),
       ];
-
-      const account = state.accounts.find((item) => item.id === order.accountId);
-      if (!refund.restock || !account) return { restocked: false };
-      const otherActive = state.orders.some(
-        (item) => item.accountId === account.id && item.code !== order.code && isActiveOrder(item, now.getTime()),
-      );
-      if (otherActive) return { restocked: false };
-      account.status = "available";
-      account.reservedUntil = null;
-      return { restocked: true };
+      return { restocked, creditCode: null };
     });
   }
 

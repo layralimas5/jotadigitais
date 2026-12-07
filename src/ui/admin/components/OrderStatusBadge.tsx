@@ -1,5 +1,5 @@
 import { formatBRL } from "@/domain/money";
-import { isRefunded, isReservationExpired, refundedAmountOf, type Order, type OrderStatus } from "@/domain/order";
+import { isRefunded, isRefundedToCredit, isReservationExpired, refundedAmountOf, type Order, type OrderStatus } from "@/domain/order";
 import { cn } from "@/ui/lib/cn";
 
 const TONE = {
@@ -16,11 +16,12 @@ const STATUS_VIEW: Record<OrderStatus, { label: string; className: string }> = {
   canceled: { label: "Cancelado", className: TONE.canceled },
 };
 
-/** Venda paga ou entregue que o Jota reembolsou aparece como "Reembolsado", com o valor devolvido. */
+/** Venda paga ou entregue que o Jota reembolsou aparece como "Reembolsado" ou "Virou saldo", com o valor. */
 function viewOf(order: Order): { label: string; className: string } {
   if (isReservationExpired(order)) return { label: "Reserva vencida", className: TONE.reserved };
   if (isRefunded(order) && order.status !== "canceled") {
-    return { label: `Reembolsado · ${formatBRL(refundedAmountOf(order))}`, className: TONE.refunded };
+    const label = isRefundedToCredit(order) ? "Virou saldo" : "Reembolsado";
+    return { label: `${label} · ${formatBRL(refundedAmountOf(order))}`, className: TONE.refunded };
   }
   return STATUS_VIEW[order.status];
 }
