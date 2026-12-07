@@ -6,7 +6,7 @@ import { Button } from "@/ui/components/Button";
 import { FormSection, InlineError } from "../components/AdminUi";
 import { ToggleField } from "../components/FormControls";
 import { useAdminQuery, useMutation } from "../hooks";
-import { STORE_FEATURES_ANCHOR } from "../partners/supplier-partners";
+import { STORE_FEATURES_ANCHOR } from "../navigation";
 import { useToast } from "../toast";
 
 const SUPPLIER_PARTNERS_HINT =

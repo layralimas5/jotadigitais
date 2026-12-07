@@ -7,11 +7,7 @@ import { DEFAULT_STORE_FEATURES, type StoreFeatures } from "@/domain/store-featu
 import { cn } from "@/ui/lib/cn";
 import { useViewAccess } from "../admin-view";
 import { useAdminQuery } from "../hooks";
-import { SETTINGS_PATH } from "../navigation";
-
-/** Seção "Recursos da loja" em Configurações, onde o Jota liga os parceiros fornecedores. */
-export const STORE_FEATURES_ANCHOR = "recursos-da-loja";
-export const STORE_FEATURES_PATH = `${SETTINGS_PATH}#${STORE_FEATURES_ANCHOR}`;
+import { STORE_FEATURES_PATH } from "../navigation";
 
 export interface StoreFeaturesState {
   /** Falso só enquanto carrega: quem depende do recurso espera para a tela não pular. */
@@ -27,12 +23,6 @@ export function useStoreFeatures(): StoreFeaturesState {
     features: state.status === "success" ? state.data : DEFAULT_STORE_FEATURES,
   };
 }
-
-/**
- * Estoque e comissão de fornecedor aparecem com o recurso ligado ou quando já existe conta ligada a parceiro:
- * desligar esconde o que não é usado, mas não some com comissão que ainda vale.
- */
-export const showsSupplierData = (enabled: boolean, linkedAccounts: number): boolean => enabled || linkedAccounts > 0;
 
 interface NoticeLink {
   to: string;

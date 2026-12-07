@@ -48,6 +48,9 @@ export interface NavGroup {
 
 export const HOME_PATH = "/admin/dashboard";
 export const SETTINGS_PATH = "/admin/configuracoes";
+/** Seção "Recursos da loja" em Configurações (parceiros fornecedores). */
+export const STORE_FEATURES_ANCHOR = "recursos-da-loja";
+export const STORE_FEATURES_PATH = `${SETTINGS_PATH}#${STORE_FEATURES_ANCHOR}`;
 export const SUPPORT_PATH = "/admin/suporte";
 export const CHAT_PATH = "/admin/chat";
 export const WHATSAPP_PATH = "/admin/whatsapp";
