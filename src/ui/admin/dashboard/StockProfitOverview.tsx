@@ -56,9 +56,16 @@ function MissingCostNotice({ count }: { count: number }) {
   );
 }
 
+interface StockProfitOverviewProps {
+  report: StockProfitReport;
+  /** Parceiros fornecedores ligados em Configurações. Desligados, a parte deles só é citada se ainda houver. */
+  supplierPartners: boolean;
+}
+
 /** Quanto sobra para a loja se vender tudo o que está no estoque pelo preço de hoje, por tipo de conta. */
-export function StockProfitOverview({ report }: { report: StockProfitReport }) {
+export function StockProfitOverview({ report, supplierPartners }: StockProfitOverviewProps) {
   const { total, categories } = report;
+  const mentionsPartners = supplierPartners || total.partnerShare > 0;
   return (
     <div className="rounded-3xl border border-line bg-surface/60 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -73,7 +80,8 @@ export function StockProfitOverview({ report }: { report: StockProfitReport }) {
         </div>
         <p className="max-w-sm text-xs leading-relaxed text-mist">
           {accountsLabel(total.accounts)} no estoque (ativas e reservadas) vendem por{" "}
-          <span className="text-fog tabular-nums">{formatBRL(total.revenue)}</span>. Já tira o que você gastou em cada conta e a parte dos parceiros.
+          <span className="text-fog tabular-nums">{formatBRL(total.revenue)}</span>. Já tira o que você gastou em cada conta
+          {mentionsPartners && " e a parte dos parceiros"}.
         </p>
       </div>
 
