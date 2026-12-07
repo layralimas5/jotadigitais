@@ -54,6 +54,7 @@ import type {
 import type { SiteContent } from "@/domain/site-content";
 import type { ProfileLookup } from "@/domain/profile-lookup";
 import type { DatabaseUsage } from "@/domain/storage";
+import type { StoreFeatures } from "@/domain/store-features";
 import type { StoreSettings } from "@/domain/store-settings";
 import type { TagColors } from "@/domain/tag-color";
 import type {
@@ -316,6 +317,12 @@ export interface AdminStoreSettingsRepository extends StoreSettingsRepository {
   save(settings: StoreSettings): Promise<StoreSettings>;
   /** Corrige o contador da home: o total passa a ser este número, e as próximas vendas somam em cima. */
   setSoldTotal(total: number): Promise<number>;
+}
+
+/** Recursos opcionais do painel (ver domain/store-features). O site não usa. */
+export interface AdminStoreFeatureRepository {
+  get(): Promise<StoreFeatures>;
+  save(features: StoreFeatures): Promise<StoreFeatures>;
 }
 
 export interface AdminAccountRepository {

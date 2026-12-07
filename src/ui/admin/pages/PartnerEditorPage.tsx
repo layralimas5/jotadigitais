@@ -16,6 +16,7 @@ import { TextAreaField, ToggleField } from "../components/FormControls";
 import { FormFooter } from "../components/FormFooter";
 import { useAdminQuery, useMutation } from "../hooks";
 import { ReferralPayoutCard } from "../partners/ReferralPayout";
+import { SupplierPartnersOffNotice, useStoreFeatures } from "../partners/supplier-partners";
 import { formatDate } from "../lib/dates";
 import { formatPercent, parsePercent } from "../lib/percent";
 import { firstNameOf, whatsappChatUrl } from "../lib/whatsapp";
@@ -35,16 +36,17 @@ interface PartnerFormValues {
 
 const FIELD_ORDER = ["name", "whatsapp", "instagram", "tags", "pixKey", "commissionPercent", "notes"] as const;
 
-const EMPTY: PartnerFormValues = {
+/** Com os parceiros fornecedores desligados o campo de comissão não aparece: parceiro novo nasce com 0%. */
+const emptyForm = (supplierPartners: boolean): PartnerFormValues => ({
   name: "",
   whatsapp: "",
   instagram: "",
   tags: "",
   pixKey: "",
-  commissionPercent: "",
+  commissionPercent: supplierPartners ? "" : "0",
   active: true,
   notes: "",
-};
+});
 
 const fromPartner = (partner: Partner): PartnerFormValues => ({
   name: partner.name,
@@ -127,29 +129,49 @@ function ReferredCustomers({ summary }: { summary: PartnerSummary }) {
   );
 }
 
-function SummaryCard({ summary }: { summary: PartnerSummary }) {
+/** Com os parceiros fornecedores desligados, conta já ligada a este parceiro aparece só como aviso. */
+function LinkedAccountsNotice({ summary }: { summary: PartnerSummary }) {
+  const linked = summary.accounts.length;
+  if (linked === 0) return null;
+  return (
+    <SupplierPartnersOffNotice>
+      {linked === 1 ? "1 conta continua ligada" : `${linked} contas continuam ligadas`} a este parceiro como fornecedor. O recurso está
+      desligado, mas a comissão dessas contas segue contando nas vendas finalizadas.
+    </SupplierPartnersOffNotice>
+  );
+}
+
+function SupplierSummaryRows({ summary }: { summary: PartnerSummary }) {
+  return (
+    <>
+      <div className="flex justify-between gap-3">
+        <dt className="text-mist">No estoque</dt>
+        <dd className="text-white tabular-nums">{summary.inStock}</dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-mist">Vendidas</dt>
+        <dd className="text-white tabular-nums">{summary.sold}</dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-mist">Vendas finalizadas</dt>
+        <dd className="text-white tabular-nums">{formatBRL(summary.revenue)}</dd>
+      </div>
+      <div className="flex justify-between gap-3 border-t border-line pt-2">
+        <dt className="text-mist">Comissão ({formatPercent(summary.partner.commissionPercent)})</dt>
+        <dd className="font-semibold text-white tabular-nums">{formatBRL(summary.commission)}</dd>
+      </div>
+    </>
+  );
+}
+
+function SummaryCard({ summary, supplierPartners }: { summary: PartnerSummary; supplierPartners: boolean }) {
   const { partner } = summary;
   return (
     <div className="rounded-3xl border border-line bg-surface/60 p-5">
       <p className="text-sm font-medium text-fog">Resumo</p>
       <dl className="mt-3 space-y-2 text-sm">
-        <div className="flex justify-between gap-3">
-          <dt className="text-mist">No estoque</dt>
-          <dd className="text-white tabular-nums">{summary.inStock}</dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-mist">Vendidas</dt>
-          <dd className="text-white tabular-nums">{summary.sold}</dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-mist">Vendas finalizadas</dt>
-          <dd className="text-white tabular-nums">{formatBRL(summary.revenue)}</dd>
-        </div>
-        <div className="flex justify-between gap-3 border-t border-line pt-2">
-          <dt className="text-mist">Comissão ({formatPercent(partner.commissionPercent)})</dt>
-          <dd className="font-semibold text-white tabular-nums">{formatBRL(summary.commission)}</dd>
-        </div>
-        <div className="flex justify-between gap-3 border-t border-line pt-2">
+        {supplierPartners && <SupplierSummaryRows summary={summary} />}
+        <div className={cn("flex justify-between gap-3", supplierPartners && "border-t border-line pt-2")}>
           <dt className="text-mist">Pontos por indicação</dt>
           <dd className="font-semibold text-white tabular-nums">{summary.points}</dd>
         </div>
@@ -190,11 +212,22 @@ function SummaryCard({ summary }: { summary: PartnerSummary }) {
   );
 }
 
-function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; onPaid: () => void }) {
+interface PartnerEditorProps {
+  summary: PartnerSummary | null;
+  /** Recurso "Parceiros fornecedores" ligado em Configurações: mostra comissão, contas e estoque do parceiro. */
+  supplierPartners: boolean;
+  onPaid: () => void;
+}
+
+const REFERRAL_DELETE_NOTE = "Os clientes que ele indicou continuam cadastrados, mas deixam de somar pontos para ele. Pedidos e vendas não mudam.";
+
+function PartnerEditor({ summary, supplierPartners, onPaid }: PartnerEditorProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const partner = summary?.partner ?? null;
-  const [values, setValues] = useState<PartnerFormValues>(() => (partner ? fromPartner(partner) : EMPTY));
+  // Apagar parceiro com conta ligada solta as contas: o aviso fala delas mesmo com o recurso desligado.
+  const hasSupplierAccounts = supplierPartners || (summary?.accounts.length ?? 0) > 0;
+  const [values, setValues] = useState<PartnerFormValues>(() => (partner ? fromPartner(partner) : emptyForm(supplierPartners)));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -235,7 +268,7 @@ function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; on
     if (!partner) return;
     const removed = await remove.run(partner.id);
     if (!removed) return;
-    toast.show("Parceiro apagado. As contas dele continuam no estoque, como da loja.");
+    toast.show(hasSupplierAccounts ? "Parceiro apagado. As contas dele continuam no estoque, como da loja." : "Parceiro apagado.");
     navigate("/admin/parceiros");
   };
 
@@ -247,7 +280,11 @@ function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; on
       <div className="mt-4">
         <PageHeader
           title={partner ? "Editar parceiro" : "Novo parceiro"}
-          description="A comissão vale para as vendas finalizadas das contas ligadas a este parceiro."
+          description={
+            supplierPartners
+              ? "A comissão vale para as vendas finalizadas das contas ligadas a este parceiro."
+              : "Os pontos vêm das compras pagas dos clientes que ele indicou."
+          }
         />
       </div>
 
@@ -302,17 +339,19 @@ function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; on
           </FormSection>
 
           <FormSection title="Repasse">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                label="Comissão (%)"
-                name="commissionPercent"
-                inputMode="decimal"
-                placeholder="30"
-                value={values.commissionPercent}
-                onChange={(event) => update({ commissionPercent: event.target.value })}
-                error={errors.commissionPercent}
-                hint="Parte do valor de cada venda finalizada."
-              />
+            <div className={cn("grid gap-4", supplierPartners && "sm:grid-cols-2")}>
+              {supplierPartners && (
+                <TextField
+                  label="Comissão (%)"
+                  name="commissionPercent"
+                  inputMode="decimal"
+                  placeholder="30"
+                  value={values.commissionPercent}
+                  onChange={(event) => update({ commissionPercent: event.target.value })}
+                  error={errors.commissionPercent}
+                  hint="Parte do valor de cada venda finalizada."
+                />
+              )}
               <TextField
                 label="Chave Pix"
                 name="pixKey"
@@ -327,7 +366,11 @@ function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; on
             </div>
             <ToggleField
               label="Parceiro ativo"
-              description="Inativo sai da lista de parceiros no cadastro de contas, mas continua no histórico."
+              description={
+                supplierPartners
+                  ? "Inativo sai da lista de parceiros no cadastro de contas, mas continua no histórico."
+                  : "Marque como inativo quem parou de trabalhar com a loja. Ele continua no histórico."
+              }
               checked={values.active}
               onChange={(active) => update({ active })}
             />
@@ -335,7 +378,7 @@ function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; on
               label="Anotações"
               name="notes"
               maxLength={2000}
-              placeholder="Combinados, prazos de repasse, tipo de conta que fornece…"
+              placeholder={supplierPartners ? "Combinados, prazos de repasse, tipo de conta que fornece…" : "Combinados, prazos de pagamento…"}
               value={values.notes}
               onChange={(event) => update({ notes: event.target.value })}
               error={errors.notes}
@@ -343,13 +386,13 @@ function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; on
           </FormSection>
 
           {summary && <ReferredCustomers summary={summary} />}
-          {summary && <PartnerAccounts summary={summary} />}
+          {summary && (supplierPartners ? <PartnerAccounts summary={summary} /> : <LinkedAccountsNotice summary={summary} />)}
         </div>
 
         {summary && (
           <aside className="space-y-4 lg:sticky lg:top-24">
             {summary.payoutsDue > 0 && <ReferralPayoutCard summary={summary} onPaid={onPaid} />}
-            <SummaryCard summary={summary} />
+            <SummaryCard summary={summary} supplierPartners={supplierPartners} />
           </aside>
         )}
 
@@ -369,7 +412,9 @@ function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; on
         <ConfirmDialog
           open={confirmOpen}
           title="Apagar este parceiro?"
-          description="As contas dele continuam no estoque e passam a contar como da loja. Pedidos e vendas não mudam."
+          description={
+            hasSupplierAccounts ? "As contas dele continuam no estoque e passam a contar como da loja. Pedidos e vendas não mudam." : REFERRAL_DELETE_NOTE
+          }
           confirmLabel="Apagar"
           pending={remove.pending}
           onConfirm={() => void onDelete()}
@@ -383,8 +428,9 @@ function PartnerEditor({ summary, onPaid }: { summary: PartnerSummary | null; on
 export default function PartnerEditorPage() {
   const { id } = useParams();
   const summary = useAdminQuery((deps) => (id ? findPartnerSummary(deps, id) : Promise.resolve(null)), id ?? "new");
+  const storeFeatures = useStoreFeatures();
 
-  if (summary.status === "loading") return <LoadingBlock />;
+  if (summary.status === "loading" || !storeFeatures.ready) return <LoadingBlock />;
   if (summary.status === "error") return <ErrorState message={summary.error.message} onRetry={summary.reload} />;
   if (id && !summary.data) {
     return (
@@ -399,5 +445,7 @@ export default function PartnerEditorPage() {
       />
     );
   }
-  return <PartnerEditor key={id ?? "new"} summary={summary.data} onPaid={summary.reload} />;
+  return (
+    <PartnerEditor key={id ?? "new"} summary={summary.data} supplierPartners={storeFeatures.features.supplierPartners} onPaid={summary.reload} />
+  );
 }

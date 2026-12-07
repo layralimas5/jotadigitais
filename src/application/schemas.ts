@@ -827,6 +827,11 @@ export const storeSettingsSchema = z.object({
 
 export type StoreSettingsInput = z.input<typeof storeSettingsSchema>;
 
+/** Recursos opcionais do painel (colunas *_enabled de store_settings). */
+export const storeFeaturesSchema = z.object({
+  supplierPartners: z.boolean(),
+});
+
 /** Mesmo limite da função set_sold_accounts_total no banco. */
 export const MAX_SOLD_TOTAL = 10_000_000;
 

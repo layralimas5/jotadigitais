@@ -83,6 +83,7 @@ import type {
   AdminTagColorRepository,
   AdminLegalDocumentRepository,
   AdminStoreSettingsRepository,
+  AdminStoreFeatureRepository,
   AdminTestimonialRepository,
   AdminNotificationRepository,
   PushNotificationService,
@@ -145,6 +146,8 @@ export interface AdminDeps {
   testimonials: AdminTestimonialRepository;
   orders: AdminOrderRepository;
   settings: AdminStoreSettingsRepository;
+  /** Recursos opcionais do painel que o Jota liga e desliga em Configurações. */
+  features: AdminStoreFeatureRepository;
   siteContent: AdminSiteContentRepository;
   tagColors: AdminTagColorRepository;
   legal: AdminLegalDocumentRepository;

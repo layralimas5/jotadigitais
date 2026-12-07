@@ -21,6 +21,7 @@ import { TikTokOverview } from "../dashboard/TikTokOverview";
 import { useDashboardPeriod } from "../dashboard/useDashboardPeriod";
 import { RevenueChart3D } from "../finance/RevenueChart3D";
 import { StockProfitOverview } from "../dashboard/StockProfitOverview";
+import { useStoreFeatures } from "../partners/supplier-partners";
 import { StudentsOverview } from "../students/StudentsOverview";
 import { useAdminQuery } from "../hooks";
 import { useAdminView } from "../admin-view";
@@ -46,6 +47,7 @@ interface DashboardContentProps {
 
 function DashboardContent({ dashboard, period, chartViews, linked, supportPending }: DashboardContentProps) {
   const reduceMotion = useReducedMotion();
+  const { features } = useStoreFeatures();
   const scope = scopeOf(period);
   const linkTo = (to: string, label: string) => (linked ? { to, label } : undefined);
   return (
@@ -72,7 +74,7 @@ function DashboardContent({ dashboard, period, chartViews, linked, supportPendin
       </div>
 
       <Block id="bloco-lucro" title="Lucro previsto do estoque" link={linkTo("/admin/contas", "Ver contas")}>
-        <StockProfitOverview report={dashboard.stockProfit} />
+        <StockProfitOverview report={dashboard.stockProfit} supplierPartners={features.supplierPartners} />
       </Block>
 
       <StudentsOverview linked={linked} />

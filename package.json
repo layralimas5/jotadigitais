@@ -11,6 +11,7 @@
     "db:test": "node scripts/db-test.mjs",
     "db:test:students": "node scripts/db-test-students.mjs",
     "db:test:referrals": "node scripts/db-test-referrals.mjs",
+    "db:test:supplier-partners": "node scripts/db-test-supplier-partners.mjs",
     "test:referral": "node scripts/referral-match-check.ts",
     "test:profile-link": "node scripts/profile-link-check.ts"
   },

@@ -19,6 +19,7 @@ import type { StoredNotification } from "@/domain/notification";
 import type { ConsentRecord, DataRequest } from "@/domain/privacy";
 import type { Order } from "@/domain/order";
 import type { Partner } from "@/domain/partner";
+import type { StoreFeatures } from "@/domain/store-features";
 import type { StoreSettings } from "@/domain/store-settings";
 import type { SupportCannedReply, SupportLabel, SupportTicket } from "@/domain/support-ticket";
 import type { Testimonial } from "@/domain/testimonial";
@@ -46,6 +47,8 @@ export interface DemoState {
   orders: Order[];
   /** Opcionais para não apagar o estoque de quem já usava o painel antes destas partes existirem. */
   settings?: StoreSettings;
+  /** Recursos opcionais do painel. Sem nada salvo, valem os padrões (tudo desligado). */
+  storeFeatures?: Partial<StoreFeatures>;
   /** Guardado como veio; quem lê junta com o padrão e valida. */
   siteContent?: unknown;
   /** Cor de fundo de cada tag, pela chave (ver domain/tag-color). */
