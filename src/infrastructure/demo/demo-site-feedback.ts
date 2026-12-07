@@ -1,0 +1,55 @@
+import type { AdminSiteFeedbackRepository, SiteFeedbackService } from "@/application/ports";
+import { FEEDBACK_KIND_LABEL, type FeedbackStatus, type SiteFeedback, type SiteFeedbackData } from "@/domain/site-feedback";
+import { newId, type DemoDatabase } from "./demo-database";
+import { MAX_NOTIFICATIONS, notificationsOf } from "./demo-repositories";
+
+/** Mesma regra de `submit_site_feedback`: grava a mensagem e avisa o Jota no sininho. */
+export class DemoSiteFeedbackService implements SiteFeedbackService {
+  constructor(private readonly db: DemoDatabase) {}
+
+  async submit(data: SiteFeedbackData): Promise<void> {
+    const createdAt = new Date().toISOString();
+    this.db.write((state) => {
+      (state.siteFeedback ??= []).push({ ...data, id: newId("fbk"), status: "new", ticketId: null, createdAt });
+      state.notifications = [
+        {
+          id: newId("ntf"),
+          kind: "feedback" as const,
+          title: `Ouvidoria: ${FEEDBACK_KIND_LABEL[data.kind].toLowerCase()}`,
+          body: data.message.slice(0, 200),
+          link: "/admin/ouvidoria",
+          createdAt,
+        },
+        ...notificationsOf(state),
+      ].slice(0, MAX_NOTIFICATIONS);
+    });
+  }
+}
+
+export class DemoSiteFeedbackRepository implements AdminSiteFeedbackRepository {
+  constructor(private readonly db: DemoDatabase) {}
+
+  async listAll(): Promise<SiteFeedback[]> {
+    return [...(this.db.read().siteFeedback ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async setStatus(id: string, status: FeedbackStatus): Promise<void> {
+    this.update(id, (item) => ({ ...item, status }));
+  }
+
+  async linkTicket(id: string, ticketId: string): Promise<void> {
+    this.update(id, (item) => ({ ...item, ticketId, status: "read" }));
+  }
+
+  async remove(id: string): Promise<void> {
+    this.db.write((state) => {
+      state.siteFeedback = (state.siteFeedback ?? []).filter((item) => item.id !== id);
+    });
+  }
+
+  private update(id: string, change: (item: SiteFeedback) => SiteFeedback): void {
+    this.db.write((state) => {
+      state.siteFeedback = (state.siteFeedback ?? []).map((item) => (item.id === id ? change(item) : item));
+    });
+  }
+}

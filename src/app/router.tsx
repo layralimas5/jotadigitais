@@ -14,6 +14,7 @@ const MyDataPage = lazy(() => import("@/ui/pages/MyDataPage"));
 const ReadyCheckoutPage = lazy(() => import("@/ui/pages/ReadyCheckoutPage"));
 const PartnerPage = lazy(() => import("@/ui/pages/PartnerPage"));
 const AboutPage = lazy(() => import("@/ui/pages/AboutPage"));
+const FeedbackPage = lazy(() => import("@/ui/pages/FeedbackPage"));
 const AffiliateSignupPage = lazy(() => import("@/ui/pages/AffiliateSignupPage"));
 const AffiliateWhatsAppPage = lazy(() => import("@/ui/pages/AffiliateWhatsAppPage"));
 
@@ -57,6 +58,7 @@ const FinalizedPage = lazy(() => import("@/ui/admin/pages/FinalizedPage"));
 const PartnersPage = lazy(() => import("@/ui/admin/pages/PartnersPage"));
 const CouponsPage = lazy(() => import("@/ui/admin/pages/CouponsPage"));
 const StockAlertsPage = lazy(() => import("@/ui/admin/pages/StockAlertsPage"));
+const FeedbackInboxPage = lazy(() => import("@/ui/admin/pages/FeedbackInboxPage"));
 const CouponEditorPage = lazy(() => import("@/ui/admin/pages/CouponEditorPage"));
 const PartnerEditorPage = lazy(() => import("@/ui/admin/pages/PartnerEditorPage"));
 const AffiliateDetailPage = lazy(() => import("@/ui/admin/pages/AffiliateDetailPage"));
@@ -109,6 +111,7 @@ export const router = createBrowserRouter([
       { path: "seja-afiliado", element: <AffiliateSignupPage /> },
       { path: "indicacao/:code", element: <AffiliateWhatsAppPage /> },
       { path: "quem-sou-eu", element: <AboutPage /> },
+      { path: "ouvidoria", element: <FeedbackPage /> },
       // Endereço antigo dos "Termos de compra e garantia", que agora fazem parte dos Termos de Uso.
       { path: "termos", element: <Navigate to="/termos-de-uso" replace /> },
       { path: "*", element: <NotFoundPage /> },
@@ -205,6 +208,7 @@ export const router = createBrowserRouter([
           { path: "cupons/novo", element: <CouponEditorPage /> },
           { path: "cupons/:id", element: <CouponEditorPage /> },
           { path: "lista-de-espera", element: <StockAlertsPage /> },
+          { path: "ouvidoria", element: <FeedbackInboxPage /> },
           { path: "alunos", element: <StudentsAreaPage /> },
           { path: "parceiros", element: <PartnersPage /> },
           { path: "parceiros/novo", element: <PartnerEditorPage /> },

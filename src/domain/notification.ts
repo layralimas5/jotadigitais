@@ -10,9 +10,10 @@ import { needsRefund, type Order } from "./order";
  * - `news`: novidades do sistema, publicadas por quem cuida dele;
  * - `privacy`: solicitação LGPD aberta em Meus dados, gravada pelo banco;
  * - `support`: a Layra abriu, respondeu ou viu um chamado (só para o Jota);
+ * - `feedback`: mensagem nova na ouvidoria do site (só para o Jota);
  * - `reminder`: lembretes calculados na hora a partir dos pedidos e do CRM.
  */
-export type NotificationKind = "order" | "payment" | "news" | "privacy" | "security" | "support" | "whatsapp" | "reminder";
+export type NotificationKind = "order" | "payment" | "news" | "privacy" | "security" | "support" | "whatsapp" | "feedback" | "reminder";
 
 export interface AppNotification {
   /** Identifica a notificação para apagar: o mesmo aviso não volta depois de apagado. */

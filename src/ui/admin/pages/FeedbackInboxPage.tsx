@@ -1,0 +1,131 @@
+import { ExternalLink } from "lucide-react";
+import { useMemo, useState } from "react";
+import { listSiteFeedback } from "@/application/feedback-use-cases";
+import { FEEDBACK_KINDS, FEEDBACK_KIND_LABEL, type FeedbackKind, type SiteFeedback } from "@/domain/site-feedback";
+import { EmptyState, ErrorState } from "@/ui/components/StateViews";
+import { useAdminView, useViewAccess } from "../admin-view";
+import { LoadingBlock, PageHeader } from "../components/AdminUi";
+import { FilterSelect, type FilterOption } from "../components/FilterSelect";
+import { Kpi } from "../components/Kpi";
+import { Pagination } from "../components/Pagination";
+import { SearchInput } from "../components/SearchInput";
+import { FeedbackCard } from "../feedback/FeedbackCard";
+import { useAdminQuery } from "../hooks";
+import type { Noun } from "../lib/use-bulk-delete";
+import { usePagination } from "../lib/use-pagination";
+import { canOpen, NEW_SUPPORT_TICKET_PATH } from "../navigation";
+
+const MESSAGE_NOUN: Noun = { one: "mensagem", many: "mensagens", feminine: true };
+const NO_FEEDBACK: readonly SiteFeedback[] = [];
+
+type StatusFilter = "inbox" | "new" | "archived" | "all";
+type KindFilter = FeedbackKind | "all";
+
+const STATUS_OPTIONS: readonly FilterOption<StatusFilter>[] = [
+  { value: "inbox", label: "Caixa de entrada" },
+  { value: "new", label: "Só as novas" },
+  { value: "archived", label: "Arquivadas" },
+  { value: "all", label: "Todas" },
+];
+
+const KIND_OPTIONS: readonly FilterOption<KindFilter>[] = [
+  { value: "all", label: "Todos os assuntos" },
+  ...FEEDBACK_KINDS.map((kind) => ({ value: kind, label: FEEDBACK_KIND_LABEL[kind] })),
+];
+
+function matchesStatus(feedback: SiteFeedback, filter: StatusFilter): boolean {
+  if (filter === "inbox") return feedback.status !== "archived";
+  if (filter === "new") return feedback.status === "new";
+  if (filter === "archived") return feedback.status === "archived";
+  return true;
+}
+
+function matchesQuery(feedback: SiteFeedback, query: string): boolean {
+  const term = query.trim().toLowerCase();
+  if (!term) return true;
+  const digits = term.replace(/\D/g, "");
+  return (
+    feedback.message.toLowerCase().includes(term) ||
+    (feedback.name?.toLowerCase().includes(term) ?? false) ||
+    (digits !== "" && (feedback.whatsapp?.includes(digits) ?? false))
+  );
+}
+
+export default function FeedbackInboxPage() {
+  const inbox = useAdminQuery(listSiteFeedback, "admin-site-feedback");
+  const { previewing } = useAdminView();
+  const access = useViewAccess();
+  const canForward = access !== null && canOpen(access, NEW_SUPPORT_TICKET_PATH);
+  const [status, setStatus] = useState<StatusFilter>("inbox");
+  const [kind, setKind] = useState<KindFilter>("all");
+  const [query, setQuery] = useState("");
+  const all = inbox.status === "success" ? inbox.data : NO_FEEDBACK;
+
+  const visible = useMemo(
+    () => all.filter((feedback) => matchesStatus(feedback, status) && (kind === "all" || feedback.kind === kind) && matchesQuery(feedback, query)),
+    [all, status, kind, query],
+  );
+  const pagination = usePagination(visible, { list: "site-feedback", resetKey: `${status}|${kind}|${query}` });
+
+  const newCount = all.filter((feedback) => feedback.status === "new").length;
+  const ideaCount = all.filter((feedback) => feedback.kind === "idea" && feedback.status !== "archived").length;
+  const forwardedCount = all.filter((feedback) => feedback.ticketId !== null).length;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Ouvidoria"
+        description="Ideias, problemas, elogios e reclamações que chegam pela página Ouvidoria do site. O que fizer sentido, mande para a Layra virar chamado; o resto, arquive."
+      />
+
+      {inbox.status === "loading" && <LoadingBlock />}
+      {inbox.status === "error" && <ErrorState message={inbox.error.message} onRetry={inbox.reload} />}
+      {inbox.status === "success" && all.length === 0 && (
+        <EmptyState
+          title="Nenhuma mensagem ainda"
+          description="O link “Ouvidoria” fica no rodapé do site. Quando alguém mandar uma mensagem, ela aparece aqui e no sininho."
+        />
+      )}
+      {all.length > 0 && (
+        <>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <Kpi label="Novas" value={String(newCount)} hint="Ainda não lidas" />
+            <Kpi label="Ideias" value={String(ideaCount)} hint="Fora as arquivadas" />
+            <Kpi label="Mandadas para a Layra" value={String(forwardedCount)} />
+          </dl>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="min-w-0 lg:flex-1">
+              <SearchInput label="Buscar na ouvidoria" placeholder="Buscar na mensagem, nome ou WhatsApp" value={query} onChange={setQuery} />
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:flex sm:shrink-0">
+              <FilterSelect label="Situação" value={status} options={STATUS_OPTIONS} onChange={setStatus} />
+              <FilterSelect label="Assunto" value={kind} options={KIND_OPTIONS} onChange={setKind} />
+            </div>
+          </div>
+          {visible.length === 0 ? (
+            <EmptyState title="Nenhuma mensagem com esses filtros" description="Troque a situação ou o assunto." />
+          ) : (
+            <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
+              <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+                {pagination.pageItems.map((feedback) => (
+                  <FeedbackCard key={feedback.id} feedback={feedback} readOnly={previewing} canForward={canForward} onChanged={inbox.reload} />
+                ))}
+              </ul>
+              <Pagination pagination={pagination} noun={MESSAGE_NOUN} />
+            </div>
+          )}
+        </>
+      )}
+      <p className="flex items-start gap-2 text-xs text-mist">
+        <ExternalLink aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+        <span>
+          A página pública fica em{" "}
+          <a href="/ouvidoria" target="_blank" rel="noreferrer" className="text-electric-soft underline underline-offset-4">
+            /ouvidoria<span className="sr-only"> (abre em outra aba)</span>
+          </a>
+          . Nome e WhatsApp são opcionais para quem escreve.
+        </span>
+      </p>
+    </div>
+  );
+}

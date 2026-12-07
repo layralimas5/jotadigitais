@@ -1,3 +1,4 @@
+import { MessageSquareHeart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { COMPANY } from "@/domain/company";
 import { useCookieConsent } from "@/ui/components/cookies/CookieConsentProvider";
@@ -115,6 +116,11 @@ export function Footer() {
                 </a>
               </li>
             )}
+            <li>
+              <Link to="/ouvidoria" className="inline-flex items-center gap-2 text-sm text-mist transition-colors hover:text-white">
+                <MessageSquareHeart aria-hidden className="size-4 shrink-0" /> <span>Ouvidoria: ideias e sugestões</span>
+              </Link>
+            </li>
           </ul>
         </div>
       </div>

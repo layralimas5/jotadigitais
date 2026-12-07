@@ -77,6 +77,8 @@ import { SupabaseTagColorRepository } from "@/infrastructure/supabase/supabase-t
 import { DemoTagColorRepository } from "@/infrastructure/demo/demo-tag-colors";
 import { DemoStockAlertRepository, DemoStockAlertService } from "@/infrastructure/demo/demo-stock-alerts";
 import { SupabaseStockAlertRepository, SupabaseStockAlertService } from "@/infrastructure/supabase/supabase-stock-alerts";
+import { DemoSiteFeedbackRepository, DemoSiteFeedbackService } from "@/infrastructure/demo/demo-site-feedback";
+import { SupabaseSiteFeedbackRepository, SupabaseSiteFeedbackService } from "@/infrastructure/supabase/supabase-site-feedback";
 import { SupabaseAccountPricingRepository } from "@/infrastructure/supabase/supabase-account-pricing";
 import { DemoAccountPricingRepository } from "@/infrastructure/demo/demo-account-pricing";
 import { SupabaseStoreFeatureRepository } from "@/infrastructure/supabase/supabase-store-features";
@@ -135,6 +137,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       privacy: new SupabasePrivacyService(client),
       coupons: new SupabaseCouponService(client),
       stockAlerts: new SupabaseStockAlertService(client),
+      siteFeedback: new SupabaseSiteFeedbackService(client),
       accountReleases: new SupabaseAccountReleaseChecker(client),
     },
     admin: {
@@ -162,6 +165,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       coupons: new SupabaseCouponRepository(client),
       affiliates: new SupabaseAffiliateAdminRepository(client),
       stockAlerts: new SupabaseStockAlertRepository(client),
+      siteFeedback: new SupabaseSiteFeedbackRepository(client),
       pricingRules: new SupabaseAccountPricingRepository(client),
       countries,
       users: new SupabaseAdminUserRepository(client),
@@ -220,6 +224,7 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     coupons: new DemoCouponRepository(db),
     affiliates: new DemoAffiliateAdminRepository(db),
     stockAlerts: new DemoStockAlertRepository(db),
+    siteFeedback: new DemoSiteFeedbackRepository(db),
     pricingRules: new DemoAccountPricingRepository(db),
     users,
     profiles: new DevServerProfileLookupService(),
@@ -243,7 +248,7 @@ function demoContainer(): Container {
   const { store, admin, releases } = demoAdminDeps(db);
   return {
     mode: "demo",
-    store: { ...store, accountReleases: releases, payments: new DemoPaymentGateway(store.orders), privacy: new DemoPrivacyService(db), coupons: new DemoCouponService(db), stockAlerts: new DemoStockAlertService(db) },
+    store: { ...store, accountReleases: releases, payments: new DemoPaymentGateway(store.orders), privacy: new DemoPrivacyService(db), coupons: new DemoCouponService(db), stockAlerts: new DemoStockAlertService(db), siteFeedback: new DemoSiteFeedbackService(db) },
     admin,
     affiliates: { portal: new DemoAffiliatePortalService(db), tracking: new DemoAffiliateTrackingService(db) },
     students: new DemoStudentPortalService(db),

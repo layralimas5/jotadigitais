@@ -13,6 +13,7 @@ import type { Expense, ExpenseData, Revenue, RevenueData } from "@/domain/financ
 import type { Lead, LeadData, LeadStage } from "@/domain/lead";
 import type { AccountKind } from "@/domain/account-kind";
 import type { StockAlert, StockAlertData } from "@/domain/stock-alert";
+import type { FeedbackStatus, SiteFeedback, SiteFeedbackData } from "@/domain/site-feedback";
 import type { AccountPricingRule, AccountPricingRuleData } from "@/domain/account-pricing";
 import type { MessageTemplates } from "@/domain/message-template";
 import type {
@@ -153,6 +154,20 @@ export interface AdminStockAlertRepository {
   listAll(): Promise<StockAlert[]>;
   /** Marca como avisado (true) ou devolve para "aguardando" (false). */
   setNotified(id: string, notified: boolean): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+
+/** Envio da ouvidoria pelo site. */
+export interface SiteFeedbackService {
+  submit(data: SiteFeedbackData): Promise<void>;
+}
+
+/** Ouvidoria no painel (Pessoas > Ouvidoria). */
+export interface AdminSiteFeedbackRepository {
+  listAll(): Promise<SiteFeedback[]>;
+  setStatus(id: string, status: FeedbackStatus): Promise<void>;
+  /** Liga a mensagem ao chamado aberto para a Layra. Ela fica como lida, mesmo se estava arquivada: voltou à conversa. */
+  linkTicket(id: string, ticketId: string): Promise<void>;
   remove(id: string): Promise<void>;
 }
 

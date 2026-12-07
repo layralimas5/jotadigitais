@@ -1229,7 +1229,7 @@ const MAX_NOTIFICATIONS = 50;
 
 const notificationRowSchema = z.object({
   id: z.string(),
-  kind: z.enum(["order", "payment", "news", "privacy", "security", "support", "whatsapp"]),
+  kind: z.enum(["order", "payment", "news", "privacy", "security", "support", "whatsapp", "feedback"]),
   title: z.string(),
   body: z.string().nullable(),
   link: z.string().nullable(),

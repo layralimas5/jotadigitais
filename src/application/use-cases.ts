@@ -20,6 +20,7 @@ import type {
   PaymentGateway,
   PrivacyService,
   SiteContentRepository,
+  SiteFeedbackService,
   StockAlertService,
   TagColorRepository,
   LegalDocumentRepository,
@@ -28,7 +29,7 @@ import type {
   AccountReleaseChecker,
 } from "./ports";
 import { currentLegalConsents } from "./legal-documents";
-import { ValidationError, couponCodeField, parseOrThrow, referredByFor, siteContentSchema, stockAlertSchema, type CheckoutData } from "./schemas";
+import { ValidationError, couponCodeField, parseOrThrow, referredByFor, siteContentSchema, siteFeedbackSchema, stockAlertSchema, type CheckoutData } from "./schemas";
 
 export interface UseCaseDeps {
   accounts: AccountRepository;
@@ -42,12 +43,18 @@ export interface UseCaseDeps {
   privacy: PrivacyService;
   coupons: CouponService;
   stockAlerts: StockAlertService;
+  siteFeedback: SiteFeedbackService;
   accountReleases: AccountReleaseChecker;
 }
 
 /** "Me avise quando chegar": valida no navegador e o banco confere de novo. */
 export function subscribeStockAlert(deps: Pick<UseCaseDeps, "stockAlerts">, raw: unknown): Promise<void> {
   return deps.stockAlerts.subscribe(parseOrThrow(stockAlertSchema, raw));
+}
+
+/** Ouvidoria: valida no navegador e o banco confere de novo. */
+export function submitSiteFeedback(deps: Pick<UseCaseDeps, "siteFeedback">, raw: unknown): Promise<void> {
+  return deps.siteFeedback.submit(parseOrThrow(siteFeedbackSchema, raw));
 }
 
 /** Cor de fundo de cada tag, como o Jota salvou na ficha da conta. */

@@ -1,0 +1,158 @@
+import { Archive, ArchiveRestore, Check, LifeBuoy, MessageCircle, Send, Trash2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { removeSiteFeedback, setSiteFeedbackStatus } from "@/application/feedback-use-cases";
+import type { AdminDeps } from "@/application/admin-use-cases";
+import { FEEDBACK_KIND_LABEL, type FeedbackKind, type FeedbackStatus, type SiteFeedback } from "@/domain/site-feedback";
+import { Button } from "@/ui/components/Button";
+import { FEEDBACK_KIND_ICON } from "@/ui/components/feedback/feedback-kind";
+import { cn } from "@/ui/lib/cn";
+import { useMutation } from "../hooks";
+import { NEW_SUPPORT_TICKET_PATH, SUPPORT_PATH } from "../navigation";
+import { firstNameOf, formatPhone, whatsappChatUrl } from "../lib/whatsapp";
+import { useToast } from "../toast";
+import { forwardStateOf } from "./forward-state";
+
+const KIND_TONE: Record<FeedbackKind, string> = {
+  idea: "border-amber-300/30 bg-amber-300/[0.08] text-amber-200",
+  problem: "border-alert/30 bg-alert/[0.08] text-[#ff9a9a]",
+  praise: "border-emerald-400/30 bg-emerald-400/[0.08] text-emerald-200",
+  complaint: "border-pink/30 bg-pink/[0.08] text-pink",
+};
+
+const dateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+// Devolvem true para separar "deu certo" do `undefined` de quando a gravação falha.
+const changeStatus = (deps: AdminDeps, id: string, status: FeedbackStatus) => setSiteFeedbackStatus(deps, id, status).then(() => true);
+const dropFeedback = (deps: AdminDeps, id: string) => removeSiteFeedback(deps, id).then(() => true);
+
+function replyMessage(feedback: SiteFeedback): string {
+  const greeting = feedback.name ? `Oi, ${firstNameOf(feedback.name)}!` : "Oi!";
+  return `${greeting} Aqui é o Jota, da Jota Digitais. Recebi a mensagem que você mandou na ouvidoria do site. `;
+}
+
+function KindBadge({ kind }: { kind: FeedbackKind }) {
+  const Icon = FEEDBACK_KIND_ICON[kind];
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold", KIND_TONE[kind])}>
+      <Icon aria-hidden className="size-3.5" />
+      {FEEDBACK_KIND_LABEL[kind]}
+    </span>
+  );
+}
+
+function Author({ feedback }: { feedback: SiteFeedback }) {
+  if (!feedback.name && !feedback.whatsapp) return <span>Anônimo</span>;
+  return (
+    <span>
+      {feedback.name ?? "Sem nome"}
+      {feedback.whatsapp && <span className="tabular-nums"> · {formatPhone(feedback.whatsapp)}</span>}
+    </span>
+  );
+}
+
+interface FeedbackCardProps {
+  feedback: SiteFeedback;
+  readOnly: boolean;
+  /** Quem vê pode abrir chamado para a Layra (o ajudante não usa o Suporte). */
+  canForward: boolean;
+  onChanged: () => void;
+}
+
+export function FeedbackCard({ feedback, readOnly, canForward, onChanged }: FeedbackCardProps) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const status = useMutation(changeStatus);
+  const remove = useMutation(dropFeedback);
+  const busy = status.pending || remove.pending;
+  const error = status.error ?? remove.error;
+  const isNew = feedback.status === "new";
+  const archived = feedback.status === "archived";
+
+  const setStatus = async (next: FeedbackStatus, message?: string) => {
+    if (readOnly || !(await status.run(feedback.id, next))) return;
+    if (message) toast.show(message);
+    onChanged();
+  };
+
+  const reply = () => {
+    if (!feedback.whatsapp) return;
+    window.open(whatsappChatUrl(feedback.whatsapp, replyMessage(feedback)), "_blank", "noopener,noreferrer");
+    if (isNew) void setStatus("read");
+  };
+
+  const drop = async () => {
+    if (!window.confirm("Apagar esta mensagem da ouvidoria? Não dá para desfazer.")) return;
+    if (!(await remove.run(feedback.id))) return;
+    toast.show("Mensagem apagada.");
+    onChanged();
+  };
+
+  return (
+    <li className={cn("rounded-2xl border bg-surface/60 p-4", isNew ? "border-electric/40" : "border-line")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <KindBadge kind={feedback.kind} />
+          {isNew && <span className="rounded-full bg-electric/15 px-2 py-0.5 text-[0.68rem] font-semibold text-electric-soft">Nova</span>}
+          {archived && <span className="rounded-full border border-white/15 px-2 py-0.5 text-[0.68rem] font-semibold text-mist">Arquivada</span>}
+        </div>
+        <time dateTime={feedback.createdAt} className="text-xs text-mist tabular-nums">
+          {dateTime.format(new Date(feedback.createdAt))}
+        </time>
+      </div>
+
+      <p className="mt-3 text-sm leading-relaxed break-words whitespace-pre-line text-fog">{feedback.message}</p>
+      <p className="mt-3 text-xs text-mist">
+        <Author feedback={feedback} />
+      </p>
+
+      {feedback.ticketId && (
+        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-violet-200">
+          <LifeBuoy aria-hidden className="size-3.5" />
+          {canForward ? (
+            <Link to={`${SUPPORT_PATH}/${feedback.ticketId}`} className="underline underline-offset-4 hover:text-white">
+              Enviada para a Layra: ver o chamado
+            </Link>
+          ) : (
+            "Enviada para a Layra"
+          )}
+        </p>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-2 text-xs font-medium text-[#ff7a7a]">
+          {error.message}
+        </p>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+        {isNew && (
+          <Button variant="secondary" onClick={() => void setStatus("read")} disabled={busy || readOnly}>
+            <Check aria-hidden className="size-4" /> Marcar como lida
+          </Button>
+        )}
+        {feedback.whatsapp && (
+          <Button variant="secondary" onClick={reply} disabled={busy}>
+            <MessageCircle aria-hidden className="size-4" /> Responder
+          </Button>
+        )}
+        {canForward && !feedback.ticketId && (
+          <Button variant="secondary" onClick={() => navigate(NEW_SUPPORT_TICKET_PATH, { state: forwardStateOf(feedback) })} disabled={busy || readOnly}>
+            <Send aria-hidden className="size-4" /> Mandar para a Layra
+          </Button>
+        )}
+        {archived ? (
+          <Button variant="ghost" onClick={() => void setStatus("read", "Mensagem de volta na caixa.")} disabled={busy || readOnly}>
+            <ArchiveRestore aria-hidden className="size-4" /> Desarquivar
+          </Button>
+        ) : (
+          <Button variant="ghost" onClick={() => void setStatus("archived", "Mensagem arquivada.")} disabled={busy || readOnly}>
+            <Archive aria-hidden className="size-4" /> Arquivar
+          </Button>
+        )}
+        <Button variant="ghost" onClick={() => void drop()} disabled={busy || readOnly} aria-label="Apagar mensagem">
+          <Trash2 aria-hidden className="size-4" />
+        </Button>
+      </div>
+    </li>
+  );
+}
