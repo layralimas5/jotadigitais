@@ -578,6 +578,25 @@ export function nextNudgeAt(ticket: Pick<SupportTicket, "nudges">, now: number =
 export const isOpenUrgent = (ticket: Pick<SupportTicket, "priority" | "status" | "mergedInto">): boolean =>
   ticket.priority === "urgent" && ticket.status !== "done" && !ticket.mergedInto;
 
+/** O que trava venda, dinheiro ou acesso agora: só isso entra como urgente. */
+export const URGENT_REASONS = ["payment", "checkout", "delivery", "access", "offline"] as const;
+export type UrgentReason = (typeof URGENT_REASONS)[number];
+
+export const URGENT_REASON_TEXT: Record<UrgentReason, { label: string; example: string }> = {
+  payment: { label: "Erro de pagamento", example: "Pix ou cartão não passa, ou o cliente pagou e não confirmou no painel." },
+  checkout: { label: "Cliente não consegue comprar", example: "Reserva, checkout ou número de telefone travando a compra." },
+  delivery: { label: "Cliente pagou e não recebeu", example: "O acesso da conta ou a mensagem de entrega não chegou." },
+  access: { label: "Problema de acesso", example: "Você ou quem te ajuda não consegue entrar no painel." },
+  offline: { label: "Site ou painel fora do ar", example: "Página em branco, tela preta ou erro ao abrir." },
+};
+
+/** O que mais chega como urgente e entra como normal. */
+export const NOT_URGENT_EXAMPLES = [
+  "Ajuste visual (cor, borda, mockup, texto)",
+  "Ideia ou função nova (filtro, tag, botão, ordem)",
+  "Planejamento (nota fiscal, integrações)",
+] as const;
+
 /** O Jota marcando urgente passa por uma confirmação: urgente demais deixa de ser urgente. */
 export const needsUrgentConfirmation = (role: AdminRole, priority: SupportPriority): boolean => role === "admin" && priority === "urgent";
 
