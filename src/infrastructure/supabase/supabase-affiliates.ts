@@ -7,6 +7,7 @@ import type {
   AffiliateProfileUpdate,
   AffiliateSignupResult,
   AffiliateTrackingService,
+  BatchAssignResult,
   TrackedClick,
 } from "@/application/affiliate-ports";
 import {
@@ -57,6 +58,7 @@ import {
   type AffiliateWhatsAppLead,
 } from "@/domain/affiliate-rewards";
 import { CouponCodeTakenError, InvalidCredentialsError } from "@/domain/errors";
+import type { ReferralCandidateOrder } from "@/domain/referral-match";
 import { STOCK_CATEGORIES } from "@/domain/stock";
 import { fail } from "./supabase-repositories";
 
@@ -449,6 +451,39 @@ const toBalanceCoupon = (raw: unknown): AffiliateBalanceCoupon => {
 // Aba Parceiros
 // ---------------------------------------------------------------------------
 
+// Indicações para conferir: o que `referral_match_candidates` devolve (o painel reconhece o nome, não o banco).
+const referralCandidateRowSchema = z.object({
+  code: z.string(),
+  cart_code: z.string().nullable(),
+  created_at: z.string(),
+  delivered_at: z.string().nullable(),
+  status: z.enum(["paid", "delivered"]),
+  customer_name: z.string(),
+  customer_referred_by: z.string(),
+  account_id: z.string().nullable(),
+  account_handle: z.string(),
+  account_category: z.enum(STOCK_CATEGORIES).nullable(),
+  account_followers: z.number().nullable(),
+  total_cents: z.number(),
+});
+
+const toReferralCandidate = (row: z.infer<typeof referralCandidateRowSchema>): ReferralCandidateOrder => ({
+  code: row.code,
+  cartCode: row.cart_code,
+  createdAt: row.created_at,
+  deliveredAt: row.delivered_at,
+  status: row.status,
+  customerName: row.customer_name,
+  referredBy: row.customer_referred_by,
+  accountId: row.account_id,
+  accountHandle: row.account_handle,
+  accountCategory: row.account_category,
+  accountFollowers: row.account_followers,
+  total: row.total_cents,
+});
+
+const batchAssignSchema = z.object({ created: z.number().int(), skipped: z.number().int() });
+
 export class SupabaseAffiliateAdminRepository implements AffiliateAdminRepository {
   constructor(private readonly client: SupabaseClient) {}
 
@@ -718,6 +753,30 @@ export class SupabaseAffiliateAdminRepository implements AffiliateAdminRepositor
       fail(error);
     }
     return z.number().parse(data);
+  }
+
+  async listReferralCandidates(): Promise<ReferralCandidateOrder[]> {
+    const { data, error } = await this.client.rpc("referral_match_candidates");
+    if (error) fail(error);
+    return z.array(referralCandidateRowSchema).parse(data).map(toReferralCandidate);
+  }
+
+  async dismissReferralMatch(saleCode: string): Promise<void> {
+    const { error } = await this.client.rpc("dismiss_referral_match", { p_order_code: saleCode });
+    if (error) {
+      if (assignOrderErrorOf(error.message) === "order_not_found") throw new Error(ASSIGN_ORDER_MESSAGE.order_not_found);
+      fail(error);
+    }
+  }
+
+  async assignOrders(saleCodes: readonly string[], affiliateId: string): Promise<BatchAssignResult> {
+    const { data, error } = await this.client.rpc("assign_orders_affiliate", { p_codes: saleCodes, p_affiliate_id: affiliateId });
+    if (error) {
+      const known = assignOrderErrorOf(error.message);
+      if (known) throw new Error(ASSIGN_ORDER_MESSAGE[known]);
+      fail(error);
+    }
+    return batchAssignSchema.parse(data);
   }
 
   listWhatsAppLeads(): Promise<AffiliateWhatsAppLead[]> {

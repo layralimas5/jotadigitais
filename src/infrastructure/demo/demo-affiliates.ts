@@ -5,6 +5,7 @@ import type {
   AffiliateProfileUpdate,
   AffiliateSignupResult,
   AffiliateTrackingService,
+  BatchAssignResult,
   TrackedClick,
 } from "@/application/affiliate-ports";
 import { sha256Hex } from "@/application/affiliate-use-cases";
@@ -58,9 +59,11 @@ import {
 } from "@/domain/affiliate-rewards";
 import { CouponCodeTakenError, InvalidCredentialsError } from "@/domain/errors";
 import { isCartMember, type Order } from "@/domain/order";
+import type { ReferralCandidateOrder } from "@/domain/referral-match";
 import { stockCategoryOf } from "@/domain/stock";
 import type { StoredCoupon } from "./demo-coupons";
 import { newId, simulateLatency, type DemoDatabase, type DemoState } from "./demo-database";
+import { missingReferralSampleOrders } from "./demo-referral-samples";
 
 /** Afiliado no navegador: a senha fica guardada aberta porque é só demonstração. */
 interface DemoAffiliate extends Affiliate {
@@ -98,6 +101,10 @@ export interface DemoAffiliateState {
   commissionRules: AffiliateCommissionRule[];
   invites: AffiliateInvite[];
   balanceReservations: Record<string, string>;
+  /** Indicações para conferir: pedidos em que o Jota tocou em "Não é dela/dele". */
+  referralDismissed?: string[];
+  /** As vendas de exemplo das indicações (e a Thais) já entraram uma vez; apagadas, não voltam. */
+  referralSamplesSeeded?: boolean;
 }
 
 /** Código de convite da demonstração: /seja-afiliado?convite=demoConviteGimena2026xy */
@@ -146,6 +153,36 @@ const DEMO_TERMS =
   "Termos de exemplo do programa de afiliados.\n\n1. A comissão vale só para vendas pagas.\n2. Ela é liberada depois do fim da garantia.\n3. Compra feita por você mesmo não gera comissão.";
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+/** Afiliada das vendas de exemplo em Indicações para conferir (os clientes escrevem o nome dela de vários jeitos). */
+const seedThais = (): DemoAffiliate => ({
+  id: "aff_demo_thais",
+  code: "thaise5c",
+  name: "Thais Favero",
+  email: "thaisfavero@exemplo.com",
+  whatsapp: "84999992222",
+  pixKey: "thaisfavero@exemplo.com",
+  status: "approved",
+  statusNote: null,
+  partnerId: null,
+  commission: null,
+  notificationsSeenAt: null,
+  payoutRequestedAt: null,
+  termsAcceptedAt: daysAgo(30),
+  approvedAt: daysAgo(30),
+  createdAt: daysAgo(30),
+  password: "afiliado123",
+  document: null,
+});
+
+/** Uma vez só por navegador: a Thais e as vendas de exemplo com o "Quem indicou?" escrito de vários jeitos. */
+function seedReferralSamples(state: DemoState, affiliates: DemoAffiliateState): void {
+  if (affiliates.referralSamplesSeeded) return;
+  const thais = seedThais();
+  if (!affiliates.affiliates.some((item) => item.code === thais.code)) affiliates.affiliates.push(thais);
+  state.orders.push(...missingReferralSampleOrders(state.orders, state.accounts));
+  affiliates.referralSamplesSeeded = true;
+}
 
 function seed(): DemoAffiliateState {
   const ana: DemoAffiliate = {
@@ -263,6 +300,8 @@ function stateOf(state: DemoState): DemoAffiliateState {
   affiliates.gifts ??= [];
   affiliates.giftClaims ??= [];
   affiliates.whatsappLeads ??= [];
+  affiliates.referralDismissed ??= [];
+  seedReferralSamples(state, affiliates);
   return affiliates;
 }
 
@@ -446,6 +485,58 @@ function rankingOf(state: DemoState, meId: string | null): RankingEntry[] {
       sales: count,
       isMe: affiliateId === meId,
     }));
+}
+
+function assertApproved(affiliates: DemoAffiliateState, affiliateId: string): void {
+  if (!affiliates.affiliates.some((item) => item.id === affiliateId && item.status === "approved")) {
+    throw new Error(ASSIGN_ORDER_MESSAGE.affiliate_not_approved);
+  }
+}
+
+/** Igual a `assign_order_affiliate`: liga o pedido (ou o carrinho todo) ao afiliado. Devolve as comissões criadas. */
+function assignSale(state: DemoState, orderCode: string, affiliateId: string): number {
+  const affiliates = stateOf(state);
+  const orders = state.orders.filter((order) => order.code === orderCode || order.cartCode === orderCode);
+  if (orders.length === 0) throw new Error(ASSIGN_ORDER_MESSAGE.order_not_found);
+  if (orders.some((order) => order.status === "canceled")) throw new Error(ASSIGN_ORDER_MESSAGE.order_canceled);
+  if (orders.some((order) => affiliates.orderLinks.some((link) => link.orderCode === order.code))) {
+    throw new Error(ASSIGN_ORDER_MESSAGE.order_has_affiliate);
+  }
+  for (const order of orders) affiliates.orderLinks.push({ orderCode: order.code, affiliateId, via: "manual" });
+  return orders.filter((order) => order.status === "paid" || order.status === "delivered").length;
+}
+
+/** Igual a `referral_match_candidates`: o carrinho entra inteiro ou não entra. */
+function referralCandidatesOf(state: DemoState): ReferralCandidateOrder[] {
+  const affiliates = stateOf(state);
+  const linked = new Set(affiliates.orderLinks.map((link) => link.orderCode));
+  const dismissed = new Set(affiliates.referralDismissed ?? []);
+  const saleOf = (order: Order) => order.cartCode ?? order.code;
+  const blockedSales = new Set(
+    state.orders
+      .filter((order) => linked.has(order.code) || dismissed.has(order.code) || order.status === "canceled" || Boolean(order.refundedAt))
+      .map(saleOf),
+  );
+  return state.orders
+    .filter((order) => (order.status === "paid" || order.status === "delivered") && Boolean(order.customer.referredBy?.trim()) && !blockedSales.has(saleOf(order)))
+    .map((order): ReferralCandidateOrder => {
+      const account = order.accountId ? state.accounts.find((item) => item.id === order.accountId) : undefined;
+      return {
+        code: order.code,
+        cartCode: order.cartCode ?? null,
+        createdAt: order.createdAt,
+        deliveredAt: order.deliveredAt ?? null,
+        status: order.status === "delivered" ? "delivered" : "paid",
+        customerName: order.customer.name,
+        referredBy: order.customer.referredBy?.trim() ?? "",
+        accountId: order.accountId,
+        accountHandle: order.accountHandle,
+        accountCategory: account ? stockCategoryOf(account) : null,
+        accountFollowers: account?.followers ?? null,
+        total: order.total,
+      };
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export class DemoAffiliateAdminRepository implements AffiliateAdminRepository {
@@ -699,18 +790,46 @@ export class DemoAffiliateAdminRepository implements AffiliateAdminRepository {
   async assignOrder(orderCode: string, affiliateId: string): Promise<number> {
     await simulateLatency();
     return this.db.write((state) => {
+      assertApproved(stateOf(state), affiliateId);
+      return assignSale(state, orderCode, affiliateId);
+    });
+  }
+
+  async listReferralCandidates(): Promise<ReferralCandidateOrder[]> {
+    return referralCandidatesOf(this.db.read());
+  }
+
+  async dismissReferralMatch(saleCode: string): Promise<void> {
+    await simulateLatency();
+    this.db.write((state) => {
       const affiliates = stateOf(state);
-      if (!affiliates.affiliates.some((item) => item.id === affiliateId && item.status === "approved")) {
-        throw new Error(ASSIGN_ORDER_MESSAGE.affiliate_not_approved);
+      const codes = state.orders.filter((order) => order.code === saleCode || order.cartCode === saleCode).map((order) => order.code);
+      if (codes.length === 0) throw new Error(ASSIGN_ORDER_MESSAGE.order_not_found);
+      affiliates.referralDismissed = [...new Set([...(affiliates.referralDismissed ?? []), ...codes])];
+    });
+  }
+
+  async assignOrders(saleCodes: readonly string[], affiliateId: string): Promise<BatchAssignResult> {
+    await simulateLatency();
+    return this.db.write((state) => {
+      assertApproved(stateOf(state), affiliateId);
+      const result: BatchAssignResult = { created: 0, skipped: 0 };
+      const sales = new Set<string>();
+      for (const code of saleCodes) {
+        const order = state.orders.find((item) => item.code === code || item.cartCode === code);
+        if (order) sales.add(order.cartCode ?? order.code);
+        else result.skipped += 1;
       }
-      const orders = state.orders.filter((order) => order.code === orderCode || order.cartCode === orderCode);
-      if (orders.length === 0) throw new Error(ASSIGN_ORDER_MESSAGE.order_not_found);
-      if (orders.some((order) => order.status === "canceled")) throw new Error(ASSIGN_ORDER_MESSAGE.order_canceled);
-      if (orders.some((order) => affiliates.orderLinks.some((link) => link.orderCode === order.code))) {
-        throw new Error(ASSIGN_ORDER_MESSAGE.order_has_affiliate);
+      for (const sale of sales) {
+        try {
+          result.created += assignSale(state, sale, affiliateId);
+        } catch (error) {
+          // Como o banco: venda que ganhou afiliado ou foi cancelada desde a lista é pulada, as outras seguem.
+          console.warn(`Venda ${sale} pulada na aprovação em lote`, error);
+          result.skipped += 1;
+        }
       }
-      for (const order of orders) affiliates.orderLinks.push({ orderCode: order.code, affiliateId, via: "manual" });
-      return orders.filter((order) => order.status === "paid" || order.status === "delivered").length;
+      return result;
     });
   }
 

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { loadAffiliatesBoard } from "@/application/affiliate-use-cases";
 import { deletePartners, listPartnerSummaries } from "@/application/admin-use-cases";
+import { loadReferralMatches } from "@/application/referral-match-use-cases";
 import { formatBRL } from "@/domain/money";
 import type { PartnerSummary } from "@/domain/partner";
 import { REFERRAL_PAYOUT_POINTS } from "@/domain/referral";
@@ -21,6 +22,7 @@ import { AffiliatePayoutsTab } from "../affiliates/AffiliatePayoutsTab";
 import { AffiliateProgramTab } from "../affiliates/AffiliateProgramTab";
 import { AffiliatesTab } from "../affiliates/AffiliatesTab";
 import { PartnersTabBar, usePartnersTab, type PartnersTab } from "../affiliates/PartnersTabs";
+import { ReferralMatchesTab } from "../affiliates/ReferralMatchesTab";
 import { formatPercent } from "../lib/percent";
 import { useBulkDelete, type Noun } from "../lib/use-bulk-delete";
 import { useSelection, type Selection } from "../lib/use-selection";
@@ -251,6 +253,7 @@ function PartnersListTab() {
 const TAB_DESCRIPTION: Record<PartnersTab, string> = {
   parceiros: "Quem fornece contas ou indica clientes. A comissão é calculada sobre as vendas finalizadas das contas de cada um.",
   afiliados: "Quem divulga as contas com link ou cupom próprio. A comissão nasce na venda paga e libera quando a garantia acaba.",
+  indicacoes: "Clientes que escreveram o nome de um afiliado em “Quem indicou?” no checkout. Confira e aprove a comissão de uma vez.",
   pagamentos: "Comissão liberada (garantia acabou) já pode ser paga, sem esperar juntar vendas. Faça o Pix e marque \"Paguei\": o afiliado vê no painel na hora.",
   brindes: "Brindes para os afiliados. Eles tocam em Receber no painel e o pedido aparece aqui para você entregar.",
   programa: "Regras do programa de afiliados: comissão padrão, regras por tipo de conta, prazo do link, textos e os termos que o afiliado aceita.",
@@ -260,9 +263,11 @@ const TAB_DESCRIPTION: Record<PartnersTab, string> = {
 export default function PartnersPage() {
   const [tab, setTab] = usePartnersTab();
   const board = useAdminQuery(loadAffiliatesBoard, "admin-affiliates");
+  const referrals = useAdminQuery(loadReferralMatches, "admin-referral-matches");
   const summaries = board.status === "success" ? board.data.summaries : [];
   const badges = {
     afiliados: summaries.filter((summary) => summary.affiliate.status === "pending").length,
+    indicacoes: referrals.status === "success" ? referrals.data.pending : 0,
     pagamentos: summaries.filter((summary) => summary.payout.readyAmount > 0).length,
   };
   const affiliateTab = tab === "afiliados" || tab === "programa" || tab === "pagamentos";
@@ -287,6 +292,17 @@ export default function PartnersPage() {
       {affiliateTab && board.status === "error" && <ErrorState message={board.error.message} onRetry={board.reload} />}
       {tab === "afiliados" && board.status === "success" && (
         <AffiliatesTab board={board.data} onReload={board.reload} onOpenProgram={() => setTab("programa")} />
+      )}
+      {tab === "indicacoes" && referrals.status === "loading" && <LoadingBlock label="Carregando indicações" />}
+      {tab === "indicacoes" && referrals.status === "error" && <ErrorState message={referrals.error.message} onRetry={referrals.reload} />}
+      {tab === "indicacoes" && referrals.status === "success" && (
+        <ReferralMatchesTab
+          board={referrals.data}
+          onChanged={() => {
+            referrals.reload();
+            board.reload();
+          }}
+        />
       )}
       {tab === "pagamentos" && board.status === "success" && <AffiliatePayoutsTab board={board.data} onReload={board.reload} />}
       {tab === "brindes" && <AffiliateGiftsTab />}

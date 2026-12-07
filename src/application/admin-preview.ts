@@ -9,6 +9,7 @@ import type { Customer, Order } from "@/domain/order";
 import type { Partner } from "@/domain/partner";
 import { maskEmail, maskHandle, maskNote, maskPersonName, maskPhone, maskSecret } from "@/domain/privacy-mask";
 import type { DataRequest } from "@/domain/privacy";
+import type { ReferralCandidateOrder } from "@/domain/referral-match";
 import type { StockAlert } from "@/domain/stock-alert";
 import type { AdminDeps } from "./admin-use-cases";
 
@@ -61,6 +62,8 @@ const maskAffiliate = (affiliate: Affiliate): Affiliate => ({
   pixKey: maskSecret(affiliate.pixKey),
   statusNote: maskNote(affiliate.statusNote),
 });
+
+const maskReferralCandidate = (order: ReferralCandidateOrder): ReferralCandidateOrder => ({ ...order, customerName: maskPersonName(order.customerName) });
 
 const maskStockAlert = (alert: StockAlert): StockAlert => ({
   ...alert,
@@ -163,6 +166,8 @@ export function previewAdminDeps(deps: AdminDeps): AdminDeps {
       listAnnouncements: null,
       getAccountRule: null,
       listAccountRules: null,
+      listCommissionRules: null,
+      listReferralCandidates: each(maskReferralCandidate),
     }),
     stockAlerts: readOnly(deps.stockAlerts, { listAll: each(maskStockAlert) }),
     pricingRules: readOnly(deps.pricingRules, { listAll: null }),
