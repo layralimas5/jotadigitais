@@ -109,6 +109,18 @@ export interface AccountRepository {
   findById(id: string): Promise<Account | null>;
 }
 
+/** Link exclusivo de uma conta: o site só pergunta se o código vale para ela. */
+export interface AccountReleaseChecker {
+  isValid(slug: string, code: string): Promise<boolean>;
+}
+
+/** Links exclusivos no painel: um por conta; gerar de novo troca o código. */
+export interface AdminAccountReleaseRepository {
+  find(accountId: string): Promise<string | null>;
+  renew(accountId: string): Promise<string>;
+  revoke(accountId: string): Promise<void>;
+}
+
 export interface TestimonialRepository {
   listPublished(): Promise<Testimonial[]>;
 }

@@ -31,6 +31,7 @@ import { RelatedAccounts } from "@/ui/sections/account/RelatedAccounts";
 import { FaqItem, useAccountFaqItems } from "@/ui/sections/home/Faq";
 import { StorefrontClosed, useStorefrontClosed, useStorefrontVisibility } from "@/ui/components/stock-alert/StorefrontClosed";
 import { isShownInStorefront } from "@/domain/storefront";
+import { useAccountRelease } from "@/ui/hooks/useAccountRelease";
 
 function Breadcrumb({ account }: { account?: Account }) {
   const crumbs = [
@@ -244,9 +245,23 @@ function AccountPreview() {
   );
 }
 
+/** Com a vitrine fechada, só abre a conta para quem tem o link exclusivo dela. */
 function LiveAccountPage({ slug }: { slug: string }) {
   const closed = useStorefrontClosed();
-  return closed ? <ClosedAccountPage /> : <OpenAccountPage slug={slug} />;
+  const release = useAccountRelease(slug);
+  if (release === "checking") return <ReleaseCheckingPage />;
+  const released = release === "released";
+  return closed && !released ? <ClosedAccountPage /> : <OpenAccountPage slug={slug} released={released} />;
+}
+
+function ReleaseCheckingPage() {
+  return (
+    <div className="relative pt-24 pb-28 md:pt-32 lg:pb-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <DetailSkeleton />
+      </div>
+    </div>
+  );
 }
 
 function ClosedAccountPage() {
@@ -259,7 +274,7 @@ function ClosedAccountPage() {
   );
 }
 
-function OpenAccountPage({ slug }: { slug: string }) {
+function OpenAccountPage({ slug, released }: { slug: string; released: boolean }) {
   const account = useAccount(slug);
   const visibility = useStorefrontVisibility();
 
@@ -279,7 +294,7 @@ function OpenAccountPage({ slug }: { slug: string }) {
             <ErrorState message={account.error.message} onRetry={account.retry} />
           ))}
         {account.status === "success" &&
-          (isShownInStorefront(visibility, account.data) ? <AccountDetail account={account.data} /> : <StorefrontClosed />)}
+          (released || isShownInStorefront(visibility, account.data) ? <AccountDetail account={account.data} /> : <StorefrontClosed />)}
       </div>
     </div>
   );

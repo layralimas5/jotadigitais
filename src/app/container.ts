@@ -7,6 +7,8 @@ import { SupabaseCountryRepository } from "@/infrastructure/supabase/supabase-co
 import { createClient } from "@supabase/supabase-js";
 import type { AdminDeps } from "@/application/admin-use-cases";
 import type { UseCaseDeps } from "@/application/use-cases";
+import { DemoAccountReleaseRepository } from "@/infrastructure/demo/demo-account-releases";
+import { SupabaseAccountReleaseChecker, SupabaseAccountReleaseRepository } from "@/infrastructure/supabase/supabase-account-releases";
 import { DemoDatabase } from "@/infrastructure/demo/demo-database";
 import { DemoDeliveryMessageRepository, DemoProfileLoginRepository } from "@/infrastructure/demo/demo-delivery";
 import { SupabaseDeliveryMessageRepository, SupabaseProfileLoginRepository } from "@/infrastructure/supabase/supabase-delivery";
@@ -131,9 +133,11 @@ function supabaseContainer(url: string, anonKey: string): Container {
       privacy: new SupabasePrivacyService(client),
       coupons: new SupabaseCouponService(client),
       stockAlerts: new SupabaseStockAlertService(client),
+      accountReleases: new SupabaseAccountReleaseChecker(client),
     },
     admin: {
       auth: new SupabaseAuthService(client, passwordChecker),
+      releaseLinks: new SupabaseAccountReleaseRepository(client),
       accounts,
       testimonials,
       orders,
@@ -193,8 +197,10 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     legal: new DemoLegalDocumentRepository(db),
     countries: new DemoCountryRepository(db),
   };
+  const releases = new DemoAccountReleaseRepository(db);
   const admin: AdminDeps = {
     auth,
+    releaseLinks: releases,
     ...store,
     leads: new DemoLeadRepository(db),
     customers: new DemoCustomerRepository(db),
@@ -224,16 +230,16 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     course: new DemoCourseAdminRepository(db),
     storage: [new DemoStorageUsageReader()],
   };
-  return { store, admin };
+  return { store, admin, releases };
 }
 
 /** Sem Supabase configurado, site e painel rodam com dados guardados no próprio navegador. */
 function demoContainer(): Container {
   const db = new DemoDatabase();
-  const { store, admin } = demoAdminDeps(db);
+  const { store, admin, releases } = demoAdminDeps(db);
   return {
     mode: "demo",
-    store: { ...store, payments: new DemoPaymentGateway(store.orders), privacy: new DemoPrivacyService(db), coupons: new DemoCouponService(db), stockAlerts: new DemoStockAlertService(db) },
+    store: { ...store, accountReleases: releases, payments: new DemoPaymentGateway(store.orders), privacy: new DemoPrivacyService(db), coupons: new DemoCouponService(db), stockAlerts: new DemoStockAlertService(db) },
     admin,
     affiliates: { portal: new DemoAffiliatePortalService(db), tracking: new DemoAffiliateTrackingService(db) },
     students: new DemoStudentPortalService(db),
