@@ -189,6 +189,20 @@ export const checkoutSchema = z
   })
   .refine(referralNamed, REFERRAL_UNNAMED);
 
+/**
+ * "Deixar meus dados prontos" antes da remessa: os mesmos dados do checkout, sem conta, pagamento nem aceite (que
+ * ficam para a hora da compra). Só confere o que vai ser guardado no aparelho.
+ */
+export const readyCheckoutSchema = z
+  .object({
+    name: z.string().trim().min(3, "Informe seu nome completo.").max(120, "Nome muito longo."),
+    whatsapp: checkoutWhatsapp,
+    document: requiredDocument,
+    source: z.enum(LEAD_SOURCES).nullable(),
+    referredBy: referredByField,
+  })
+  .refine(referralNamed, REFERRAL_UNNAMED);
+
 export type CheckoutInput = z.input<typeof checkoutSchema>;
 export type CheckoutData = z.output<typeof checkoutSchema>;
 

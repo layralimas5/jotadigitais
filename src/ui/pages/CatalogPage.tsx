@@ -23,6 +23,7 @@ import { StorefrontClosed, useStorefrontClosed } from "@/ui/components/stock-ale
 import type { StockAlertCategory } from "@/domain/stock-alert";
 import { ACCOUNT_KIND_LABEL, isAccountKind, type AccountKind } from "@/domain/account-kind";
 import { X } from "lucide-react";
+import { ReadyCheckoutLink } from "@/ui/components/ReadyCheckoutLink";
 
 /** No TikTok a pessoa escolhe entre Shop, monetizada e sem Shop; nas outras redes o tipo já vem marcado. */
 const ALERT_PRESET: Record<Platform, StockAlertCategory[]> = { tiktok: [], instagram: ["instagram"], youtube: ["youtube"], facebook: [] };
@@ -194,6 +195,7 @@ export default function CatalogPage() {
           ) : (
             <StockOverviewLoading />
           )}
+          {!closed && <ReadyCheckoutLink className="mt-4" />}
         </header>
 
         {closed ? (

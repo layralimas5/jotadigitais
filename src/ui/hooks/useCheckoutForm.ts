@@ -27,7 +27,7 @@ export type CheckoutValues = Omit<CheckoutInput, "acceptedTerms" | "source" | "r
   whatsappConfirm: string;
 };
 export type CheckoutField = keyof CheckoutValues;
-type FieldErrors = Partial<Record<CheckoutField, string>>;
+export type FieldErrors = Partial<Record<CheckoutField, string>>;
 
 const INITIAL_VALUES: CheckoutValues = {
   name: "",
@@ -63,7 +63,7 @@ export function formatWhatsapp(raw: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
-function errorsOf(error: z.ZodError): FieldErrors {
+export function errorsOf(error: z.ZodError): FieldErrors {
   const fieldErrors: FieldErrors = {};
   for (const issue of error.issues) {
     const field = issue.path[0] as CheckoutField | undefined;
@@ -102,7 +102,7 @@ function validate(values: CheckoutValues, total: Cents, defaultSource: LeadSourc
 }
 
 /** Dados guardados neste aparelho: o WhatsApp só é guardado depois de conferido nos dois campos. */
-const valuesFrom = (saved: SavedCheckout | null, total: Cents): CheckoutValues => ({
+export const valuesFrom = (saved: SavedCheckout | null, total: Cents): CheckoutValues => ({
   ...INITIAL_VALUES,
   firstPart: halfOf(total),
   ...(saved && { ...saved, whatsappConfirm: saved.whatsapp }),
@@ -113,7 +113,7 @@ const AUTOSAVE_DELAY_MS = 400;
 
 const hasTypedData = (values: CheckoutValues) => [values.name, values.whatsapp, values.document, values.referredBy].some((field) => field.trim() !== "");
 
-const savedOf = (values: CheckoutValues): SavedCheckout => ({
+export const savedOf = (values: CheckoutValues): SavedCheckout => ({
   name: values.name,
   whatsapp: normalizeWhatsapp(values.whatsapp) === normalizeWhatsapp(values.whatsappConfirm) ? values.whatsapp : "",
   abroad: values.abroad,

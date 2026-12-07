@@ -11,6 +11,7 @@ const CheckoutPage = lazy(() => import("@/ui/pages/CheckoutPage"));
 const OrderPage = lazy(() => import("@/ui/pages/OrderPage"));
 const LegalDocumentPage = lazy(() => import("@/ui/pages/LegalDocumentPage"));
 const MyDataPage = lazy(() => import("@/ui/pages/MyDataPage"));
+const ReadyCheckoutPage = lazy(() => import("@/ui/pages/ReadyCheckoutPage"));
 const PartnerPage = lazy(() => import("@/ui/pages/PartnerPage"));
 const AboutPage = lazy(() => import("@/ui/pages/AboutPage"));
 const AffiliateSignupPage = lazy(() => import("@/ui/pages/AffiliateSignupPage"));
@@ -103,6 +104,7 @@ export const router = createBrowserRouter([
       { path: "termos-de-uso", element: <LegalDocumentPage slug="terms" /> },
       { path: "politica-de-privacidade", element: <LegalDocumentPage slug="privacy" /> },
       { path: "meus-dados", element: <MyDataPage /> },
+      { path: "deixar-pronto", element: <ReadyCheckoutPage /> },
       { path: "seja-parceiro", element: <PartnerPage /> },
       { path: "seja-afiliado", element: <AffiliateSignupPage /> },
       { path: "indicacao/:code", element: <AffiliateWhatsAppPage /> },
