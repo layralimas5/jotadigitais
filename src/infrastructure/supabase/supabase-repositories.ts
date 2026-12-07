@@ -53,7 +53,7 @@ import {
   TooManyPrivacyAttemptsError,
   CannotChangeAccessError,
 } from "@/domain/errors";
-import { MAX_CART_ITEMS, RESERVATION_HOLD_MINUTES, type Order, type OrderStatus } from "@/domain/order";
+import { MAX_CART_ITEMS, RESERVATION_HOLD_MINUTES, type Order, type OrderRefund, type OrderStatus } from "@/domain/order";
 import { BRAZIL_STATES, type CustomerRecord, type CustomerRecordData, type HiddenCustomer } from "@/domain/customer";
 import {
   EXPENSE_CATEGORIES,
@@ -381,6 +381,21 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
   async markRefunded(code: string): Promise<void> {
     const { error } = await this.client.rpc("mark_order_refunded", { p_code: code });
     if (error) failFromRpc(error);
+  }
+
+  async refund(code: string, refund: OrderRefund): Promise<{ restocked: boolean }> {
+    const { data, error } = await this.client.rpc("refund_order", {
+      p_code: code,
+      p_amount_cents: refund.amount,
+      p_restock: refund.restock,
+      p_note: refund.note,
+    });
+    if (error) {
+      if (error.message.includes("refund_not_allowed")) throw new InvalidTransitionError();
+      if (error.message.includes("invalid_amount")) throw new BackendError(error, "O valor do reembolso passa do que foi cobrado neste pedido.");
+      failFromRpc(error);
+    }
+    return { restocked: z.boolean().parse(data) };
   }
 
   async confirmPixPayment(paymentId: string): Promise<void> {

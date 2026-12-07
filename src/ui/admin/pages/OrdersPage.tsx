@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, ArrowRight, CreditCard, Mail, MessageCircle, QrCode, ShoppingBag } from "lucide-react";
+import { AlertTriangle, ArrowRight, CreditCard, Mail, MessageCircle, QrCode, ShoppingBag, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { changeOrderStatus, confirmPixPayment, loadOrdersBoard, markOrderRefunded } from "@/application/admin-use-cases";
@@ -7,7 +7,7 @@ import { dashboardRangeOf, type DashboardPeriod } from "@/domain/dashboard-perio
 import type { MessageTemplates } from "@/domain/message-template";
 import { matchesOrderFilters, ORDER_SORT_LABEL, sortOrders, type OrderSort, type PaymentFilter } from "@/domain/order-filters";
 import { formatBRL } from "@/domain/money";
-import { ORDER_TRANSITIONS, isCartLead, needsRefund, paidAmountOf, type Order, type OrderStatus } from "@/domain/order";
+import { canRefund, isCartLead, isRefunded, needsRefund, nextStatusesOf, paidAmountOf, type Order, type OrderStatus } from "@/domain/order";
 import { paymentPartLabel, PAYMENT_PLANS, PAYMENT_PLAN_LABEL, type OrderPayment } from "@/domain/payment";
 import { PLATFORM_LABEL } from "@/domain/platform";
 import { ORDER_STAGES, ORDER_STAGE_LABEL, deliveredAtOf, matchesOrderQuery, orderStageOf, type OrderStage } from "@/domain/sale";
@@ -30,6 +30,7 @@ import { PIX_CONFIRMED_EVENT } from "../PixReconciler";
 import { formatDate } from "../lib/dates";
 import { orderMessage } from "../lib/messages";
 import { canOpen, FINALIZED_PATH } from "../navigation";
+import { RefundOrderDialog, type RefundOutcome } from "../orders/RefundOrderDialog";
 import { WhatsAppContactLink } from "../whatsapp/WhatsAppContactLink";
 import { useToast } from "../toast";
 
@@ -199,6 +200,30 @@ function RefundNotice({ order, busy, onRefunded }: { order: Order; busy: boolean
   );
 }
 
+/** "Reembolsar" fica junto das outras ações do pedido pago ou entregue. */
+function RefundButton({ order, busy, onRefund }: { order: Order; busy: boolean; onRefund: (order: Order) => void }) {
+  if (!canRefund(order)) return null;
+  return (
+    <Button variant="ghost" disabled={busy} onClick={() => onRefund(order)} aria-haspopup="dialog">
+      <Undo2 aria-hidden className="size-4" /> Reembolsar
+    </Button>
+  );
+}
+
+/** Venda reembolsada pelo painel: quando e o motivo anotado. O valor já aparece no selo do status. */
+function RefundSummary({ order }: { order: Order }) {
+  if (!order.refundedAt || order.status === "canceled") return null;
+  return (
+    <p className="mt-4 flex gap-2 rounded-xl border border-sky-300/30 bg-sky-300/[0.06] px-3 py-2 text-xs text-fog">
+      <Undo2 aria-hidden className="mt-0.5 size-3.5 shrink-0 text-sky-200" />
+      <span>
+        Reembolsado em {dateTime.format(new Date(order.refundedAt))}. A venda segue no histórico e o valor está em Reembolsos, no Financeiro.
+        {order.refundNote && <span className="mt-1 block text-mist">“{order.refundNote}”</span>}
+      </span>
+    </p>
+  );
+}
+
 interface OrderCardProps {
   order: Order;
   /** Quantas contas tem o carrinho deste pedido (0 fora de carrinho). */
@@ -210,12 +235,14 @@ interface OrderCardProps {
   onAction: (order: Order, status: OrderStatus) => void;
   onConfirmPix: (order: Order, payment: OrderPayment) => void;
   onRefunded: (order: Order) => void;
+  onRefund: (order: Order) => void;
   /** Mostra o atalho para Finalizados: só para quem pode abrir a tela. */
   showFinalized: boolean;
 }
 
-function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy, onAction, onConfirmPix, onRefunded, showFinalized }: OrderCardProps) {
-  const actions = ORDER_TRANSITIONS[order.status];
+function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy, onAction, onConfirmPix, onRefunded, onRefund, showFinalized }: OrderCardProps) {
+  const actions = nextStatusesOf(order);
+  const refunded = isRefunded(order);
   const reduceMotion = useReducedMotion();
   return (
     <motion.li
@@ -236,7 +263,7 @@ function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy
         </div>
         <div className="flex flex-wrap gap-2">
           <OrderStatusBadge order={order} />
-          {order.status === "delivered" && <WarrantyBadge order={order} guaranteeDays={guaranteeDays} />}
+          {order.status === "delivered" && !refunded && <WarrantyBadge order={order} guaranteeDays={guaranteeDays} />}
         </div>
       </div>
 
@@ -292,10 +319,12 @@ function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy
       <CartNote order={order} cartSize={cartSize} onShowCart={onShowCart} />
       <PaymentParts order={order} busy={busy} onConfirmPix={onConfirmPix} />
       <RefundNotice order={order} busy={busy} onRefunded={onRefunded} />
+      <RefundSummary order={order} />
 
-      {order.status === "delivered" && (order.customer.whatsapp || showFinalized) && (
+      {order.status === "delivered" && !refunded && (
         <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-end">
           <SendAccessButton order={order} resend />
+          <RefundButton order={order} busy={busy} onRefund={onRefund} />
           {showFinalized && (
             <Link
               to={`${FINALIZED_PATH}?busca=${encodeURIComponent(order.code)}`}
@@ -310,6 +339,7 @@ function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy
       {actions.length > 0 && (
         <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
           {order.status === "paid" && <SendAccessButton order={order} />}
+          <RefundButton order={order} busy={busy} onRefund={onRefund} />
           {actions.map((status) => (
             <Button
               key={status}
@@ -376,6 +406,14 @@ export default function OrdersPage() {
       return;
     }
     toast.show("Estorno registrado. O aviso saiu do painel.");
+    board.reload();
+  };
+  const [saleToRefund, setSaleToRefund] = useState<Order | null>(null);
+  const onSaleRefunded = ({ restocked, restockAsked }: RefundOutcome) => {
+    setSaleToRefund(null);
+    if (restocked) toast.show("Reembolso registrado. A conta voltou para a vitrine e o valor entrou em despesas.");
+    else if (restockAsked) toast.show("Reembolso registrado, mas a conta não voltou: outro pedido está com ela.", "error");
+    else toast.show("Reembolso registrado. O valor entrou em despesas.");
     board.reload();
   };
   const showRefunds = () => {
@@ -549,6 +587,7 @@ export default function OrdersPage() {
                 onAction={onAction}
                 onConfirmPix={(order, payment) => setPixToConfirm({ order, payment })}
                 onRefunded={setToRefund}
+                onRefund={setSaleToRefund}
                 showFinalized={showFinalized}
               />
             ))}
@@ -587,6 +626,8 @@ export default function OrdersPage() {
         onConfirm={() => void applyRefund()}
         onClose={() => setToRefund(null)}
       />
+
+      <RefundOrderDialog order={saleToRefund} onClose={() => setSaleToRefund(null)} onRefunded={onSaleRefunded} />
 
       <ConfirmDialog
         open={pixToConfirm !== null}
