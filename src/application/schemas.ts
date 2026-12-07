@@ -341,6 +341,9 @@ export const accountBaseSchema = z.object({
   device: z.enum(ACCOUNT_DEVICES).nullable().default(null),
 });
 
+/** Aparelho padrão das contas (WhatsApp > Mensagens). Nulo: sem padrão. */
+export const accountDeviceSchema = z.enum(ACCOUNT_DEVICES).nullable();
+
 /** Mesma regra da checagem `accounts_compare_at_price` no banco: o valor riscado é maior que o preço. */
 export const accountDataSchema = z
   .intersection(accountBaseSchema, platformStatsSchema)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getMessageTemplates, type AdminDeps } from "@/application/admin-use-cases";
+import { getDefaultAccountDevice, getMessageTemplates, type AdminDeps } from "@/application/admin-use-cases";
+import type { AccountDevice } from "@/domain/account-device";
 import { DEFAULT_MESSAGE_TEMPLATES, type MessageTemplates } from "@/domain/message-template";
 import { useAsync } from "@/ui/hooks/useAsync";
 import { useAdminView } from "./admin-view";
@@ -16,6 +17,12 @@ export function useAdminQuery<T>(load: (deps: AdminDeps) => Promise<T>, key: str
 export function useMessageTemplates(): MessageTemplates {
   const state = useAdminQuery(getMessageTemplates, "message-templates");
   return state.status === "success" ? state.data : DEFAULT_MESSAGE_TEMPLATES;
+}
+
+/** Aparelho padrão das contas. Enquanto carrega (ou se falhar), fica sem padrão: só vale o marcado na ficha. */
+export function useDefaultAccountDevice(): AccountDevice | null {
+  const state = useAdminQuery(getDefaultAccountDevice, "default-account-device");
+  return state.status === "success" ? state.data : null;
 }
 
 /** Busca de novo a cada `intervalMs` e quando a aba volta a ficar visível (conversa do suporte, contadores). */

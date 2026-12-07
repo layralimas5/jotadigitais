@@ -12,3 +12,6 @@ export const isAccountDevice = (value: unknown): value is AccountDevice => ACCOU
 
 /** Valor de `{dispositivo}` na mensagem de entrega. Sem aparelho marcado, a linha sai da mensagem. */
 export const deviceLabelOf = (device: AccountDevice | null): string | undefined => (device ? ACCOUNT_DEVICE_LABEL[device] : undefined);
+
+/** Aparelho que vai na entrega: o marcado na ficha da conta ou, sem marcação, o padrão das contas. */
+export const resolveAccountDevice = (device: AccountDevice | null, fallback: AccountDevice | null): AccountDevice | null => device ?? fallback;

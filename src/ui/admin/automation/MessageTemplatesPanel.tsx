@@ -21,6 +21,7 @@ import { InlineError, LoadingBlock } from "../components/AdminUi";
 import { useAdminQuery, useMutation } from "../hooks";
 import { useInsertAtCursor } from "../lib/use-insert-at-cursor";
 import { useToast } from "../toast";
+import { DefaultDeviceSetting } from "./DefaultDeviceSetting";
 
 const SAMPLE_VALUES: TemplateValues = {
   nome: "Maria",
@@ -171,5 +172,10 @@ export function MessageTemplatesPanel() {
   const templates = useAdminQuery(getMessageTemplates, "message-templates");
   if (templates.status === "loading") return <LoadingBlock />;
   if (templates.status === "error") return <ErrorState message={templates.error.message} onRetry={templates.reload} />;
-  return <TemplatesForm initial={templates.data} />;
+  return (
+    <div className="space-y-4">
+      <DefaultDeviceSetting />
+      <TemplatesForm initial={templates.data} />
+    </div>
+  );
 }
