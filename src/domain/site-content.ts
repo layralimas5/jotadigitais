@@ -206,6 +206,9 @@ export interface SiteContent {
     /** Aviso para quem marca que mora fora do Brasil (proxy, emulador...). */
     abroadTitle: string;
     abroadNotice: string;
+    /** Link no fim do aviso que abre o WhatsApp do Jota com a mensagem pronta. */
+    abroadHelpLabel: string;
+    abroadHelpMessage: string;
     /** Aviso da conta criada fora do Brasil, para qualquer cliente (inclusive quem mora no Brasil): {pais} vira o país da conta. */
     foreignTitle: string;
     foreignNotice: string;
@@ -505,6 +508,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     abroadTitle: "Mora fora do Brasil? Leia antes de comprar",
     abroadNotice:
       "As contas são do Brasil. Para usar de outro país sem bloqueio, você precisa ter antes um proxy com IP do Brasil e um emulador (celular virtual). Sem isso, a rede pode limitar ou bloquear a conta. Ficou com dúvida? Fale com a gente no WhatsApp antes de pagar.",
+    abroadHelpLabel: "Saiba mais",
+    abroadHelpMessage:
+      "Olá Jota! Eu moro em outro país e preciso saber do que preciso para trabalhar em contas do Brasil ou de outros países.",
     foreignTitle: "Conta de fora do Brasil ({pais}). Leia antes de comprar",
     foreignNotice:
       "País da conta: {pais}. Se você não mora nesse país, mesmo morando no Brasil, precisa ter antes um proxy com IP desse país e um emulador (celular virtual) para usar sem bloqueio. Sem isso, a rede pode limitar ou bloquear a conta. Ficou com dúvida? Fale com a gente no WhatsApp antes de pagar.",

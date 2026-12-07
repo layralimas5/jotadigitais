@@ -971,6 +971,8 @@ export const siteContentSchema = z.object({
     sourceQuestion: copy(80),
     abroadTitle: copy(80),
     abroadNotice: copy(400),
+    abroadHelpLabel: copy(40),
+    abroadHelpMessage: copy(300),
     foreignTitle: copy(80),
     foreignNotice: copy(400),
     monetizedTitle: copy(90),

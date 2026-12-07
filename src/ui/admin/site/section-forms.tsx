@@ -316,6 +316,11 @@ const CheckoutPageForm: Form<"checkoutPage"> = (props) => {
         multiline: true,
         hint: "Aparece quando o cliente marca que mora fora do Brasil e está levando conta do Brasil.",
       })}
+      {copy("abroadHelpLabel", "Aviso para quem mora fora do Brasil: link do WhatsApp", 40)}
+      {copy("abroadHelpMessage", "Aviso para quem mora fora do Brasil: mensagem pronta do WhatsApp", 300, {
+        multiline: true,
+        hint: "O cliente toca no link e o seu WhatsApp abre com essa mensagem escrita, pronta para ele enviar.",
+      })}
       {copy("foreignTitle", "Aviso de conta de outro país: título", 80, { hint: "Use {pais} para o país da conta." })}
       {copy("foreignNotice", "Aviso de conta de outro país: texto", 400, {
         multiline: true,
