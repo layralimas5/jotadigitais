@@ -11,7 +11,7 @@ const SHORTCUTS: readonly Omit<SearchItem, "group">[] = [
   { id: "page:novo-cliente", title: "Novo cliente", subtitle: "Cadastrar cliente", to: "/admin/clientes/novo" },
   { id: "page:nova-receita", title: "Nova receita", subtitle: "Lançar venda por fora no financeiro", to: "/admin/financeiro/receitas/nova" },
   { id: "page:nova-despesa", title: "Nova despesa", subtitle: "Lançar no financeiro", to: "/admin/financeiro/despesas/nova" },
-  { id: "page:novo-parceiro", title: "Novo parceiro", subtitle: "Cadastrar fornecedor", to: "/admin/parceiros/novo" },
+  { id: "page:novo-parceiro", title: "Novo parceiro", subtitle: "Cadastrar parceiro", to: "/admin/parceiros/novo" },
   { id: "page:novo-depoimento", title: "Novo depoimento", subtitle: "Enviar print de resultado", to: "/admin/depoimentos/novo" },
   { id: "page:novo-usuario", title: "Novo usuário", subtitle: "Dar acesso ao sistema", to: "/admin/usuarios/novo" },
   { id: "page:trocar-senha", title: "Trocar senha", subtitle: "Configurações", to: "/admin/configuracoes", keywords: "senha redefinir esqueci perfil sair" },
