@@ -73,6 +73,9 @@ export function usePagination<T>(items: readonly T[], { list, resetKey }: Pagina
     [firstIndex, list],
   );
 
+  /** Abre a página onde está o item da posição `index`, sem rolar a tela (ex.: o chamado recém-aberto). */
+  const showItemAt = useCallback((index: number) => setRequestedPage(pageOfIndex(index, pageSize)), [pageSize]);
+
   return {
     pageItems,
     page,
@@ -83,9 +86,10 @@ export function usePagination<T>(items: readonly T[], { list, resetKey }: Pagina
     to: Math.min(firstIndex + pageSize, total),
     goTo,
     setPageSize,
+    showItemAt,
     anchorRef,
   };
 }
 
 /** O que os controles do rodapé precisam: sem os itens nem a âncora da lista. */
-export type PaginationState = Omit<ReturnType<typeof usePagination>, "pageItems" | "anchorRef">;
+export type PaginationState = Omit<ReturnType<typeof usePagination>, "pageItems" | "anchorRef" | "showItemAt">;
