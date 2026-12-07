@@ -39,6 +39,7 @@ import {
 } from "../accounts/AccountAccessSection";
 import { AccountExpensesSection } from "../accounts/AccountExpensesSection";
 import { AccountAffiliateSection } from "../affiliates/AccountAffiliateSection";
+import { AccountSupplierNotice, useStoreFeatures } from "../partners/supplier-partners";
 import { AccountPageSection } from "../accounts/AccountPageSection";
 import { AccountTagsField } from "../accounts/AccountTagsField";
 import { CountryField } from "../accounts/CountryField";
@@ -266,9 +267,15 @@ function LivePreview({ values, accountId }: { values: AccountFormValues; account
 const OWN_STOCK_OPTION = { value: "", label: "Da loja (sem parceiro)" };
 
 /** Parceiros ativos, mais o atual mesmo que tenha sido desativado, para não sumir da conta sem querer. */
-/** Ajudante sem a área Parceiros não vê a lista (pix e comissões): o parceiro já escolhido continua salvo na conta. */
+/**
+ * Ajudante sem a área Parceiros não vê a lista (pix e comissões): o parceiro já escolhido continua salvo na conta.
+ * Com os parceiros fornecedores desligados (padrão), o campo some; conta que já tem parceiro mostra um aviso e continua com ele.
+ */
 function PartnerField({ value, onChange }: { value: string; onChange: (partnerId: string) => void }) {
   const access = useViewAccess();
+  const { ready, features } = useStoreFeatures();
+  if (!ready) return null;
+  if (!features.supplierPartners) return value ? <AccountSupplierNotice partnerId={value} /> : null;
   if (access?.role === "helper" && !helperCan(access, "partners")) {
     return (
       <p className="rounded-xl border border-line bg-ink/50 px-4 py-3 text-xs text-mist">
