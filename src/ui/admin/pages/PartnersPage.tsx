@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { loadAffiliatesBoard } from "@/application/affiliate-use-cases";
 import { deletePartners, listPartnerSummaries } from "@/application/admin-use-cases";
@@ -29,11 +29,20 @@ import { useBulkDelete, type Noun } from "../lib/use-bulk-delete";
 import { usePagination } from "../lib/use-pagination";
 import { useSelection, type Selection } from "../lib/use-selection";
 import { PayoutDueBadge, ReferralPayoutAlerts } from "../partners/ReferralPayout";
+import { SupplierPartnersOffNotice, useStoreFeatures, type StoreFeaturesState } from "../partners/supplier-partners";
 
 const PARTNER_NOUN: Noun = { one: "parceiro", many: "parceiros", feminine: false };
 
 const DELETE_CONSEQUENCE =
   "As contas que eram dele continuam no estoque, mas ficam sem parceiro, e a comissão dele sai dos relatórios. Não dá para desfazer.";
+
+/** Parceiros fornecedores desligados: o parceiro só indica clientes. */
+const REFERRAL_DELETE_CONSEQUENCE = "Os clientes que ele indicou continuam cadastrados, mas deixam de somar pontos para ele. Não dá para desfazer.";
+
+const REFERRAL_PARTNERS_DESCRIPTION = `Quem indica clientes para a loja. Cada compra paga de um cliente indicado vale ponto; a cada ${REFERRAL_PAYOUT_POINTS} pontos, um pagamento.`;
+
+/** Estoque, vendas e comissão de fornecedor na lista. Vale para a tabela, os cards e o nome de cada parceiro. */
+const SupplierColumns = createContext(false);
 
 const partnerPath = (summary: PartnerSummary) => `/admin/parceiros/${summary.partner.id}`;
 
@@ -55,6 +64,7 @@ function InactiveBadge() {
 
 function PartnerIdentity({ summary }: { summary: PartnerSummary }) {
   const { partner } = summary;
+  const supplier = useContext(SupplierColumns);
   return (
     <div className="flex min-w-0 items-center gap-3">
       <PersonAvatar name={partner.name} />
@@ -69,7 +79,7 @@ function PartnerIdentity({ summary }: { summary: PartnerSummary }) {
           {summary.payoutsDue > 0 && <PayoutDueBadge />}
           {!partner.active && <InactiveBadge />}
         </p>
-        <p className="truncate text-xs text-mist">{formatPercent(partner.commissionPercent)} de comissão</p>
+        {supplier && <p className="truncate text-xs text-mist">{formatPercent(partner.commissionPercent)} de comissão</p>}
       </div>
     </div>
   );
@@ -82,6 +92,7 @@ interface ListProps {
 }
 
 function PartnersTable({ summaries, selection, onDelete }: ListProps) {
+  const supplier = useContext(SupplierColumns);
   return (
     <div className="hidden overflow-hidden rounded-3xl border border-line lg:block">
       <table className="w-full text-left text-sm">
@@ -93,10 +104,14 @@ function PartnersTable({ summaries, selection, onDelete }: ListProps) {
             <th scope="col" className="py-3 pr-5 pl-1 font-medium">Parceiro</th>
             <th scope="col" className="px-4 py-3 text-right font-medium">Indicados</th>
             <th scope="col" className="px-4 py-3 text-right font-medium">Pontos</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">No estoque</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">Vendidas</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">Vendas finalizadas</th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">Comissão</th>
+            {supplier && (
+              <>
+                <th scope="col" className="px-4 py-3 text-right font-medium">No estoque</th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">Vendidas</th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">Vendas finalizadas</th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">Comissão</th>
+              </>
+            )}
             <th scope="col" className="px-4 py-3"><span className="sr-only">Ações</span></th>
           </tr>
         </thead>
@@ -119,10 +134,14 @@ function PartnersTable({ summaries, selection, onDelete }: ListProps) {
               <td className="py-3 pr-5 pl-1"><PartnerIdentity summary={summary} /></td>
               <td className="px-4 py-3 text-right text-fog tabular-nums">{summary.referredCustomers.length}</td>
               <td className="px-4 py-3 text-right font-semibold text-white tabular-nums">{summary.points}</td>
-              <td className="px-4 py-3 text-right text-fog tabular-nums">{summary.inStock}</td>
-              <td className="px-4 py-3 text-right text-fog tabular-nums">{summary.sold}</td>
-              <td className="px-4 py-3 text-right text-fog tabular-nums">{formatBRL(summary.revenue)}</td>
-              <td className="px-4 py-3 text-right font-semibold text-white tabular-nums">{formatBRL(summary.commission)}</td>
+              {supplier && (
+                <>
+                  <td className="px-4 py-3 text-right text-fog tabular-nums">{summary.inStock}</td>
+                  <td className="px-4 py-3 text-right text-fog tabular-nums">{summary.sold}</td>
+                  <td className="px-4 py-3 text-right text-fog tabular-nums">{formatBRL(summary.revenue)}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-white tabular-nums">{formatBRL(summary.commission)}</td>
+                </>
+              )}
               <td className="py-3 pr-3">
                 <span className="flex justify-end">
                   <RowTrashButton label={`Apagar ${summary.partner.name}`} onClick={() => onDelete(summary)} />
@@ -137,6 +156,7 @@ function PartnersTable({ summaries, selection, onDelete }: ListProps) {
 }
 
 function PartnersCards({ summaries, selection }: ListProps) {
+  const supplier = useContext(SupplierColumns);
   return (
     <ul className="grid gap-2.5 lg:hidden">
       {summaries.map((summary) => (
@@ -159,10 +179,10 @@ function PartnersCards({ summaries, selection }: ListProps) {
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
             <span className="text-fog">
               {summary.referredCustomers.length} {summary.referredCustomers.length === 1 ? "indicado" : "indicados"} ·{" "}
-              {summary.points} {summary.points === 1 ? "ponto" : "pontos"} ·{" "}
-              {summary.inStock} no estoque · {summary.sold} vendidas
+              {summary.points} {summary.points === 1 ? "ponto" : "pontos"}
+              {supplier && ` · ${summary.inStock} no estoque · ${summary.sold} vendidas`}
             </span>
-            <span className="font-semibold text-white tabular-nums">{formatBRL(summary.commission)}</span>
+            {supplier && <span className="font-semibold text-white tabular-nums">{formatBRL(summary.commission)}</span>}
           </div>
         </li>
       ))}
@@ -170,10 +190,23 @@ function PartnersCards({ summaries, selection }: ListProps) {
   );
 }
 
-function PartnersListTab() {
+/** Parceiros fornecedores desligados, mas com conta ainda ligada a parceiro: a comissão continua, e o aviso diz isso. */
+function LinkedAccountsNotice({ summaries }: { summaries: readonly PartnerSummary[] }) {
+  const linked = summaries.reduce((sum, summary) => sum + summary.accounts.length, 0);
+  if (linked === 0) return null;
+  return (
+    <SupplierPartnersOffNotice>
+      {linked === 1 ? "1 conta continua ligada" : `${linked} contas continuam ligadas`} a parceiros fornecedores. O recurso está desligado, mas a
+      comissão delas segue contando nas vendas finalizadas.
+    </SupplierPartnersOffNotice>
+  );
+}
+
+function PartnersListTab({ storeFeatures }: { storeFeatures: StoreFeaturesState }) {
   const summaries = useAdminQuery(listPartnerSummaries, "admin-partners");
   const [query, setQuery] = useState("");
-  const data = summaries.status === "success" ? summaries.data : null;
+  const supplier = storeFeatures.features.supplierPartners;
+  const data = summaries.status === "success" && storeFeatures.ready ? summaries.data : null;
   const visible = useMemo(() => (data ? data.filter((summary) => matches(summary, query)) : []), [data, query]);
   const pagination = usePagination(visible, { list: "partners", resetKey: query });
   const pageIds = useMemo(() => pagination.pageItems.map((summary) => summary.partner.id), [pagination.pageItems]);
@@ -190,12 +223,16 @@ function PartnersListTab() {
 
   return (
     <div className="space-y-6">
-      {summaries.status === "loading" && <LoadingBlock />}
+      {summaries.status !== "error" && !data && <LoadingBlock />}
       {summaries.status === "error" && <ErrorState message={summaries.error.message} onRetry={summaries.reload} />}
       {data && data.length === 0 && (
         <EmptyState
           title="Nenhum parceiro ainda"
-          description="Cadastre quem te fornece contas e ligue cada conta ao parceiro dela no cadastro da conta."
+          description={
+            supplier
+              ? "Cadastre quem te fornece contas e ligue cada conta ao parceiro dela no cadastro da conta."
+              : "Cadastre quem indica clientes para a loja. Cada compra paga de um cliente indicado vale ponto para quem indicou."
+          }
           action={
             <ButtonLink to="/admin/parceiros/novo">
               <Plus aria-hidden className="size-4" /> Cadastrar parceiro
@@ -205,7 +242,7 @@ function PartnersListTab() {
       )}
       {data && data.length > 0 && (
         <>
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <dl className={cn("grid grid-cols-2 gap-3", supplier ? "lg:grid-cols-5" : "lg:grid-cols-3")}>
             <Kpi label="Parceiros ativos" value={String(data.filter((summary) => summary.partner.active).length)} />
             <Kpi
               label="Clientes indicados"
@@ -217,9 +254,14 @@ function PartnersListTab() {
               value={String(data.reduce((sum, summary) => sum + summary.points, 0))}
               hint={`1 ponto por compra paga de cliente indicado; a cada ${REFERRAL_PAYOUT_POINTS}, um pagamento`}
             />
-            <Kpi label="Contas de parceiros no estoque" value={String(data.reduce((sum, summary) => sum + summary.inStock, 0))} />
-            <Kpi label="Comissão total" value={formatBRL(data.reduce((sum, summary) => sum + summary.commission, 0))} hint="Sobre todas as vendas finalizadas" />
+            {supplier && (
+              <>
+                <Kpi label="Contas de parceiros no estoque" value={String(data.reduce((sum, summary) => sum + summary.inStock, 0))} />
+                <Kpi label="Comissão total" value={formatBRL(data.reduce((sum, summary) => sum + summary.commission, 0))} hint="Sobre todas as vendas finalizadas" />
+              </>
+            )}
           </dl>
+          {!supplier && <LinkedAccountsNotice summaries={data} />}
           <ReferralPayoutAlerts summaries={data} onPaid={summaries.reload} />
           <SearchInput label="Buscar parceiro" placeholder="Buscar por nome, Instagram ou WhatsApp" value={query} onChange={setQuery} />
           {visible.length === 0 ? (
@@ -247,7 +289,7 @@ function PartnersListTab() {
         busy={trash.busy}
         onConfirm={() => void trash.confirm()}
         onClose={trash.cancel}
-        consequence={DELETE_CONSEQUENCE}
+        consequence={supplier || trash.pending.some((summary) => summary.accounts.length > 0) ? DELETE_CONSEQUENCE : REFERRAL_DELETE_CONSEQUENCE}
       />
       {selection.selectedIds.length === 0 && <Fab to="/admin/parceiros/novo" label="Novo parceiro" />}
     </div>
@@ -275,12 +317,14 @@ export default function PartnersPage() {
     pagamentos: summaries.filter((summary) => summary.payout.readyAmount > 0).length,
   };
   const affiliateTab = tab === "afiliados" || tab === "programa" || tab === "pagamentos";
+  const storeFeatures = useStoreFeatures();
+  const supplier = storeFeatures.features.supplierPartners;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Parceiros"
-        description={TAB_DESCRIPTION[tab]}
+        description={tab === "parceiros" && !supplier ? REFERRAL_PARTNERS_DESCRIPTION : TAB_DESCRIPTION[tab]}
         action={
           tab === "parceiros" ? (
             <ButtonLink to="/admin/parceiros/novo" className="max-md:hidden">
@@ -290,7 +334,11 @@ export default function PartnersPage() {
         }
       />
       <PartnersTabBar tab={tab} onChange={setTab} badges={badges} />
-      {tab === "parceiros" && <PartnersListTab />}
+      {tab === "parceiros" && (
+        <SupplierColumns.Provider value={supplier}>
+          <PartnersListTab storeFeatures={storeFeatures} />
+        </SupplierColumns.Provider>
+      )}
       {tab === "mural" && <AffiliateMuralTab />}
       {affiliateTab && board.status === "loading" && <LoadingBlock />}
       {affiliateTab && board.status === "error" && <ErrorState message={board.error.message} onRetry={board.reload} />}
