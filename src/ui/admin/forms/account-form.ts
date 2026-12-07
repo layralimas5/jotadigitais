@@ -5,6 +5,7 @@ import { discountPercentOf, shopTierOf, slugify, type Account, type AccountData,
 import { DEFAULT_COUNTRY, fallbackCountryName } from "@/domain/country";
 import { formatBRL, formatCentsInput, parseMoneyToCents } from "@/domain/money";
 import type { Platform } from "@/domain/platform";
+import { switchProfileLinkPlatform } from "@/domain/profile-link";
 import type { ProfileLookup, StoredProfileImages } from "@/domain/profile-lookup";
 import type { PricingSubject } from "@/domain/account-pricing";
 import { stockCategoryOfTraits } from "@/domain/stock";
@@ -280,6 +281,11 @@ export function applyProfileLookup(values: AccountFormValues, profile: ProfileLo
     statsSyncedAt: profile.fetchedAt,
   };
   return values.slugEdited ? next : { ...next, slug: slugify(profile.displayName) };
+}
+
+/** Trocar a rede leva o usuário já digitado no link para o prefixo da nova rede. */
+export function withPlatform(values: AccountFormValues, platform: Platform): AccountFormValues {
+  return { ...values, platform, profileUrl: switchProfileLinkPlatform(values.profileUrl, values.platform, platform) };
 }
 
 /** Erros de um item da galeria (`images.2`) aparecem no campo da galeria. */

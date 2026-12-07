@@ -32,6 +32,11 @@ export interface StoredProfileImages {
   postUrls: string[];
 }
 
+/** Redes em que o "Puxar dados" busca o perfil público. Facebook ainda é preenchido à mão. */
+const LOOKUP_PLATFORMS: readonly Platform[] = ["tiktok", "instagram", "youtube"];
+
+export const canLookupProfile = (platform: Platform): boolean => LOOKUP_PLATFORMS.includes(platform);
+
 export const PROFILE_LOOKUP_ERRORS = ["invalid_url", "unsupported", "not_found", "blocked", "failed", "unavailable"] as const;
 
 export type ProfileLookupErrorCode = (typeof PROFILE_LOOKUP_ERRORS)[number];

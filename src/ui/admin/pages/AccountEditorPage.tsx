@@ -58,6 +58,7 @@ import {
   offerHintOf,
   previewAccountOf,
   useAccountForm,
+  withPlatform,
   type AccountFormErrors,
   type AccountFormValues,
 } from "../forms/account-form";
@@ -423,10 +424,11 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
         <div className="space-y-5">
           <FormSection title="Puxar dados da rede" description="Cole o link do perfil e o sistema preenche nome, @, foto, números, bio e as fotos do mockup.">
             <ProfileImport
+              platform={values.platform}
               url={values.profileUrl}
               syncedAt={values.statsSyncedAt}
               error={errors.profileUrl}
-              onUrlChange={(url) => set("profileUrl", url)}
+              onLinkChange={({ platform, url }) => form.replace({ ...values, platform, profileUrl: url })}
               onImported={({ profile, images }) => {
                 form.replace(applyProfileLookup(values, profile, images));
                 toast.show(`Dados de ${profile.handle} puxados. Revise e salve.`);
@@ -440,7 +442,7 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
               name="platform"
               value={values.platform}
               options={PLATFORM_OPTIONS}
-              onChange={(value) => set("platform", value)}
+              onChange={(platform) => form.replace(withPlatform(values, platform))}
               columns={values.platform === "facebook" ? 4 : 3}
             />
             <AvatarField
