@@ -379,7 +379,7 @@ export interface AdminWhatsAppRepository {
   deleteFlow(id: string): Promise<void>;
 }
 
-export const ADMIN_PREFERENCE_KEYS = ["crm_stage_order", "google_calendar"] as const;
+export const ADMIN_PREFERENCE_KEYS = ["crm_stage_order", "google_calendar", "default_account_device"] as const;
 export type AdminPreferenceKey = (typeof ADMIN_PREFERENCE_KEYS)[number];
 
 /** Preferências de tela do painel, guardadas no banco para valer em qualquer aparelho. */

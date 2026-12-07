@@ -1,4 +1,4 @@
-import type { AccountDevice } from "@/domain/account-device";
+import { resolveAccountDevice, type AccountDevice } from "@/domain/account-device";
 import { Check, Copy, MessageCircle, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,7 +10,7 @@ import { Button, buttonClasses } from "@/ui/components/Button";
 import { ErrorState } from "@/ui/components/StateViews";
 import { cn } from "@/ui/lib/cn";
 import { InlineError } from "../components/AdminUi";
-import { useAdminQuery, useMessageTemplates } from "../hooks";
+import { useAdminQuery, useDefaultAccountDevice, useMessageTemplates } from "../hooks";
 import { deliveryMessage } from "../lib/messages";
 import { firstNameOf, whatsappChatUrl } from "../lib/whatsapp";
 import { MessageCards } from "./MessageCards";
@@ -89,7 +89,7 @@ interface DeliveryFormProps {
   login: DeliveryLogin;
   /** Tipo da conta vendida: abre com a mensagem desse tipo, se o Jota salvou uma. */
   accountKind: DescriptionKind | null;
-  /** Aparelho marcado na ficha da conta: entra na mensagem sozinho. */
+  /** Aparelho marcado na ficha da conta (ou o padrão das contas): entra na mensagem sozinho. */
   device: AccountDevice | null;
   messages: ReturnType<typeof useDeliveryMessages>;
   titleId: string;
@@ -261,6 +261,7 @@ function DeliveryForm({ order, login, accountKind, device, messages, titleId, on
 function DeliveryContent({ order, titleId, onClose }: { order: Order; titleId: string; onClose: () => void }) {
   const { accountId } = order;
   const messages = useDeliveryMessages();
+  const defaultDevice = useDefaultAccountDevice();
   const login = useAdminQuery(
     (deps) => (accountId ? findDeliveryLogin(deps, accountId) : Promise.resolve(EMPTY_DELIVERY_LOGIN)),
     `delivery-login:${order.code}`,
@@ -278,7 +279,7 @@ function DeliveryContent({ order, titleId, onClose }: { order: Order; titleId: s
   // Sem a ficha da conta (apagada ou erro ao buscar), abre com a padrão.
   const saved = account.status === "success" ? account.data : null;
   const accountKind = saved ? descriptionKindOf(saved) : null;
-  return <DeliveryForm order={order} login={login.data} accountKind={accountKind} device={saved?.device ?? null} messages={messages} titleId={titleId} onClose={onClose} />;
+  return <DeliveryForm order={order} login={login.data} accountKind={accountKind} device={resolveAccountDevice(saved?.device ?? null, defaultDevice)} messages={messages} titleId={titleId} onClose={onClose} />;
 }
 
 /**

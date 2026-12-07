@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { siteConfig } from "@/app/config";
 import { findAccountBuyer, findDeliveryLogin, listLeads } from "@/application/admin-use-cases";
 import type { Account } from "@/domain/account";
+import { resolveAccountDevice } from "@/domain/account-device";
 import { offerValuesOf } from "@/domain/account-offer";
 import { EMPTY_DELIVERY_LOGIN, hasProfileLogin, type DeliveryLogin } from "@/domain/delivery-login";
 import { isOpenLead, type Lead } from "@/domain/lead";
@@ -12,7 +13,7 @@ import { Button, buttonClasses } from "@/ui/components/Button";
 import { TextField } from "@/ui/components/form/Fields";
 import { SelectField, TextAreaField } from "../components/FormControls";
 import { cn } from "@/ui/lib/cn";
-import { useAdminQuery, useMessageTemplates } from "../hooks";
+import { useAdminQuery, useDefaultAccountDevice, useMessageTemplates } from "../hooks";
 import { buyerMessage } from "../lib/messages";
 import { INTERNATIONAL_WHATSAPP_PATTERN, isInternationalWhatsapp, normalizeWhatsapp } from "@/domain/whatsapp-number";
 import { firstNameOf, formatPhone, whatsappChatUrl } from "../lib/whatsapp";
@@ -49,8 +50,9 @@ const MODE_LABEL: Record<MessageMode, string> = {
 
 function useShareMessage(account: Account, name: string, mode: MessageMode, buyer: Order | null, access: DeliveryLogin) {
   const templates = useMessageTemplates();
+  const defaultDevice = useDefaultAccountDevice();
   const generated = useMemo(() => {
-    if (mode === "buyer" && buyer) return buyerMessage(templates, buyer, access, account.device);
+    if (mode === "buyer" && buyer) return buyerMessage(templates, buyer, access, resolveAccountDevice(account.device, defaultDevice));
     if (mode === "community") {
       return fillTemplate(templates.community_post, offerValuesOf(account, { recipientName: "", siteUrl: siteConfig.url, storeName: siteConfig.name }));
     }
@@ -58,7 +60,7 @@ function useShareMessage(account: Account, name: string, mode: MessageMode, buye
       templates.account_offer,
       offerValuesOf(account, { recipientName: name ? firstNameOf(name) : GREETING_FALLBACK, siteUrl: siteConfig.url, storeName: siteConfig.name }),
     );
-  }, [templates, account, name, mode, buyer, access]);
+  }, [templates, defaultDevice, account, name, mode, buyer, access]);
   const [edited, setEdited] = useState<string | null>(null);
   return { message: edited ?? generated, edit: setEdited, reset: () => setEdited(null), isEdited: edited !== null };
 }

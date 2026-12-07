@@ -2,6 +2,7 @@ import type { CourseAdminRepository } from "./course-ports";
 import type { AffiliateAdminRepository } from "./affiliate-ports";
 import type { WhatsAppFlow, WhatsAppFlowDraft } from "@/domain/whatsapp-flow";
 import type { Account } from "@/domain/account";
+import { isAccountDevice, type AccountDevice } from "@/domain/account-device";
 import type { StockAlert } from "@/domain/stock-alert";
 import { sameEmail, type AdminUser } from "@/domain/admin-user";
 import { groupCustomers, withoutHidden, type CustomerRecord, type CustomerSummary } from "@/domain/customer";
@@ -103,6 +104,7 @@ import {
   expenseDataSchema,
   leadDataSchema,
   messageTemplatesSchema,
+  accountDeviceSchema,
   mfaCodeSchema,
   adminUserAccessSchema,
   newAdminUserSchema,
@@ -329,6 +331,18 @@ export async function saveCrmStageOrder(deps: AdminDeps, order: readonly LeadSta
   const normalized = normalizeStageOrder(order);
   await deps.preferences.set("crm_stage_order", normalized);
   return normalized;
+}
+
+/** Aparelho usado na entrega quando a ficha da conta não tem um marcado. Nulo: a linha do aparelho sai da mensagem. */
+export async function getDefaultAccountDevice(deps: AdminDeps): Promise<AccountDevice | null> {
+  const saved = await deps.preferences.get("default_account_device");
+  return isAccountDevice(saved) ? saved : null;
+}
+
+export async function saveDefaultAccountDevice(deps: AdminDeps, device: AccountDevice | null): Promise<AccountDevice | null> {
+  const parsed = parseOrThrow(accountDeviceSchema, device);
+  await deps.preferences.set("default_account_device", parsed);
+  return parsed;
 }
 
 export function deleteLead(deps: AdminDeps, id: string): Promise<void> {
