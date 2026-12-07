@@ -10,10 +10,12 @@ import { cn } from "@/ui/lib/cn";
 import { Fab, LoadingBlock, PageHeader } from "../components/AdminUi";
 import { DeleteDialog, MobileSelectAll, RowTrashButton, SelectAllCheckbox, SelectCheckbox, SelectionBar } from "../components/BulkSelection";
 import { FilterChips } from "../components/FilterChips";
+import { Pagination } from "../components/Pagination";
 import { PersonAvatar } from "../components/PersonAvatar";
 import { SearchInput } from "../components/SearchInput";
 import { useAdminQuery, useMessageTemplates } from "../hooks";
 import { useBulkDelete, type Noun } from "../lib/use-bulk-delete";
+import { usePagination } from "../lib/use-pagination";
 import { formatDate } from "../lib/dates";
 import { useSelection, type Selection } from "../lib/use-selection";
 import { personMessage } from "../lib/messages";
@@ -208,8 +210,9 @@ export default function CustomersPage() {
     [all, origin, query],
   );
 
-  const visibleKeys = useMemo(() => visible.map((customer) => customer.key), [visible]);
-  const selection = useSelection(visibleKeys);
+  const pagination = usePagination(visible, { list: "customers", resetKey: `${origin}|${query}` });
+  const pageKeys = useMemo(() => pagination.pageItems.map((customer) => customer.key), [pagination.pageItems]);
+  const selection = useSelection(pageKeys);
   const trash = useBulkDelete<CustomerSummary>({
     noun: CUSTOMER_NOUN,
     remove: deleteCustomers,
@@ -218,7 +221,7 @@ export default function CustomersPage() {
       customers.reload();
     },
   });
-  const listProps: ListProps = { customers: visible, selection, onDelete: (customer) => trash.ask([customer]) };
+  const listProps: ListProps = { customers: pagination.pageItems, selection, onDelete: (customer) => trash.ask([customer]) };
 
   const setOrigin = (next: OriginFilter) => {
     const nextParams = new URLSearchParams(params);
@@ -281,16 +284,17 @@ export default function CustomersPage() {
         )
       )}
       {visible.length > 0 && (
-        <>
-          <MobileSelectAll selection={selection} total={visible.length} />
+        <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
+          <MobileSelectAll selection={selection} total={pagination.pageItems.length} />
           <CustomersTable {...listProps} />
           <CustomersCards {...listProps} />
-        </>
+          <Pagination pagination={pagination} noun={CUSTOMER_NOUN} />
+        </div>
       )}
       <SelectionBar
         selection={selection}
         noun={CUSTOMER_NOUN}
-        onDelete={() => trash.ask(visible.filter((customer) => selection.selected.has(customer.key)))}
+        onDelete={() => trash.ask(pagination.pageItems.filter((customer) => selection.selected.has(customer.key)))}
       />
       <DeleteDialog
         open={trash.open}
