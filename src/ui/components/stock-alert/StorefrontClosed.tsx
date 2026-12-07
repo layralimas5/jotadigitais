@@ -3,6 +3,7 @@ import { isStorefrontClosed, type StorefrontVisibility } from "@/domain/storefro
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { editable } from "@/ui/lib/site-preview";
 import { cn } from "@/ui/lib/cn";
+import { ReadyCheckoutLink } from "@/ui/components/ReadyCheckoutLink";
 import { StockAlertButton } from "./StockAlertButton";
 
 /** O que o Jota tirou da vitrine (tudo ou só alguns tipos de estoque), pela aba Contas ou Site. */
@@ -26,7 +27,10 @@ export function StorefrontClosed({ className }: { className?: string }) {
       <p {...editable("catalogPage.closedMessage")} className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-fog sm:text-base">
         {closedMessage}
       </p>
-      <StockAlertButton variant="primary" className="mt-6" />
+      <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <StockAlertButton variant="primary" />
+        <ReadyCheckoutLink />
+      </div>
     </div>
   );
 }
