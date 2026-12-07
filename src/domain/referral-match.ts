@@ -252,3 +252,12 @@ export function referralSalesOf(orders: readonly ReferralCandidateOrder[]): Refe
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
+
+/**
+ * A venda só entra para o afiliado se foi feita depois que ele foi aprovado no programa. Venda anterior já foi
+ * tratada fora dele (por exemplo, como parceira) e aprovar de novo pagaria duas vezes.
+ */
+export function soldWhileAffiliate(sale: Pick<ReferralSale, "createdAt">, affiliate: Pick<Affiliate, "approvedAt">): boolean {
+  if (affiliate.approvedAt === null) return true;
+  return Date.parse(sale.createdAt) >= Date.parse(affiliate.approvedAt);
+}

@@ -11,6 +11,7 @@ import type { Cents } from "@/domain/money";
 import {
   matchReferral,
   referralSalesOf,
+  soldWhileAffiliate,
   type ReferralCandidateOrder,
   type ReferralMatchStrength,
   type ReferralSale,
@@ -100,7 +101,7 @@ export async function loadReferralMatches(deps: ReferralDeps): Promise<ReferralM
   for (const sale of referralSalesOf(orders)) {
     for (const match of matchReferral(sale.referredBy, approved)) {
       const affiliate = byId.get(match.affiliateId);
-      if (!affiliate) continue;
+      if (!affiliate || !soldWhileAffiliate(sale, affiliate)) continue;
       const commission = sale.orders.reduce((sum, order) => sum + orderCommission(order, affiliate, sources), 0);
       const group = groups.get(affiliate.id) ?? { affiliate, sales: [], commission: 0 };
       group.sales.push({ ...sale, strength: match.strength, commission });
