@@ -716,6 +716,7 @@ async function main() {
   await tagColorChecks();
   await affiliateChecks();
   await affiliateV3Checks();
+  await refundChecks();
 
   console.log(failures === 0 ? "\nTudo certo." : `\n${failures} verificação(ões) falharam.`);
   process.exitCode = failures === 0 ? 0 : 1;
@@ -3460,3 +3461,98 @@ async function whatsappFlowChecks() {
   check((await db.query(`select count(*)::int as total from public.whatsapp_flows`)).rows[0].total === 0, "o Jota apaga o fluxo");
 }
 
+let refundSeq = 0;
+
+/** Pedido pago (Pix confirmado) da conta, inserido direto: o reembolso só olha o pedido, as cobranças e a conta. */
+async function refundPaidOrder(accountId, total, { cartCode = null, paidCents = null } = {}) {
+  refundSeq += 1;
+  const code = `JD-RFD${String(refundSeq).padStart(3, "0")}`;
+  const row = await db.query(
+    `insert into public.orders (code, account_id, account_handle, account_name, account_platform, customer_name, customer_email, payment_method, total_cents, status, expires_at, cart_code)
+     values ($1, $2, '@conta', 'Conta', 'tiktok', 'Cliente Reembolso', 'c@exemplo.com', 'pix', $3, 'awaiting_payment', now() + interval '10 minutes', $4) returning id`,
+    [code, accountId, total, cartCode],
+  );
+  const orderId = row.rows[0].id;
+  await db.query(`update public.accounts set status = 'reserved', reserved_until = now() + interval '10 minutes' where id = $1`, [accountId]);
+  await db.query(`insert into public.order_payments (order_id, position, method, provider, amount_cents) values ($1, 1, 'pix', 'c6', $2)`, [orderId, total]);
+  await as("authenticated", ADMIN_ID, () =>
+    db.query(`update public.order_payments set status = 'paid', paid_amount_cents = $2 where order_id = $1`, [orderId, paidCents ?? total]),
+  );
+  return code;
+}
+
+async function refundChecks() {
+  console.log("\nreembolso de venda");
+  const refund = (code, cents, restock, note = null, user = ADMIN_ID) =>
+    as("authenticated", user, () => db.query(`select public.refund_order($1, $2, $3, $4) as restocked`, [code, cents, restock, note])).then(
+      (result) => result.rows[0].restocked,
+    );
+  const setStatus = (code, status) => as("authenticated", ADMIN_ID, () => db.query(`update public.orders set status = $2 where code = $1`, [code, status]));
+  const orderOf = async (code) =>
+    (await db.query(`select status, refunded_at, refund_amount_cents, refund_note from public.orders where code = $1`, [code])).rows[0];
+  const accountStatus = async (id) => (await db.query(`select status from public.accounts where id = $1`, [id])).rows[0].status;
+  const soldTotal = async () => (await db.query(`select public.sold_accounts_total() as n`)).rows[0].n;
+
+  const accountId = await newAccount("reembolso-um");
+  const code = await refundPaidOrder(accountId, 37000);
+  const soldBefore = await soldTotal();
+  check(await rejects(() => refund(code, 37000, true, null, STRANGER_ID), /forbidden/), "usuário sem permissão de pedidos não reembolsa");
+  check(await rejects(() => as("anon", null, () => db.query(`select public.refund_order($1, 100, true, null)`, [code])), /permission denied/), "visitante não reembolsa");
+  check(await rejects(() => refund(code, 37001, true), /invalid_amount/), "reembolso acima do cobrado é recusado");
+  check(await rejects(() => refund(code, 100, true, "x".repeat(281)), /invalid_note/), "observação do reembolso longa demais é recusada");
+
+  check((await refund(code.toLowerCase(), 20000, true, "  cliente desistiu  ")) === true, "reembolso parcial devolve a conta para a vitrine");
+  const refunded = await orderOf(code);
+  check(
+    refunded.status === "paid" && refunded.refunded_at !== null && refunded.refund_amount_cents === 20000 && refunded.refund_note === "cliente desistiu",
+    "pedido segue pago, com data, valor e observação do reembolso",
+  );
+  check((await accountStatus(accountId)) === "available", "conta reembolsada fica disponível");
+  const expense = (
+    await db.query(
+      `select category::text as category, amount_cents, account_id, notes, spent_on = (now() at time zone 'America/Sao_Paulo')::date as today
+       from public.expenses where description = $1`,
+      [`Reembolso do pedido ${code}`],
+    )
+  ).rows[0];
+  check(
+    expense?.category === "refund" && expense.amount_cents === 20000 && expense.account_id === accountId && expense.notes === "cliente desistiu" && expense.today,
+    "valor reembolsado vira despesa Reembolsos de hoje, ligada à conta",
+  );
+  check((await soldTotal()) === soldBefore - 1, "venda reembolsada sai do contador de contas vendidas");
+  check(await rejects(() => refund(code, 100, true), /refund_not_allowed/), "pedido não é reembolsado duas vezes");
+
+  await setStatus(code, "delivered");
+  check((await orderOf(code)).status === "paid" && (await accountStatus(accountId)) === "available", "venda reembolsada não muda mais de status");
+  const resale = await refundPaidOrder(accountId, 37000);
+  await setStatus(resale, "canceled");
+  check((await accountStatus(accountId)) === "available", "venda reembolsada não segura a conta quando a revenda é cancelada");
+  const items = await db.query(`select code from public.whatsapp_delivery_items((select id from public.orders where code = $1))`, [code]);
+  check(items.rows.length === 0, "conta reembolsada não vai na mensagem de acesso");
+
+  const deliveredAccount = await newAccount("reembolso-entregue");
+  const delivered = await refundPaidOrder(deliveredAccount, 37000);
+  await setStatus(delivered, "delivered");
+  check((await refund(delivered, 37000, false)) === false, "reembolso sem volta da conta");
+  check((await accountStatus(deliveredAccount)) === "sold" && (await orderOf(delivered)).status === "delivered", "conta entregue continua vendida e o pedido entregue");
+
+  const cardAccount = await newAccount("reembolso-juros");
+  const withInterest = await refundPaidOrder(cardAccount, 37000, { paidCents: 39000 });
+  check(await rejects(() => refund(withInterest, 39001, true), /invalid_amount/), "reembolso passa do que o cliente pagou com juros");
+  check((await refund(withInterest, 39000, true)) === true, "fora do carrinho o teto é o que o cliente pagou");
+  const cartMember = await refundPaidOrder(await newAccount("reembolso-carrinho"), 15000, { cartCode: "JD-CARRIN" });
+  check(await rejects(() => refund(cartMember, 15001, true), /invalid_amount/), "no carrinho o teto é o total da conta");
+
+  const busyAccount = await newAccount("reembolso-ocupada");
+  const first = await refundPaidOrder(busyAccount, 37000);
+  await refundPaidOrder(busyAccount, 37000);
+  check((await refund(first, 37000, true)) === false && (await accountStatus(busyAccount)) === "reserved", "conta segurada por outro pedido pago não volta");
+
+  const lateAccount = await newAccount("reembolso-estornado");
+  const late = await refundPaidOrder(lateAccount, 37000);
+  check(await rejects(() => as("authenticated", ADMIN_ID, () => db.query(`select public.mark_order_refunded($1)`, [late])), /refund_not_needed/), "pedido pago não usa o Já estornei");
+  await setStatus(late, "canceled");
+  await as("authenticated", ADMIN_ID, () => db.query(`select public.mark_order_refunded($1)`, [late]));
+  check((await orderOf(late)).refunded_at !== null, "Já estornei segue valendo para pedido cancelado com pagamento");
+  check(await rejects(() => refund(late, 100, true), /refund_not_allowed/), "pedido cancelado não passa pelo Reembolsar");
+}

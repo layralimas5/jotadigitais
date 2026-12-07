@@ -52,6 +52,8 @@ const PREVIEW_ORDER: Order = {
   createdAt: new Date(0).toISOString(),
   deliveredAt: null,
   refundedAt: null,
+  refundAmount: null,
+  refundNote: null,
   payments: [],
   cartCode: null,
   cartItems: [],

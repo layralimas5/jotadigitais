@@ -41,7 +41,7 @@ import { z } from "zod";
 import type { DeliveryLogin, ProfileLogin } from "@/domain/delivery-login";
 import { MAX_SAVED_DELIVERY_MESSAGES, type DeliveryMessage } from "@/domain/delivery-message";
 import { TooManyDeliveryMessagesError } from "@/domain/errors";
-import { buyerOrderOf, canTransition, isReservationExpired, needsRefund, type Order, type OrderStatus } from "@/domain/order";
+import { buyerOrderOf, canRefund, isReservationExpired, maxRefundOf, needsRefund, nextStatusesOf, type Order, type OrderStatus } from "@/domain/order";
 import { PLATFORM_LABEL } from "@/domain/platform";
 import { summarizePartners, type Partner, type PartnerSummary } from "@/domain/partner";
 import type { ProfileLookup } from "@/domain/profile-lookup";
@@ -107,6 +107,7 @@ import {
   expenseDataSchema,
   leadDataSchema,
   messageTemplatesSchema,
+  orderRefundSchema,
   accountDeviceSchema,
   mfaCodeSchema,
   adminUserAccessSchema,
@@ -251,7 +252,7 @@ export async function findAccountBuyer(deps: AdminDeps, accountId: string): Prom
 }
 
 export async function changeOrderStatus(deps: AdminDeps, order: Order, status: OrderStatus): Promise<void> {
-  if (!canTransition(order.status, status)) throw new InvalidTransitionError();
+  if (!nextStatusesOf(order).includes(status)) throw new InvalidTransitionError();
   await deps.orders.updateStatus(order.code, status);
 }
 
@@ -268,6 +269,16 @@ export async function confirmPixPayment(deps: AdminDeps, order: Order, paymentId
 export async function markOrderRefunded(deps: AdminDeps, order: Order): Promise<void> {
   if (!needsRefund(order)) throw new InvalidTransitionError();
   await deps.orders.markRefunded(order.code);
+}
+
+/**
+ * "Reembolsar" uma venda paga ou entregue (uma conta por vez; no carrinho, a conta deste pedido). O pedido segue
+ * pago/entregue e o valor vira despesa "Reembolsos": assim o lucro desconta o reembolso uma vez só.
+ */
+export async function refundOrder(deps: AdminDeps, order: Order, raw: unknown): Promise<{ restocked: boolean }> {
+  if (!canRefund(order)) throw new InvalidTransitionError();
+  const refund = parseOrThrow(orderRefundSchema(maxRefundOf(order)), raw);
+  return deps.orders.refund(order.code, refund);
 }
 
 export async function listCustomers(deps: AdminDeps): Promise<CustomerSummary[]> {

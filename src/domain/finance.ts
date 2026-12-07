@@ -1,7 +1,7 @@
 import type { Cents } from "./money";
 import { isReservationExpired, type Order } from "./order";
 
-export const EXPENSE_CATEGORIES = ["account_purchase", "growth", "ai", "ads", "tools", "fees", "other"] as const;
+export const EXPENSE_CATEGORIES = ["account_purchase", "growth", "ai", "ads", "tools", "fees", "refund", "other"] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
 export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
@@ -11,6 +11,7 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   ads: "Anúncios",
   tools: "Ferramentas",
   fees: "Taxas",
+  refund: "Reembolsos",
   other: "Outros",
 };
 

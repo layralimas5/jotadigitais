@@ -48,15 +48,19 @@ import {
 import {
   RESERVATION_HOLD_MINUTES,
   needsRefund,
-  canTransition,
+  canRefund,
+  isRefunded,
+  maxRefundOf,
+  nextStatusesOf,
   isCartLead,
   generateOrderCode,
   maskEmail,
   type Order,
+  type OrderRefund,
   type OrderStatus,
 } from "@/domain/order";
 import type { CustomerRecord, CustomerRecordData, HiddenCustomer } from "@/domain/customer";
-import type { Expense, ExpenseData, Revenue, RevenueData } from "@/domain/finance";
+import { toLocalIsoDate, type Expense, type ExpenseData, type Revenue, type RevenueData } from "@/domain/finance";
 import type { Lead, LeadData, LeadStage } from "@/domain/lead";
 import { DEFAULT_MESSAGE_TEMPLATES, type MessageTemplates } from "@/domain/message-template";
 import { formatBRL } from "@/domain/money";
@@ -272,10 +276,10 @@ export class DemoTestimonialRepository implements TestimonialRepository, AdminTe
   }
 }
 
+/** Pedido que segura a conta. Venda reembolsada não segura mais, como no banco. */
 function isActiveOrder(order: Order, now: number): boolean {
   return (
-    order.status === "paid" ||
-    order.status === "delivered" ||
+    ((order.status === "paid" || order.status === "delivered") && !isRefunded(order)) ||
     (order.status === "awaiting_payment" && new Date(order.expiresAt).getTime() > now)
   );
 }
@@ -283,8 +287,14 @@ function isActiveOrder(order: Order, now: number): boolean {
 /** Pedidos salvos no navegador antes do pagamento dividido não têm a lista de cobranças. */
 const withPayments = (order: Order): Order => ({ ...order, payments: order.payments ?? [] });
 
-/** Pedidos salvos antes do carrinho não têm os campos dele. */
-const withCart = (order: Order): Order => ({ ...withPayments(order), cartCode: order.cartCode ?? null, cartItems: [] });
+/** Pedidos salvos antes do carrinho (ou do reembolso) não têm os campos dele. */
+const withCart = (order: Order): Order => ({
+  ...withPayments(order),
+  cartCode: order.cartCode ?? null,
+  cartItems: [],
+  refundAmount: order.refundAmount ?? null,
+  refundNote: order.refundNote ?? null,
+});
 
 /** Como `public_order_json`: só o pedido principal lista as contas do carrinho, ele primeiro. */
 function withCartItems(orders: readonly Order[], order: Order): Order {
@@ -417,6 +427,8 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
         createdAt: new Date(now).toISOString(),
         deliveredAt: null,
         refundedAt: null,
+        refundAmount: null,
+        refundNote: null,
         // Só o principal cobra, e cobra o carrinho inteiro.
         payments:
           index > 0
@@ -488,6 +500,45 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
     });
   }
 
+  /** Espelha `refund_order`: marca o pedido, lança a despesa "Reembolsos" e, se pedido, devolve a conta. */
+  async refund(code: string, refund: OrderRefund): Promise<{ restocked: boolean }> {
+    await simulateLatency();
+    return this.db.write((state) => {
+      const order = state.orders.find((item) => item.code === code);
+      if (!order || !canRefund(withPayments(order))) throw new InvalidTransitionError();
+      if (refund.amount < 1 || refund.amount > maxRefundOf(withCart(order))) throw new InvalidTransitionError();
+      const now = new Date();
+      order.refundedAt = now.toISOString();
+      order.refundAmount = refund.amount;
+      order.refundNote = refund.note;
+      state.expenses = [
+        {
+          id: newId("exp"),
+          createdAt: now.toISOString(),
+          description: `Reembolso do pedido ${order.code}`,
+          category: "refund",
+          amount: refund.amount,
+          date: toLocalIsoDate(now),
+          supplier: order.customer.name.slice(0, 80) || null,
+          paymentMethod: null,
+          accountId: order.accountId,
+          notes: refund.note,
+        },
+        ...(state.expenses ?? []),
+      ];
+
+      const account = state.accounts.find((item) => item.id === order.accountId);
+      if (!refund.restock || !account) return { restocked: false };
+      const otherActive = state.orders.some(
+        (item) => item.accountId === account.id && item.code !== order.code && isActiveOrder(item, now.getTime()),
+      );
+      if (otherActive) return { restocked: false };
+      account.status = "available";
+      account.reservedUntil = null;
+      return { restocked: true };
+    });
+  }
+
   /**
    * Espelha os gatilhos de order_payments: a parte vira paga e, com todas pagas, o pedido também.
    * Também simula a volta do checkout de cartão no modo demonstração.
@@ -516,7 +567,7 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
     this.db.write((state) => {
       const order = state.orders.find((item) => item.code === code);
       if (!order) throw new Error(`Pedido ${code} não encontrado.`);
-      if (!canTransition(order.status, status)) throw new InvalidTransitionError();
+      if (!nextStatusesOf(order).includes(status)) throw new InvalidTransitionError();
       const previous = order.status;
       applyStatus(state, order, status);
       if (previous === "awaiting_payment") followCartLead(state, order, status);

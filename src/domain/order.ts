@@ -67,8 +67,15 @@ export interface Order {
   createdAt: string;
   /** Quando o pedido foi marcado como entregue; a garantia conta daqui. */
   deliveredAt: string | null;
-  /** Pedido cancelado que recebeu pagamento: quando o Jota marcou que já devolveu o dinheiro. */
+  /**
+   * Quando o Jota devolveu o dinheiro: pagamento que caiu em pedido cancelado ("Já estornei") ou venda paga ou
+   * entregue reembolsada pelo painel ("Reembolsar").
+   */
   refundedAt: string | null;
+  /** Quanto foi devolvido no "Reembolsar" (pode ser parcial). Nulo sem reembolso e no "Já estornei". */
+  refundAmount: Cents | null;
+  /** Motivo anotado no "Reembolsar". */
+  refundNote: string | null;
   /** Cobranças do pedido, na ordem. Pedidos de antes do pagamento dividido chegam sem nenhuma. */
   payments: OrderPayment[];
   /**
@@ -129,15 +136,51 @@ export function paidAmountOf(order: Pick<Order, "payments">): Cents {
     .reduce((sum, payment) => sum + (payment.card?.paidAmount ?? payment.pix?.paidAmount ?? payment.amount), 0);
 }
 
+/** O que o Jota informa no "Reembolsar". */
+export interface OrderRefund {
+  amount: Cents;
+  /** A conta volta para a vitrine (disponível para venda de novo). */
+  restock: boolean;
+  /** Motivo ou combinado com o cliente; vai também nas observações da despesa. */
+  note: string | null;
+}
+
+/** Mesmo limite da checagem de orders.refund_note no banco. */
+export const MAX_REFUND_NOTE_LENGTH = 280;
+
+/** Dinheiro devolvido ao cliente, pelo "Reembolsar" ou pelo "Já estornei". */
+export const isRefunded = (order: Pick<Order, "refundedAt">) => Boolean(order.refundedAt);
+
+/** Só venda paga ou entregue, uma vez. O pedido segue pago/entregue: a despesa de reembolso é que desconta o lucro. */
+export function canRefund(order: Pick<Order, "status" | "refundedAt">): boolean {
+  return (order.status === "paid" || order.status === "delivered") && !isRefunded(order);
+}
+
+/**
+ * Até quanto dá para reembolsar, mesma regra da função `refund_order` no banco: o total da conta ou, fora de
+ * carrinho, o que o cliente pagou de fato (com juros do cartão). No carrinho as cobranças ficam no principal e
+ * somam todas as contas, então o teto é o total desta conta.
+ */
+export function maxRefundOf(order: Pick<Order, "total" | "cartCode" | "payments">): Cents {
+  return order.cartCode === null ? Math.max(order.total, paidAmountOf(order)) : order.total;
+}
+
+/** Quanto voltou para o cliente: o valor do "Reembolsar" ou, no "Já estornei", o que ele tinha pago. */
+export const refundedAmountOf = (order: Pick<Order, "refundAmount" | "payments">): Cents => order.refundAmount ?? paidAmountOf(order);
+
+/** Status que o painel ainda pode dar ao pedido. Venda reembolsada fica parada, como no gatilho `sync_order_status`. */
+export const nextStatusesOf = (order: Pick<Order, "status" | "refundedAt">): readonly OrderStatus[] =>
+  isRefunded(order) ? [] : ORDER_TRANSITIONS[order.status];
+
 export function isReservationExpired(order: Pick<Order, "status" | "expiresAt">, now: Date = new Date()): boolean {
   return order.status === "awaiting_payment" && new Date(order.expiresAt).getTime() <= now.getTime();
 }
 
-/** Quem comprou a conta: o pedido mais recente dela que não foi cancelado. */
+/** Quem comprou a conta: o pedido mais recente dela que não foi cancelado nem reembolsado. */
 export function buyerOrderOf(orders: readonly Order[], accountId: string): Order | null {
   return (
     orders
-      .filter((order) => order.accountId === accountId && order.status !== "canceled")
+      .filter((order) => order.accountId === accountId && order.status !== "canceled" && !isRefunded(order))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
   );
 }

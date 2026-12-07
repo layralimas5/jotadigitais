@@ -1,9 +1,9 @@
-import { isReservationExpired, type Order } from "./order";
+import { isRefunded, isReservationExpired, type Order } from "./order";
 
 const DAY_MS = 86_400_000;
 
-/** Venda finalizada: pedido entregue ao cliente. */
-export const isFinalized = (order: Pick<Order, "status">) => order.status === "delivered";
+/** Venda finalizada: pedido entregue ao cliente e não reembolsado. */
+export const isFinalized = (order: Pick<Order, "status" | "refundedAt">) => order.status === "delivered" && !isRefunded(order);
 
 /** Pedidos entregues antes de a data de entrega existir usam a data do pedido. */
 export const deliveredAtOf = (order: Pick<Order, "deliveredAt" | "createdAt">) => order.deliveredAt ?? order.createdAt;
@@ -41,8 +41,9 @@ export const ORDER_STAGE_LABEL: Record<OrderStage, string> = {
   canceled: "Cancelados",
 };
 
+/** Venda reembolsada sai de Pendentes e Entregues: não há mais nada a entregar nem garantia a cumprir. */
 export function orderStageOf(order: Order, guaranteeDays: number, now: Date = new Date()): OrderStage {
-  if (order.status === "canceled" || isReservationExpired(order, now)) return "canceled";
+  if (order.status === "canceled" || isRefunded(order) || isReservationExpired(order, now)) return "canceled";
   if (order.status !== "delivered") return "pending";
   return warrantyOf(order, guaranteeDays, now).active ? "delivered" : "finalized";
 }
