@@ -359,18 +359,19 @@ export class SupabaseSupportTicketRepository implements SupportTicketRepository 
   }
 
   async remove(ticketId: string): Promise<void> {
-    // Os caminhos saem antes: depois do delete a linha dos anexos some junto (cascade).
+    // Os anexos saem antes do chamado: o bucket só deixa apagar arquivo de chamado que ainda existe
+    // (can_see_support_file). Depois do delete, a linha dos anexos some junto (cascade) e o arquivo ficaria órfão.
     const { data: files, error: filesError } = await this.client.from("support_attachments").select("path").eq("ticket_id", ticketId);
     if (filesError) fail(filesError);
-    const { data, error } = await this.client.from("support_tickets").delete().eq("id", ticketId).select("id").maybeSingle();
-    if (error) fail(error);
-    if (!data) throw new SupportTicketNotFoundError();
     const paths = files.map((file) => z.object({ path: z.string() }).parse(file).path);
     if (paths.length > 0) {
       const { error: storageError } = await this.client.storage.from(BUCKET).remove(paths);
-      // O chamado já saiu; arquivo que sobrar no bucket não aparece em lugar nenhum.
+      // Não trava o apagar do chamado: arquivo que sobrar no bucket não aparece em lugar nenhum.
       if (storageError) console.error("Falha ao apagar anexos do chamado", storageError);
     }
+    const { data, error } = await this.client.from("support_tickets").delete().eq("id", ticketId).select("id").maybeSingle();
+    if (error) fail(error);
+    if (!data) throw new SupportTicketNotFoundError();
   }
 
   async listMergedInto(ticketId: string): Promise<SupportTicket[]> {

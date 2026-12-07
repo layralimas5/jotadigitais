@@ -1761,6 +1761,11 @@ async function supportChecks() {
   const doomedId = doomed.rows[0].id;
   await asDeveloper(() => db.query(`insert into public.support_replies (ticket_id, body) values ($1, 'Resposta que vai junto.')`, [doomedId]));
   await asDeveloper(() => db.query(`update public.support_tickets set status = 'done' where id = $1`, [doomedId]));
+  // O app apaga os anexos antes do chamado: o bucket só deixa mexer em arquivo de chamado que ainda existe.
+  const doomedFile = `${doomedId}/arquivo.png`;
+  await db.query(`insert into storage.objects (bucket_id, name) values ('support', $1)`, [doomedFile]);
+  const removedFile = await asDeveloper(() => db.query(`delete from storage.objects where bucket_id = 'support' and name = $1 returning id`, [doomedFile]));
+  check(removedFile.rows.length === 1, "desenvolvedora apaga os arquivos do chamado no bucket");
   const deleted = await asDeveloper(() => db.query(`delete from public.support_tickets where id = $1 returning id`, [doomedId]));
   check(deleted.rows.length === 1, "desenvolvedora apaga chamado");
   const leftovers = await db.query(
@@ -1769,11 +1774,9 @@ async function supportChecks() {
     [doomedId],
   );
   check(leftovers.rows[0].replies === 0 && leftovers.rows[0].events === 0, "respostas e andamento saem junto com o chamado");
-  await db.query(`insert into storage.objects (bucket_id, name) values ('support', 'apagar/arquivo.png')`);
-  const removedFile = await asDeveloper(() => db.query(`delete from storage.objects where bucket_id = 'support' and name = 'apagar/arquivo.png' returning id`));
-  check(removedFile.rows.length === 1, "desenvolvedora apaga os arquivos do chamado no bucket");
-  await db.query(`insert into storage.objects (bucket_id, name) values ('support', 'jota/arquivo.png')`);
-  const jotaFile = await as("authenticated", ADMIN_ID, () => db.query(`delete from storage.objects where bucket_id = 'support' and name = 'jota/arquivo.png' returning id`));
+  const jotaFilePath = `${glpiId}/arquivo.png`;
+  await db.query(`insert into storage.objects (bucket_id, name) values ('support', $1)`, [jotaFilePath]);
+  const jotaFile = await as("authenticated", ADMIN_ID, () => db.query(`delete from storage.objects where bucket_id = 'support' and name = $1 returning id`, [jotaFilePath]));
   check(jotaFile.rows.length === 0, "Jota não apaga arquivos do suporte");
 
   const accesses = await asDeveloper(() => db.query(`select user_id, email, role, mfa_enabled, active_sessions from public.list_access_users()`));
