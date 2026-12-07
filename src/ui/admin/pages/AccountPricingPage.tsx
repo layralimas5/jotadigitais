@@ -18,14 +18,8 @@ import { parseInteger } from "../forms/account-form";
 import { useAdminQuery, useMutation } from "../hooks";
 import { useToast } from "../toast";
 
-/** A loja não compra mais Facebook: o tipo só aparece para quem já tem faixa dele. */
-const RETIRED_CATEGORY: StockCategory = "facebook";
-
-const categoryOptionsFor = (current: StockCategory | null) =>
-  STOCK_CATEGORIES.filter((category) => category !== RETIRED_CATEGORY || category === current).map((category) => ({
-    value: category,
-    label: STOCK_CATEGORY_LABEL[category],
-  }));
+/** Todos os tipos de estoque, inclusive Facebook, que voltou a ser anunciado. */
+const CATEGORY_OPTIONS = STOCK_CATEGORIES.map((category) => ({ value: category, label: STOCK_CATEGORY_LABEL[category] }));
 
 interface RuleFormValues {
   category: StockCategory;
@@ -104,7 +98,7 @@ function RuleForm({ initial, onSaved, onCancel }: RuleFormProps) {
           label="Tipo de conta"
           name="category"
           value={values.category}
-          options={categoryOptionsFor(initial?.category ?? null)}
+          options={CATEGORY_OPTIONS}
           onChange={(event) => set("category", event.target.value as StockCategory)}
           error={errors.category}
         />
