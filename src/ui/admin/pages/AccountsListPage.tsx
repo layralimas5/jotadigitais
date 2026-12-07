@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { normalizeSearch } from "@/application/catalog";
 import { deleteAccounts, listAllAccounts, saveAccount } from "@/application/admin-use-cases";
-import { ACCOUNT_STATUSES, MONETIZED_PLATFORMS, formatCount, isMonetized, type Account, type AccountStatus } from "@/domain/account";
+import { ACCOUNT_STATUSES, formatCount, isMonetized, type Account, type AccountStatus } from "@/domain/account";
 import { sortCountries, type Country } from "@/domain/country";
 import { formatBRL } from "@/domain/money";
 import { STOCK_CATEGORY_LABEL, countStockByCategory, stockCategoryOf, type StockCategory } from "@/domain/stock";
-import { PLATFORM_LABEL, type Platform } from "@/domain/platform";
+import { PLATFORMS, PLATFORM_LABEL, type Platform } from "@/domain/platform";
 import { ButtonLink } from "@/ui/components/Button";
 import { AccountAvatar } from "@/ui/components/account/AccountAvatar";
 import { PlatformGlyph } from "@/ui/components/PlatformGlyph";
@@ -282,11 +282,6 @@ export default function AccountsListPage() {
     return sortCountries([...byCode].map(([code, name]) => ({ code, name })));
   }, [accounts]);
 
-  /** Facebook só aparece no filtro se ainda houver conta antiga dessa rede. */
-  const platformOptions = useMemo<Platform[]>(() => {
-    const hasFacebook = accounts.status === "success" && accounts.data.some((account) => account.platform === "facebook");
-    return hasFacebook ? [...MONETIZED_PLATFORMS, "facebook"] : [...MONETIZED_PLATFORMS];
-  }, [accounts]);
 
   const stockCounts = useMemo(() => (accounts.status === "success" ? countStockByCategory(accounts.data) : []), [accounts]);
 
@@ -366,7 +361,7 @@ export default function AccountsListPage() {
             label="Rede"
             className="lg:min-w-0 lg:flex-1 2xl:w-44 2xl:flex-none"
             value={platform}
-            options={[{ value: "all", label: "Todas as redes" }, ...platformOptions.map((option) => ({ value: option, label: PLATFORM_LABEL[option] }))]}
+            options={[{ value: "all", label: "Todas as redes" }, ...PLATFORMS.map((option) => ({ value: option, label: PLATFORM_LABEL[option] }))]}
             onChange={setPlatform}
           />
           <FilterSelect

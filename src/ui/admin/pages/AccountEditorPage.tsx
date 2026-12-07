@@ -12,11 +12,11 @@ import {
   saveProfileLogin,
 } from "@/application/admin-use-cases";
 import type { Cents } from "@/domain/money";
-import { ACCOUNT_STATUSES, MAX_MOCKUP_POSTS, MONETIZED_PLATFORMS, type Account, type AccountData, type AccountStatus } from "@/domain/account";
+import { ACCOUNT_STATUSES, MAX_MOCKUP_POSTS, type Account, type AccountData, type AccountStatus } from "@/domain/account";
 import { helperCan } from "@/domain/admin-user";
 import { EMPTY_DELIVERY_LOGIN, type DeliveryLogin } from "@/domain/delivery-login";
 import { ACCOUNT_STATUS_LABEL, galleryPlanOf, printLabelOf } from "@/ui/lib/account-presenter";
-import { AUDIENCE_LABEL, PLATFORM_LABEL, type Platform } from "@/domain/platform";
+import { AUDIENCE_LABEL, PLATFORMS, PLATFORM_LABEL, type Platform } from "@/domain/platform";
 import { Button } from "@/ui/components/Button";
 import { AccountCard } from "@/ui/components/account/AccountCard";
 import { TextField } from "@/ui/components/form/Fields";
@@ -73,11 +73,8 @@ const platformOption = (value: Platform) => ({
   icon: <PlatformGlyph platform={value} className="size-4" />,
 });
 
-/** Contas novas só nas redes monetizáveis; uma conta antiga de Facebook continua editável. */
-const platformOptionsFor = (current: Platform) =>
-  (MONETIZED_PLATFORMS as readonly Platform[]).includes(current)
-    ? MONETIZED_PLATFORMS.map(platformOption)
-    : [...MONETIZED_PLATFORMS, current].map(platformOption);
+/** Todas as redes da loja, inclusive Facebook (página ou perfil), que voltou a ser anunciado. */
+const PLATFORM_OPTIONS = PLATFORMS.map(platformOption);
 const MAX_IMAGES = 8;
 
 
@@ -440,7 +437,7 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
               legend="Em qual rede é a conta?"
               name="platform"
               value={values.platform}
-              options={platformOptionsFor(values.platform)}
+              options={PLATFORM_OPTIONS}
               onChange={(value) => set("platform", value)}
               columns={values.platform === "facebook" ? 4 : 3}
             />
