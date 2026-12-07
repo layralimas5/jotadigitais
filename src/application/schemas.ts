@@ -46,7 +46,18 @@ import {
   SUPPORT_PRIORITIES,
   SUPPORT_STATUSES,
 } from "@/domain/support-ticket";
-import { FAQ_TOPICS, isPageButtonUrl, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PAGE_BUTTONS, MAX_PARTNER_STEPS, MAX_PROOF_POINTS, PAGE_BUTTON_ACTIONS, PROOF_ICONS } from "@/domain/site-content";
+import {
+  FAQ_TOPICS,
+  isPageButtonUrl,
+  MAX_ABOUT_HIGHLIGHTS,
+  MAX_ABOUT_PHOTOS,
+  MAX_CATALOG_TRUST_POINTS,
+  MAX_PAGE_BUTTONS,
+  MAX_PARTNER_STEPS,
+  MAX_PROOF_POINTS,
+  PAGE_BUTTON_ACTIONS,
+  PROOF_ICONS,
+} from "@/domain/site-content";
 import { HEX_COLOR_PATTERN, MAX_TAG_KEY_LENGTH, TAG_KEY_PATTERN } from "@/domain/tag-color";
 import { STOCK_ALERT_CATEGORIES } from "@/domain/stock-alert";
 import { TESTIMONIAL_KINDS } from "@/domain/testimonial";
@@ -959,7 +970,13 @@ export const siteContentSchema = z.object({
   }),
   catalogPage: z.object({
     ...titleBlock,
-    stockTitle: copy(40),
+    trustPoints: z.array(proofPoint).max(MAX_CATALOG_TRUST_POINTS, `Use no máximo ${MAX_CATALOG_TRUST_POINTS} garantias.`),
+    howItWorksLink: copy(40),
+    categoriesTitle: copy(60),
+    categoriesHint: copy(120),
+    instagramText: copy(160),
+    youtubeText: copy(160),
+    facebookText: copy(160),
     alertButton: copy(60),
     soldOutButton: copy(60),
     soldOutOneButton: copy(60),

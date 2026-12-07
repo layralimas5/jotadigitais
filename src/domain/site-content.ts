@@ -112,6 +112,9 @@ export interface PageButton {
   url: string;
 }
 
+/** Garantias do topo da vitrine: no celular dividem uma faixa só, então poucas. */
+export const MAX_CATALOG_TRUST_POINTS = 3;
+
 /** Mais botões que isso viram uma fila no celular. O primeiro é o destaque; os outros, secundários. */
 export const MAX_PAGE_BUTTONS = 3;
 /** Passos da página de parceiro: até seis cabem em duas linhas de três. */
@@ -169,16 +172,26 @@ export interface SiteContent {
     paymentStepText: Record<PaymentPlan, string>;
     steps: [TextCard, TextCard];
   };
-  /** Vitrine (/contas): topo, "Estoque agora" e os botões do "Me avise quando chegar". */
+  /** Vitrine (/contas): topo, cards dos tipos de conta e os botões do "Me avise quando chegar". */
   catalogPage: TitleBlock & {
-    stockTitle: string;
+    /** Frases curtas de segurança abaixo do texto de apoio, cada uma com seu ícone. Nenhuma: a faixa some. */
+    trustPoints: ProofPoint[];
+    /** Link para os passos da compra (Como funciona, na home). */
+    howItWorksLink: string;
+    /** Cards dos tipos de conta: quantas tem de cada um e, ao tocar, a vitrine mostra só aquele tipo. */
+    categoriesTitle: string;
+    categoriesHint: string;
+    /** Texto do card de cada rede. Nos tipos de TikTok o card usa os textos do guia (guideFull, guidePilot...). */
+    instagramText: string;
+    youtubeText: string;
+    facebookText: string;
     /** Botão quando nenhum tipo está esgotado. */
     alertButton: string;
     /** Botão com mais de um tipo esgotado. */
     soldOutButton: string;
     /** Botão com um tipo esgotado só: {tipo} vira o nome dele. */
     soldOutOneButton: string;
-    /** Card "o que é cada tipo de TikTok", que abre na primeira visita à vitrine e pelo botão guideButton. */
+    /** Card "o que é cada tipo de TikTok", que abre na primeira visita à vitrine e pelo botão guideButton. Os textos também vão nos cards dos tipos. */
     guideTitle: string;
     guideIntro: string;
     guideFull: string;
@@ -480,9 +493,19 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   catalogPage: {
     eyebrow: "Vitrine",
-    title: "Contas disponíveis",
-    description: "TikTok, Instagram, YouTube e Facebook. Cada conta é única e conferida antes de entrar na vitrine.",
-    stockTitle: "Estoque agora",
+    title: "Escolha sua conta",
+    description: "Contas prontas de TikTok, Instagram, YouTube e Facebook. Compare os números e leve a sua.",
+    trustPoints: [
+      { text: "Conta conferida antes da vitrine", icon: "auto" },
+      { text: "Acesso entregue no seu WhatsApp", icon: "auto" },
+      { text: "Pix ou até 12x no cartão", icon: "auto" },
+    ],
+    howItWorksLink: "Como funciona a compra",
+    categoriesTitle: "Qual tipo de conta você procura?",
+    categoriesHint: "Toque em um tipo para ver só as contas dele.",
+    instagramText: "Perfis com seguidores para divulgar, fazer publis e vender pelo Instagram.",
+    youtubeText: "Canais com inscritos e vídeos no ar, prontos para você postar e crescer.",
+    facebookText: "Páginas e perfis com seguidores para divulgar e vender no Facebook.",
     alertButton: "Me avise quando chegar conta",
     soldOutButton: "Me avise quando chegar o que está esgotado",
     soldOutOneButton: "Me avise quando chegar {tipo}",
@@ -699,12 +722,29 @@ function upgradePartnerPage(saved: Record<string, unknown>): Record<string, unkn
   return { ...saved, partnerPage: { ...page, buttons: [{ label: page.button, action: "whatsapp", message, url: "" }] } };
 }
 
+/** Texto de fábrica do topo da vitrine antes do chamado "Muito seco a parte da vitrine". */
+const RETIRED_CATALOG_COPY: Readonly<Record<string, string>> = {
+  title: "Contas disponíveis",
+  description: "TikTok, Instagram, YouTube e Facebook. Cada conta é única e conferida antes de entrar na vitrine.",
+};
+
+/**
+ * Salvar qualquer seção grava o site inteiro, então o texto de fábrica antigo ficou salvo sem o Jota ter mexido.
+ * Se ainda é igual ao antigo, sai do salvo e o topo novo entra; texto que ele editou continua.
+ */
+function upgradeCatalogIntro(saved: Record<string, unknown>): Record<string, unknown> {
+  const page = saved.catalogPage;
+  if (!isPlainObject(page)) return saved;
+  const kept = Object.entries(page).filter(([key, value]) => RETIRED_CATALOG_COPY[key] !== value);
+  return { ...saved, catalogPage: Object.fromEntries(kept) };
+}
+
 /**
  * Junta o que foi salvo por cima do padrão, campo a campo. Listas salvas substituem a lista padrão inteira.
  * Assim um conteúdo salvo antes de existir um campo novo continua válido.
  */
 export function mergeWithDefaults(saved: unknown): unknown {
-  return mergeTree(isPlainObject(saved) ? upgradePartnerPage(saved) : saved, DEFAULT_SITE_CONTENT);
+  return mergeTree(isPlainObject(saved) ? upgradeCatalogIntro(upgradePartnerPage(saved)) : saved, DEFAULT_SITE_CONTENT);
 }
 
 /** Endereço que o botão de link aceita: uma página do site ("/catalogo") ou um endereço https. */

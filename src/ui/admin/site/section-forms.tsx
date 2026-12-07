@@ -9,7 +9,20 @@ import {
 import { CHECKOUT_SOURCE_ORDER, LEAD_SOURCE_LABEL, orderCheckoutSources, type LeadSource } from "@/domain/lead";
 import { PAYMENT_PLANS, PAYMENT_PLAN_LABEL } from "@/domain/payment";
 import { PLATFORMS, PLATFORM_LABEL } from "@/domain/platform";
-import { FAQ_TOPIC_LABEL, FAQ_TOPICS, isFaqTopic, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PARTNER_STEPS, type PlatformCard, type SiteContent, type SiteSectionKey, type TextCard } from "@/domain/site-content";
+import {
+  FAQ_TOPIC_LABEL,
+  FAQ_TOPICS,
+  isFaqTopic,
+  MAX_ABOUT_HIGHLIGHTS,
+  MAX_ABOUT_PHOTOS,
+  MAX_CATALOG_TRUST_POINTS,
+  MAX_PARTNER_STEPS,
+  MAX_PROOF_POINTS,
+  type PlatformCard,
+  type SiteContent,
+  type SiteSectionKey,
+  type TextCard,
+} from "@/domain/site-content";
 import { ABOUT_PATH, CATALOG_PATH, PARTNER_PATH, PREVIEW_ACCOUNT_PATH, PREVIEW_CHECKOUT_PATH, PREVIEW_ORDER_PATH } from "@/ui/lib/site-preview";
 import { SelectField, ToggleField } from "../components/FormControls";
 import { CopyField, CopyListField, ImageCopyField, Repeater, type FieldErrors } from "./fields";
@@ -42,6 +55,8 @@ function copyFieldsFor<K extends SiteSectionKey>(key: K, { value, onChange, erro
 }
 
 const TOKEN_HINT = "Use {dias} para o prazo de garantia e {instagram} para o @ da loja.";
+
+const GroupTitle = ({ children }: { children: string }) => <p className="border-t border-line pt-4 text-xs font-semibold text-mist">{children}</p>;
 
 function FourCards({
   path,
@@ -85,7 +100,16 @@ const HeroForm: Form<"hero"> = (props) => {
         {copy("primaryCta", "Botão principal", 32)}
         {copy("secondaryCta", "Botão secundário", 32)}
       </div>
-      <ProofPointsField points={value.proofPoints} errors={errors} onChange={(proofPoints) => onChange({ ...value, proofPoints })} />
+      <ProofPointsField
+        path="hero.proofPoints"
+        legend="Provas abaixo dos botões"
+        itemName="prova"
+        min={1}
+        max={MAX_PROOF_POINTS}
+        points={value.proofPoints}
+        errors={errors}
+        onChange={(proofPoints) => onChange({ ...value, proofPoints })}
+      />
       <p className="border-t border-line pt-4 text-xs font-semibold text-mist">Celular ilustrativo (só no computador)</p>
       <div className="grid gap-3">
         {copy("phoneName", "Nome no perfil", 30)}
@@ -245,37 +269,66 @@ const FooterForm: Form<"footer"> = (props) => {
 
 const CatalogPageForm: Form<"catalogPage"> = (props) => {
   const copy = copyFieldsFor("catalogPage", props);
+  const { value, onChange, errors } = props;
   return (
     <>
       {copy("eyebrow", "Chamada pequena", 40)}
       {copy("title", "Título", 90)}
       {copy("description", "Texto de apoio", 240, { multiline: true })}
-      {copy("stockTitle", "Título do estoque por tipo", 40)}
+      <ProofPointsField
+        path="catalogPage.trustPoints"
+        legend="Garantias abaixo do texto"
+        itemName="garantia"
+        min={0}
+        max={MAX_CATALOG_TRUST_POINTS}
+        points={value.trustPoints}
+        errors={errors}
+        onChange={(trustPoints) => onChange({ ...value, trustPoints })}
+      />
+      <p className="text-xs text-mist">No celular as garantias dividem uma faixa só, então frases curtas ficam melhores. Sem nenhuma, a faixa some. {TOKEN_HINT}</p>
+      {copy("howItWorksLink", "Link para o passo a passo da compra", 40, { hint: "Leva para Como funciona, na página inicial." })}
+
+      <GroupTitle>Tipos de conta</GroupTitle>
+      <p className="text-xs leading-relaxed text-mist">
+        Um card por tipo, com quantas contas tem e “Esgotado” quando acaba. Tocar no card mostra só aquele tipo na vitrine. Tipo tirado da vitrine na aba
+        Contas some daqui também; o Facebook só aparece quando tem conta disponível.
+      </p>
+      {copy("categoriesTitle", "Título", 60)}
+      {copy("categoriesHint", "Texto de apoio", 120)}
+      {copy("guideFull", "Card TikTok Shop ativo", 240, { multiline: true, hint: "Os quatro textos de TikTok também aparecem no card “O que é cada tipo”." })}
+      {copy("guidePilot", "Card TikTok Shop piloto", 240, { multiline: true })}
+      {copy("guideMonetized", "Card TikTok monetizado", 240, { multiline: true })}
+      {copy("guideNone", "Card TikTok sem Shop", 240, { multiline: true })}
+      {copy("instagramText", "Card Instagram", 160, { multiline: true })}
+      {copy("youtubeText", "Card YouTube", 160, { multiline: true })}
+      {copy("facebookText", "Card Facebook", 160, { multiline: true })}
+
+      <GroupTitle>Card “O que é cada tipo de TikTok”</GroupTitle>
+      {copy("guideTitle", "Título", 90, { hint: "Abre sozinho na primeira visita à vitrine e depois pelo botão abaixo. Os textos de cada tipo são os dos cards acima." })}
+      {copy("guideIntro", "Texto de apoio", 200, { multiline: true })}
+      {copy("guideButton", "Botão que abre o card", 50)}
+      {copy("guideClose", "Botão que fecha o card", 30)}
+
+      <GroupTitle>Lista de espera (“Me avise quando chegar”)</GroupTitle>
+      <ToggleField
+        label="Lista de espera ligada"
+        description="Desligada, os botões de “Me avise” somem do site. Os tipos fora da vitrine você escolhe na aba Contas."
+        checked={value.waitlist}
+        onChange={(waitlist) => onChange({ ...value, waitlist })}
+      />
       {copy("alertButton", "Botão “Me avise” (nada esgotado)", 60, { hint: "Também é o botão da lista vazia, quando o filtro não acha conta." })}
       {copy("soldOutButton", "Botão “Me avise” (vários tipos esgotados)", 60)}
       {copy("soldOutOneButton", "Botão “Me avise” (um tipo esgotado)", 60, { hint: "Use {tipo} para o nome do tipo esgotado, ex.: Shop ativo." })}
-      {copy("guideTitle", "Card dos tipos de TikTok: título", 90, { hint: "Abre sozinho na primeira visita à vitrine e depois pelo botão abaixo." })}
-      {copy("guideIntro", "Card dos tipos de TikTok: texto de apoio", 200, { multiline: true })}
-      {copy("guideFull", "Card dos tipos: TikTok Shop ativo", 240, { multiline: true })}
-      {copy("guidePilot", "Card dos tipos: TikTok Shop piloto", 240, { multiline: true })}
-      {copy("guideMonetized", "Card dos tipos: Monetizada", 240, { multiline: true })}
-      {copy("guideNone", "Card dos tipos: Sem TikTok Shop", 240, { multiline: true })}
-      {copy("guideButton", "Botão que abre o card dos tipos", 50)}
-      {copy("guideClose", "Botão que fecha o card dos tipos", 30)}
+
+      <GroupTitle>Vitrine desligada</GroupTitle>
       <ToggleField
         label="Vitrine desligada"
         description="Esconde todas as contas do site e mostra o aviso abaixo. Também dá para ligar e desligar na aba Contas."
-        checked={props.value.closed}
-        onChange={(closed) => props.onChange({ ...props.value, closed })}
+        checked={value.closed}
+        onChange={(closed) => onChange({ ...value, closed })}
       />
-      <ToggleField
-        label="Lista de espera (“Me avise quando chegar”)"
-        description="Desligada, os botões de “Me avise” somem do site. Os tipos fora da vitrine você escolhe na aba Contas."
-        checked={props.value.waitlist}
-        onChange={(waitlist) => props.onChange({ ...props.value, waitlist })}
-      />
-      {copy("closedTitle", "Vitrine desligada: título do aviso", 90)}
-      {copy("closedMessage", "Vitrine desligada: texto do aviso", 400, { multiline: true })}
+      {copy("closedTitle", "Título do aviso", 90)}
+      {copy("closedMessage", "Texto do aviso", 400, { multiline: true })}
       {copy("reopenMessage", "Mensagem para a comunidade quando a vitrine volta", 400, {
         multiline: true,
         hint: "Use {link} para o endereço da vitrine.",
@@ -401,8 +454,6 @@ function PlatformCardField({
     </fieldset>
   );
 }
-
-const GroupTitle = ({ children }: { children: string }) => <p className="border-t border-line pt-4 text-xs font-semibold text-mist">{children}</p>;
 
 function DescriptionTemplatesField({
   templates,
@@ -787,9 +838,9 @@ export const SITE_SECTIONS: readonly SiteSectionDefinition[] = [
   define({
     key: "catalogPage",
     title: "Vitrine",
-    description: "Topo da página de contas, estoque por tipo e botões do “Me avise”",
+    description: "Topo da página de contas, cards dos tipos de conta e botões do “Me avise”",
     path: CATALOG_PATH,
-    anchor: "estoque-title",
+    anchor: "vitrine-title",
     Form: CatalogPageForm,
   }),
   define({

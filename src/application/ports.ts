@@ -12,6 +12,7 @@ import type { LegalPublishInput } from "@/domain/legal/legal-editing";
 import type { Expense, ExpenseData, Revenue, RevenueData } from "@/domain/finance";
 import type { Lead, LeadData, LeadStage } from "@/domain/lead";
 import type { AccountKind } from "@/domain/account-kind";
+import type { StockCategory } from "@/domain/stock";
 import type { StockAlert, StockAlertData } from "@/domain/stock-alert";
 import type { AccountPricingRule, AccountPricingRuleData } from "@/domain/account-pricing";
 import type { MessageTemplates } from "@/domain/message-template";
@@ -92,6 +93,8 @@ export interface AccountFilter {
   onlyAvailable?: boolean;
   /** Recorte pelo que a conta tem (Shop, monetização). */
   kind?: AccountKind;
+  /** Tipo de estoque escolhido nos cards da vitrine (ex.: só Shop piloto). */
+  category?: StockCategory;
 }
 
 /** Países que as contas podem ter. A vitrine lê; o painel também cria. */

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { AccountFilter, AccountSort } from "@/application/ports";
 import type { Account } from "@/domain/account";
@@ -8,22 +8,21 @@ import { Button } from "@/ui/components/Button";
 import { ChipMarquee } from "@/ui/components/ChipMarquee";
 import { PlatformGlyph } from "@/ui/components/PlatformGlyph";
 import { AccountCard, AccountCardSkeleton } from "@/ui/components/account/AccountCard";
-import { AccountKindsGuide } from "@/ui/components/account/AccountKindsGuide";
 import { Reveal, RevealItem } from "@/ui/components/Reveal";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
 import { useDocumentMeta } from "@/ui/hooks/useDocumentMeta";
-import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { useAccounts, useStockCountries } from "@/ui/hooks/useStore";
-import { OTHER_NETWORKS_PARAM, OTHER_NETWORKS_VALUE } from "@/ui/lib/catalog-links";
+import { CATEGORY_PARAM, OTHER_NETWORKS_PARAM, OTHER_NETWORKS_VALUE, categoryOfSlug, categorySlugOf } from "@/ui/lib/catalog-links";
 import { cn } from "@/ui/lib/cn";
-import { editable } from "@/ui/lib/site-preview";
 import { StockAlertButton } from "@/ui/components/stock-alert/StockAlertButton";
-import { StockOverview, StockOverviewLoading } from "@/ui/components/stock-alert/StockOverview";
 import { StorefrontClosed, useStorefrontClosed } from "@/ui/components/stock-alert/StorefrontClosed";
-import type { StockAlertCategory } from "@/domain/stock-alert";
+import { isStockAlertCategory, type StockAlertCategory } from "@/domain/stock-alert";
 import { ACCOUNT_KIND_LABEL, isAccountKind, type AccountKind } from "@/domain/account-kind";
+import { platformOfStockCategory, type StockCategory } from "@/domain/stock";
 import { X } from "lucide-react";
-import { ReadyCheckoutLink } from "@/ui/components/ReadyCheckoutLink";
+import { CatalogIntro } from "@/ui/sections/catalog/CatalogIntro";
+import { CategoryPicker } from "@/ui/sections/catalog/CategoryPicker";
+import { CATEGORY_VIEW } from "@/ui/sections/catalog/category-view";
 
 /** No TikTok a pessoa escolhe entre Shop, monetizada e sem Shop; nas outras redes o tipo já vem marcado. */
 const ALERT_PRESET: Record<Platform, StockAlertCategory[]> = { tiktok: [], instagram: ["instagram"], youtube: ["youtube"], facebook: [] };
@@ -78,6 +77,7 @@ function useCatalogParams() {
   const otherNetworksFirst = params.get(OTHER_NETWORKS_PARAM) === OTHER_NETWORKS_VALUE;
   const kindParam = params.get("tipo");
   const kind = isAccountKind(kindParam) ? kindParam : undefined;
+  const category = categoryOfSlug(params.get(CATEGORY_PARAM));
 
   const update = (key: string, value: string | undefined) => {
     setParams(
@@ -85,14 +85,58 @@ function useCatalogParams() {
         const next = new URLSearchParams(current);
         if (value) next.set(key, value);
         else next.delete(key);
-        if (key === "rede") next.delete("tipo");
+        if (key === "rede") {
+          next.delete("tipo");
+          next.delete(CATEGORY_PARAM);
+        }
         return next;
       },
       { replace: true },
     );
   };
 
-  return { platform, country, range, sort, kind, otherNetworksFirst, update, reset: () => setParams({}, { replace: true }) };
+  /** Card de tipo: marca a rede dele e, no TikTok, o tipo; sem tipo, volta para todas as redes. */
+  const selectCategory = (category: StockCategory | undefined) => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("tipo");
+        next.delete(CATEGORY_PARAM);
+        next.delete("rede");
+        if (!category) return next;
+        next.set("rede", platformOfStockCategory(category));
+        const slug = categorySlugOf(category);
+        if (slug) next.set(CATEGORY_PARAM, slug);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  return {
+    platform,
+    country,
+    range,
+    sort,
+    kind,
+    category,
+    otherNetworksFirst,
+    update,
+    selectCategory,
+    reset: () => setParams({}, { replace: true }),
+  };
+}
+
+/** Nas outras redes o tipo é a própria rede: o filtro de rede marca o card dela. */
+function selectedCategoryOf(category: StockCategory | undefined, platform: Platform | undefined, kind: AccountKind | undefined): StockCategory | undefined {
+  if (category) return category;
+  return platform && platform !== "tiktok" && !kind ? platform : undefined;
+}
+
+function alertPresetOf(category: StockCategory | undefined, kind: AccountKind | undefined, platform: Platform | undefined): StockAlertCategory[] {
+  if (category && isStockAlertCategory(category)) return [category];
+  if (kind) return KIND_ALERT_PRESET[kind];
+  return platform ? ALERT_PRESET[platform] : [];
 }
 
 /** Países da lista; o do link continua na caixa enquanto a lista carrega (ou se não estiver nela). */
@@ -139,9 +183,9 @@ export default function CatalogPage() {
     "Contas disponíveis",
     "Contas de TikTok, Instagram, YouTube e Facebook prontas para usar. Filtre por rede social, país e número de seguidores.",
   );
-  const { platform, country, range, sort, kind, otherNetworksFirst, update, reset } = useCatalogParams();
-  const copy = useSiteContent().catalogPage;
+  const { platform, country, range, sort, kind, category, otherNetworksFirst, update, selectCategory, reset } = useCatalogParams();
   const closed = useStorefrontClosed();
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   const filter = useMemo<AccountFilter>(
     () => ({
@@ -151,8 +195,9 @@ export default function CatalogPage() {
       maxFollowers: FOLLOWER_RANGES[range].max,
       sort,
       kind,
+      category,
     }),
-    [platform, country, range, sort, kind],
+    [platform, country, range, sort, kind, category],
   );
   const fetched = useAccounts(filter);
   // Estoque por tipo sem os filtros: mostra o que está esgotado mesmo com outra rede escolhida.
@@ -168,40 +213,47 @@ export default function CatalogPage() {
         : fetched,
     [fetched, otherNetworksFirst],
   );
-  const hasFilters = Boolean(platform || country || kind || range !== "todas");
-  const alertPreset = kind ? KIND_ALERT_PRESET[kind] : platform ? ALERT_PRESET[platform] : [];
+  const hasFilters = Boolean(platform || country || kind || category || range !== "todas");
+  const alertPreset = alertPresetOf(category, kind, platform);
+  const selectedCategory = selectedCategoryOf(category, platform, kind);
+  // Recorte que o filtro de rede não mostra sozinho: o tipo vindo da página da conta ou um tipo de TikTok dos cards.
+  const narrowing = kind
+    ? { label: ACCOUNT_KIND_LABEL[kind], clear: () => update("tipo", undefined) }
+    : category
+      ? { label: CATEGORY_VIEW[category].label, clear: () => update(CATEGORY_PARAM, undefined) }
+      : null;
+
+  /** Tocar no card escolhido tira o filtro; escolher um tipo leva até a lista, que no celular fica abaixo da dobra. */
+  const chooseCategory = (next: StockCategory) => {
+    if (next === selectedCategory) {
+      selectCategory(undefined);
+      return;
+    }
+    selectCategory(next);
+    // Rolagem suave pelo CSS da página, que já respeita quem pede menos movimento.
+    resultsRef.current?.scrollIntoView({ block: "start" });
+  };
   const availableCount =
     accounts.status === "success" ? accounts.data.filter((account) => account.status === "available").length : null;
 
   return (
-    <div className="relative pt-24 pb-20 sm:pt-28 md:pt-36 md:pb-24">
+    <div className="relative pt-20 pb-20 sm:pt-28 md:pt-36 md:pb-24">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-96 bg-gradient-to-b from-violet/20 to-transparent" />
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-        <header className="max-w-2xl">
-          <p {...editable("catalogPage.eyebrow")} className="font-display text-xs font-semibold tracking-[0.2em] text-electric uppercase">
-            {copy.eyebrow}
-          </p>
-          <h1 {...editable("catalogPage.title")} className="mt-3 font-display text-hero font-semibold tracking-tight text-white sm:mt-4 md:text-6xl">
-            {copy.title}
-          </h1>
-          <p {...editable("catalogPage.description")} className="mt-3 text-[0.95rem] text-mist sm:mt-4 md:text-lg">
-            {copy.description}
-          </p>
-          {!closed && <AccountKindsGuide className="mt-3" />}
-          {closed ? null : allAccounts.status === "success" ? (
-            <StockOverview accounts={allAccounts.data} alertPreset={alertPreset} />
-          ) : allAccounts.status === "error" ? (
-            <StockAlertButton initial={alertPreset} className="mt-5" />
-          ) : (
-            <StockOverviewLoading />
-          )}
-          {!closed && <ReadyCheckoutLink className="mt-4" />}
-        </header>
+        <CatalogIntro />
 
         {closed ? (
           <StorefrontClosed className="mt-8 sm:mt-12" />
         ) : (
           <>
+        <CategoryPicker
+          stock={allAccounts}
+          selected={selectedCategory}
+          onSelect={chooseCategory}
+          alertPreset={alertPreset}
+          className="mt-7 sm:mt-12"
+        />
+
         <div className="sticky top-14 z-30 -mx-4 mt-6 border-b border-line bg-black/80 px-4 py-3 backdrop-blur-xl sm:top-16 sm:-mx-6 sm:mt-10 sm:px-6 sm:py-4">
           {/* Filtros pedidos pelo Jota: rede social, país, faixa de seguidores e ordem (destaques primeiro: TikTok com Shop do menor para o maior). Sem busca por nome. */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -271,15 +323,16 @@ export default function CatalogPage() {
           </div>
         </div>
 
-        {kind && (
+        <div ref={resultsRef} className="scroll-mt-44 sm:scroll-mt-28" />
+        {narrowing && (
           <p className="mt-6 flex flex-wrap items-center gap-2 text-sm text-fog">
             Mostrando só
             <span className="inline-flex items-center gap-1.5 rounded-full border border-electric/50 bg-electric/10 py-1 pr-1 pl-3 font-semibold text-white">
-              {ACCOUNT_KIND_LABEL[kind]}
+              {narrowing.label}
               <button
                 type="button"
-                onClick={() => update("tipo", undefined)}
-                aria-label={`Tirar o filtro ${ACCOUNT_KIND_LABEL[kind]}`}
+                onClick={narrowing.clear}
+                aria-label={`Tirar o filtro ${narrowing.label}`}
                 className="grid size-6 place-items-center rounded-full text-mist hover:bg-white/10 hover:text-white"
               >
                 <X aria-hidden className="size-3.5" />
@@ -288,7 +341,7 @@ export default function CatalogPage() {
           </p>
         )}
 
-        <p className={cn(kind ? "mt-3" : "mt-8", "text-sm text-mist")} aria-live="polite">
+        <p className={cn(narrowing ? "mt-3" : "mt-8", "text-sm text-mist")} aria-live="polite">
           {availableCount === null
             ? "Carregando contas…"
             : `${availableCount} ${availableCount === 1 ? "conta disponível" : "contas disponíveis"}`}

@@ -1,6 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
-import { MAX_PROOF_POINTS, PROOF_ICONS, type ProofIcon, type ProofPoint } from "@/domain/site-content";
+import { PROOF_ICONS, type ProofIcon, type ProofPoint } from "@/domain/site-content";
 import { TextField } from "@/ui/components/form/Fields";
 import { cn } from "@/ui/lib/cn";
 import { PROOF_ICON_VIEW, autoProofIcon } from "@/ui/lib/proof-icons";
@@ -8,8 +8,9 @@ import { useCloseOnOutsideClick } from "../lib/use-close-on-outside";
 import { AddButton, type FieldErrors } from "./fields";
 import { SortableList } from "./sortable";
 
-const PATH = "hero.proofPoints";
 const TEXT_MAX = 40;
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const FIXED_ICONS = PROOF_ICONS.filter((icon): icon is Exclude<ProofIcon, "auto"> => icon !== "auto");
 
 const optionClass =
@@ -17,12 +18,13 @@ const optionClass =
 
 interface ProofIconPickerProps {
   point: ProofPoint;
-  position: number;
+  /** "prova 2", "garantia 1": usado nos rótulos para leitor de tela. */
+  itemLabel: string;
   onChange: (icon: ProofIcon) => void;
 }
 
-/** Botão com o ícone atual; abre a grade de ícones. "Automático" escolhe pelo texto da prova. */
-function ProofIconPicker({ point, position, onChange }: ProofIconPickerProps) {
+/** Botão com o ícone atual; abre a grade de ícones. "Automático" escolhe pelo texto da frase. */
+function ProofIconPicker({ point, itemLabel, onChange }: ProofIconPickerProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -53,7 +55,7 @@ function ProofIconPicker({ point, position, onChange }: ProofIconPickerProps) {
         type="button"
         aria-haspopup="true"
         aria-expanded={open}
-        aria-label={`Ícone da prova ${position}: ${currentLabel}. Trocar ícone`}
+        aria-label={`Ícone da ${itemLabel}: ${currentLabel}. Trocar ícone`}
         title="Trocar ícone"
         onClick={() => setOpen((value) => !value)}
         className="relative grid size-12 place-items-center rounded-xl border border-line-strong bg-ink text-electric transition-colors hover:border-electric"
@@ -68,7 +70,7 @@ function ProofIconPicker({ point, position, onChange }: ProofIconPickerProps) {
       {open && (
         <div
           role="group"
-          aria-label={`Ícones para a prova ${position}`}
+          aria-label={`Ícones para a ${itemLabel}`}
           onKeyDown={onPanelKeyDown}
           className="absolute top-full left-0 z-50 mt-2 w-[17.5rem] rounded-2xl border border-line-strong bg-night p-2 shadow-2xl shadow-black/70"
         >
@@ -108,51 +110,58 @@ function ProofIconPicker({ point, position, onChange }: ProofIconPickerProps) {
 }
 
 interface ProofPointsFieldProps {
+  /** Caminho da lista no conteúdo ("hero.proofPoints"): liga cada campo ao erro e ao clique na prévia. */
+  path: string;
+  legend: string;
+  /** "prova", "garantia": nome de cada item nos rótulos. */
+  itemName: string;
+  min: number;
+  max: number;
   points: ProofPoint[];
   onChange: (points: ProofPoint[]) => void;
   errors: FieldErrors;
 }
 
-/** Provas abaixo dos botões do topo: texto e ícone de cada uma, arrastar para reordenar, de 1 a 6. */
-export function ProofPointsField({ points, onChange, errors }: ProofPointsFieldProps) {
+/** Frases curtas com ícone (provas do topo da home, garantias da vitrine): texto e ícone de cada uma, arrastar para reordenar. */
+export function ProofPointsField({ path, legend, itemName, min, max, points, onChange, errors }: ProofPointsFieldProps) {
   const update = (index: number, patch: Partial<ProofPoint>) =>
     onChange(points.map((point, position) => (position === index ? { ...point, ...patch } : point)));
 
   return (
     <fieldset className="space-y-2.5">
-      <legend className="text-sm font-medium text-fog">Provas abaixo dos botões</legend>
-      {errors[PATH] && <p className="text-xs font-medium text-[#ff7a7a]">{errors[PATH]}</p>}
+      <legend className="text-sm font-medium text-fog">{legend}</legend>
+      {errors[path] && <p className="text-xs font-medium text-[#ff7a7a]">{errors[path]}</p>}
       <SortableList
         items={points}
         onChange={onChange}
-        min={1}
-        itemLabel={(index) => `prova ${index + 1}`}
+        min={min}
+        itemLabel={(index) => `${itemName} ${index + 1}`}
         className="space-y-2"
         itemClassName="flex items-start gap-1.5 rounded-xl bg-surface"
         renderItem={(point, index, { handle, remove }) => (
           <>
             {handle}
-            <ProofIconPicker point={point} position={index + 1} onChange={(icon) => update(index, { icon })} />
+            <ProofIconPicker point={point} itemLabel={`${itemName} ${index + 1}`} onChange={(icon) => update(index, { icon })} />
             <TextField
-              label={`Prova ${index + 1}`}
-              name={`${PATH}.${index}.text`}
+              label={`${capitalize(itemName)} ${index + 1}`}
+              name={`${path}.${index}.text`}
               className="min-w-0 flex-1 [&>label]:sr-only [&_input]:mt-0"
               value={point.text}
               maxLength={TEXT_MAX}
               onChange={(event) => update(index, { text: event.target.value })}
-              error={errors[`${PATH}.${index}.text`]}
+              error={errors[`${path}.${index}.text`]}
             />
             {remove}
           </>
         )}
       />
       <AddButton
-        label="Adicionar prova"
-        disabled={points.length >= MAX_PROOF_POINTS}
+        label={`Adicionar ${itemName}`}
+        disabled={points.length >= max}
         onClick={() => onChange([...points, { text: "", icon: "auto" }])}
       />
       <p className="text-xs text-mist">
-        Até {MAX_PROOF_POINTS}, com {TEXT_MAX} caracteres cada. Toque no ícone para trocar; no automático ele segue o texto.
+        Até {max}, com {TEXT_MAX} caracteres cada. Toque no ícone para trocar; no automático ele segue o texto.
       </p>
     </fieldset>
   );
