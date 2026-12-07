@@ -21,9 +21,6 @@ export const STOCK_CATEGORY_LABEL: Record<StockCategory, string> = {
 /** Com essa quantidade disponível ou menos, o tipo aparece como "acabando" para o Jota repor. */
 export const LOW_STOCK_THRESHOLD = 2;
 
-/** A loja não compra mais contas de Facebook (só restam as antigas): não faz sentido avisar para repor. */
-const RETIRED_CATEGORIES: ReadonlySet<StockCategory> = new Set(["facebook"]);
-
 export function stockCategoryOf(account: Account): StockCategory {
   if (account.platform !== "tiktok") return account.platform;
   const shop = shopTierOf(account);
@@ -46,6 +43,6 @@ export function countStockByCategory(accounts: readonly Account[]): StockCount[]
   const worked = new Set(accounts.map(stockCategoryOf));
   return STOCK_CATEGORIES.filter((category) => worked.has(category)).map((category) => {
     const available = accounts.filter((account) => account.status === "available" && stockCategoryOf(account) === category).length;
-    return { category, available, low: !RETIRED_CATEGORIES.has(category) && available <= LOW_STOCK_THRESHOLD };
+    return { category, available, low: available <= LOW_STOCK_THRESHOLD };
   });
 }
