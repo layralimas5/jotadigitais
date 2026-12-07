@@ -49,6 +49,7 @@ import type { StoreSettings } from "@/domain/store-settings";
 import type { Testimonial } from "@/domain/testimonial";
 import type {
   AdminAccountRepository,
+  AdminAccountReleaseRepository,
   AdminCustomerRepository,
   AdminCouponRepository,
   AdminStockAlertRepository,
@@ -123,6 +124,7 @@ import {
 
 export interface AdminDeps {
   auth: AuthService;
+  releaseLinks: AdminAccountReleaseRepository;
   accounts: AdminAccountRepository;
   testimonials: AdminTestimonialRepository;
   orders: AdminOrderRepository;
@@ -318,6 +320,18 @@ export function saveLead(deps: AdminDeps, id: string | null, raw: unknown): Prom
 
 export function moveLead(deps: AdminDeps, id: string, stage: LeadStage): Promise<void> {
   return deps.leads.moveToStage(id, stage);
+}
+
+export function findAccountReleaseCode(deps: AdminDeps, accountId: string): Promise<string | null> {
+  return deps.releaseLinks.find(accountId);
+}
+
+export function renewAccountReleaseCode(deps: AdminDeps, accountId: string): Promise<string> {
+  return deps.releaseLinks.renew(accountId);
+}
+
+export function revokeAccountReleaseCode(deps: AdminDeps, accountId: string): Promise<void> {
+  return deps.releaseLinks.revoke(accountId);
 }
 
 export async function getCrmStageOrder(deps: AdminDeps): Promise<LeadStage[]> {

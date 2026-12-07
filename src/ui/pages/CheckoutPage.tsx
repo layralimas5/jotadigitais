@@ -18,6 +18,7 @@ import { savePendingOrder } from "@/ui/lib/pending-order";
 import { IS_SITE_PREVIEW, PREVIEW_ACCOUNT_SLUG } from "@/ui/lib/site-preview";
 import { StorefrontClosed, useStorefrontClosed, useStorefrontVisibility } from "@/ui/components/stock-alert/StorefrontClosed";
 import { isShownInStorefront } from "@/domain/storefront";
+import { useAccountRelease } from "@/ui/hooks/useAccountRelease";
 import { CheckoutPaymentStep } from "@/ui/sections/checkout/CheckoutPaymentStep";
 import { CheckoutProfileFields, useCheckoutSources } from "@/ui/sections/checkout/CheckoutProfileFields";
 import { MonetizedConfirmDialog } from "@/ui/sections/checkout/MonetizedConfirmDialog";
@@ -115,10 +116,12 @@ function CheckoutForm({ accounts, coupon, preview, onPlaced }: CheckoutFormProps
 interface CheckoutContentProps {
   accounts: readonly Account[];
   preview?: boolean;
+  /** Conta aberta por link exclusivo: vale mesmo com a vitrine fechada ou o tipo fora do site. */
+  released?: boolean;
   onPlaced?: (accountIds: string[]) => void;
 }
 
-function CheckoutContent({ accounts, preview = false, onPlaced }: CheckoutContentProps) {
+function CheckoutContent({ accounts, preview = false, released = false, onPlaced }: CheckoutContentProps) {
   const isCart = accounts.length > 1;
   const [first] = accounts;
   useDocumentMeta(isCart || !first ? `Checkout de ${accounts.length} contas` : `Checkout ${first.handle}`);
@@ -128,7 +131,7 @@ function CheckoutContent({ accounts, preview = false, onPlaced }: CheckoutConten
     preview,
   );
   const visibility = useStorefrontVisibility();
-  const unavailable = preview ? [] : accounts.filter((account) => !isPurchasable(account) || !isShownInStorefront(visibility, account));
+  const unavailable = preview ? [] : accounts.filter((account) => !isPurchasable(account) || (!released && !isShownInStorefront(visibility, account)));
 
   if (unavailable.length > 0) {
     return isCart ? (
@@ -164,14 +167,14 @@ function CheckoutSkeleton() {
   );
 }
 
-function SingleCheckout({ slug }: { slug: string }) {
+function SingleCheckout({ slug, released }: { slug: string; released: boolean }) {
   const account = useAccount(slug);
   const cart = useCart();
   return (
     <>
       {account.status === "loading" && <CheckoutSkeleton />}
       {account.status === "error" && <ErrorState message={account.error.message} onRetry={account.retry} />}
-      {account.status === "success" && <CheckoutContent accounts={[account.data]} onPlaced={cart.clear} />}
+      {account.status === "success" && <CheckoutContent accounts={[account.data]} released={released} onPlaced={cart.clear} />}
     </>
   );
 }
@@ -219,6 +222,8 @@ export default function CheckoutPage() {
   const { slug } = useParams();
   const preview = IS_SITE_PREVIEW && slug === PREVIEW_ACCOUNT_SLUG;
   const closed = useStorefrontClosed();
+  const release = useAccountRelease(slug ?? null);
+  const released = release === "released";
 
   return (
     <div className="relative pt-24 pb-24 md:pt-32">
@@ -233,7 +238,17 @@ export default function CheckoutPage() {
           Finalizar compra
         </h1>
         <div className="mt-10">
-          {preview ? <CheckoutPreview /> : closed ? <StorefrontClosed /> : slug ? <SingleCheckout slug={slug} /> : <CartCheckout />}
+          {preview ? (
+            <CheckoutPreview />
+          ) : release === "checking" ? (
+            <CheckoutSkeleton />
+          ) : closed && !released ? (
+            <StorefrontClosed />
+          ) : slug ? (
+            <SingleCheckout slug={slug} released={released} />
+          ) : (
+            <CartCheckout />
+          )}
         </div>
       </div>
     </div>

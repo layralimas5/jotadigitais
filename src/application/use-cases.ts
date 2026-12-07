@@ -25,6 +25,7 @@ import type {
   LegalDocumentRepository,
   StoreSettingsRepository,
   TestimonialRepository,
+  AccountReleaseChecker,
 } from "./ports";
 import { currentLegalConsents } from "./legal-documents";
 import { ValidationError, couponCodeField, parseOrThrow, referredByFor, siteContentSchema, stockAlertSchema, type CheckoutData } from "./schemas";
@@ -41,6 +42,7 @@ export interface UseCaseDeps {
   privacy: PrivacyService;
   coupons: CouponService;
   stockAlerts: StockAlertService;
+  accountReleases: AccountReleaseChecker;
 }
 
 /** "Me avise quando chegar": valida no navegador e o banco confere de novo. */
@@ -90,6 +92,13 @@ export async function getAccount(deps: UseCaseDeps, slug: string): Promise<Accou
   const account = await deps.accounts.findBySlug(slug);
   if (!account) throw new AccountNotFoundError(slug);
   return account;
+}
+
+/** Código do link exclusivo: 32 caracteres hexadecimais, como o banco gera. Qualquer outra coisa nem vai ao banco. */
+const RELEASE_CODE_PATTERN = /^[0-9a-f]{32}$/;
+
+export function checkAccountRelease(deps: Pick<UseCaseDeps, "accountReleases">, slug: string, code: string): Promise<boolean> {
+  return RELEASE_CODE_PATTERN.test(code) ? deps.accountReleases.isValid(slug, code) : Promise.resolve(false);
 }
 
 export function listTestimonials(deps: UseCaseDeps): Promise<Testimonial[]> {

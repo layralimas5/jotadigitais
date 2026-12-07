@@ -1,3 +1,4 @@
+import { accountUrlOf } from "./account-release";
 import { shopTierOf, type Account } from "./account";
 import { formatBRL } from "./money";
 import { PLATFORM_LABEL } from "./platform";
@@ -48,15 +49,21 @@ export function offerDetailsOf(account: Account): string[] {
   }
 }
 
-/** Valores para o modelo "Oferecer conta". `link` é a página da conta no site, onde a pessoa compra. */
-export function offerValuesOf(account: Account, options: { recipientName: string; siteUrl: string; storeName: string }): TemplateValues {
+/**
+ * Valores para o modelo "Oferecer conta". `link` é a página da conta no site, onde a pessoa compra; com
+ * `releaseCode`, é o link exclusivo que abre a conta mesmo com a vitrine fechada.
+ */
+export function offerValuesOf(
+  account: Account,
+  options: { recipientName: string; siteUrl: string; storeName: string; releaseCode?: string | null },
+): TemplateValues {
   return {
     nome: options.recipientName,
     conta: `${account.displayName} (${account.handle})`,
     rede: PLATFORM_LABEL[account.platform],
     detalhes: offerDetailsOf(account).join("\n"),
     valor: formatBRL(account.price),
-    link: `${options.siteUrl.replace(/\/$/, "")}/contas/${account.slug}`,
+    link: accountUrlOf(options.siteUrl, account.slug, options.releaseCode ?? null),
     loja: options.storeName,
   };
 }

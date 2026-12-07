@@ -14,6 +14,7 @@ import { SelectField, TextAreaField } from "../components/FormControls";
 import { cn } from "@/ui/lib/cn";
 import { useAdminQuery, useMessageTemplates } from "../hooks";
 import { buyerMessage } from "../lib/messages";
+import { ReleaseLinkField } from "./ReleaseLinkField";
 import { INTERNATIONAL_WHATSAPP_PATTERN, isInternationalWhatsapp, normalizeWhatsapp } from "@/domain/whatsapp-number";
 import { firstNameOf, formatPhone, whatsappChatUrl } from "../lib/whatsapp";
 
@@ -47,7 +48,7 @@ const MODE_LABEL: Record<MessageMode, string> = {
   community: "Postar na comunidade",
 };
 
-function useShareMessage(account: Account, name: string, mode: MessageMode, buyer: Order | null, access: DeliveryLogin) {
+function useShareMessage(account: Account, name: string, mode: MessageMode, buyer: Order | null, access: DeliveryLogin, releaseCode: string | null) {
   const templates = useMessageTemplates();
   const generated = useMemo(() => {
     if (mode === "buyer" && buyer) return buyerMessage(templates, buyer, access, account.device);
@@ -56,9 +57,9 @@ function useShareMessage(account: Account, name: string, mode: MessageMode, buye
     }
     return fillTemplate(
       templates.account_offer,
-      offerValuesOf(account, { recipientName: name ? firstNameOf(name) : GREETING_FALLBACK, siteUrl: siteConfig.url, storeName: siteConfig.name }),
+      offerValuesOf(account, { recipientName: name ? firstNameOf(name) : GREETING_FALLBACK, siteUrl: siteConfig.url, storeName: siteConfig.name, releaseCode }),
     );
-  }, [templates, account, name, mode, buyer, access]);
+  }, [templates, account, name, mode, buyer, access, releaseCode]);
   const [edited, setEdited] = useState<string | null>(null);
   return { message: edited ?? generated, edit: setEdited, reset: () => setEdited(null), isEdited: edited !== null };
 }
@@ -154,7 +155,8 @@ function ShareForm({ account, buyer, access, initialMode, onClose }: ShareFormPr
   const [mode, setMode] = useState<MessageMode>(initialMode ?? (buyer ? "buyer" : "offer"));
   const [copied, setCopied] = useState(false);
   const [photoState, setPhotoState] = useState<"idle" | "loading" | "error">("idle");
-  const offer = useShareMessage(account, name, mode, buyer, access);
+  const [releaseCode, setReleaseCode] = useState<string | null>(null);
+  const offer = useShareMessage(account, name, mode, buyer, access, releaseCode);
   const buyerMode = mode === "buyer" && buyer !== null;
   const community = mode === "community";
   const modes: MessageMode[] = buyer ? ["buyer", "offer", "community"] : ["offer", "community"];
@@ -222,6 +224,7 @@ function ShareForm({ account, buyer, access, initialMode, onClose }: ShareFormPr
           </p>
         ) : (
           <>
+            {!buyerMode && <ReleaseLinkField accountId={account.id} onCodeChange={setReleaseCode} />}
             {!buyerMode && (
               <LeadPicker
                 onPick={(lead) => {

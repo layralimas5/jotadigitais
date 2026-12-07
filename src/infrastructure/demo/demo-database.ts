@@ -56,6 +56,8 @@ export interface DemoState {
   hiddenCustomers?: HiddenCustomer[];
   messageTemplates?: Partial<MessageTemplates>;
   preferences?: Record<string, unknown>;
+  /** Código do link exclusivo de cada conta, pelo id da conta. */
+  releaseLinks?: Record<string, string>;
   expenses?: Expense[];
   revenues?: Revenue[];
   partners?: Partner[];
