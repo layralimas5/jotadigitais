@@ -145,6 +145,7 @@ export function previewAdminDeps(deps: AdminDeps): AdminDeps {
     testimonials: readOnly(deps.testimonials, { listAll: null, findById: null }),
     orders: readOnly(deps.orders, { listAll: each(maskOrder) }),
     settings: readOnly(deps.settings, { get: null }),
+    features: readOnly(deps.features, { get: null }),
     siteContent: readOnly(deps.siteContent, { load: null }),
     legal: readOnly(deps.legal, { listCurrent: null }),
     leads: readOnly(deps.leads, { listAll: each(maskLead), findById: maybe(maskLead) }),
