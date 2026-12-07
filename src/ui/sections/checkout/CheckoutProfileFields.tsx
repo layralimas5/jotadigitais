@@ -1,14 +1,17 @@
-import { Globe2 } from "lucide-react";
+import { ArrowUpRight, Globe2 } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Account } from "@/domain/account";
 import { maskDocumentInput } from "@/domain/brazil";
 import { LEAD_SOURCE_LABEL, orderCheckoutSources, type LeadSource } from "@/domain/lead";
 import { REFERRED_BY_MAX_LENGTH } from "@/domain/referral";
 import { fillCountry, joinCountryNames, residenceNoticesFor } from "@/domain/residence-notice";
+import { whatsappMessageUrl } from "@/domain/store-settings";
 import { SelectInput, TextField } from "@/ui/components/form/Fields";
 import { formatWhatsappInput, sourceOf, type CheckoutField, type CheckoutValues } from "@/ui/hooks/useCheckoutForm";
 import { cn } from "@/ui/lib/cn";
 import { editable } from "@/ui/lib/site-preview";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
+import { useStoreSettings } from "@/ui/hooks/useStoreSettings";
 
 /** Opções ligadas no painel (aba Site). Com uma só, ela já vem marcada e o "Escolha" some. */
 export function useCheckoutSources() {
@@ -35,7 +38,15 @@ const RESIDENCE_OPTIONS = [
   { abroad: true, label: "Fora do Brasil" },
 ] as const;
 
-function ResidenceNotice({ title, text, titlePath, textPath }: { title: string; text: string; titlePath: string; textPath: string }) {
+interface ResidenceNoticeProps {
+  title: string;
+  text: string;
+  titlePath: string;
+  textPath: string;
+  children?: ReactNode;
+}
+
+function ResidenceNotice({ title, text, titlePath, textPath, children }: ResidenceNoticeProps) {
   return (
     <div role="note" className="mt-3 flex gap-3 rounded-2xl border border-electric/35 bg-electric/[0.07] p-4 text-left">
       <Globe2 aria-hidden className="mt-0.5 size-5 shrink-0 text-electric" />
@@ -46,8 +57,29 @@ function ResidenceNotice({ title, text, titlePath, textPath }: { title: string; 
         <p {...editable(textPath)} className="mt-1 text-sm leading-relaxed text-fog">
           {text}
         </p>
+        {children}
       </div>
     </div>
+  );
+}
+
+/** Abre o WhatsApp do Jota com a mensagem pronta. Sem WhatsApp cadastrado na loja, não aparece. */
+function AbroadHelpLink() {
+  const { whatsappUrl } = useStoreSettings();
+  const { abroadHelpLabel, abroadHelpMessage } = useSiteContent().checkoutPage;
+  if (!whatsappUrl || !abroadHelpLabel.trim()) return null;
+  return (
+    <a
+      {...editable("checkoutPage.abroadHelpLabel")}
+      href={whatsappMessageUrl(whatsappUrl, abroadHelpMessage)}
+      target="_blank"
+      rel="noreferrer"
+      className="mt-2 inline-flex items-center gap-1 rounded text-sm font-semibold text-electric hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric"
+    >
+      {abroadHelpLabel}
+      <ArrowUpRight aria-hidden className="size-4" />
+      <span className="sr-only">(abre o WhatsApp)</span>
+    </a>
   );
 }
 
@@ -92,7 +124,9 @@ function ResidenceChoice({ abroad, accounts, onChange }: ResidenceChoiceProps) {
         ))}
       </div>
       {notices.abroad && (
-        <ResidenceNotice title={abroadTitle} text={abroadNotice} titlePath="checkoutPage.abroadTitle" textPath="checkoutPage.abroadNotice" />
+        <ResidenceNotice title={abroadTitle} text={abroadNotice} titlePath="checkoutPage.abroadTitle" textPath="checkoutPage.abroadNotice">
+          <AbroadHelpLink />
+        </ResidenceNotice>
       )}
       {foreignCountry && (
         <ResidenceNotice
