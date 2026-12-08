@@ -108,3 +108,20 @@ export function switchProfileLinkPlatform(url: string, from: Platform, to: Platf
   const user = profileUserOf(url, from);
   return user === null ? url : readProfileLink(user, to).url;
 }
+
+/** O usuário que serve de login na rede; página do Facebook aberta por id (profile.php) não tem um. */
+export function loginUserOf({ platform, url }: ProfileLinkInput): string {
+  const user = profileUserOf(url, platform);
+  return user === null || user.startsWith("profile.php") ? "" : user;
+}
+
+/**
+ * O usuário do login acompanha o link enquanto estiver vazio ou igual ao do link anterior.
+ * O que foi digitado à mão fica, e link sem usuário (curto, de post) não apaga o que já estava.
+ */
+export function followProfileLink(username: string, previous: ProfileLinkInput, next: ProfileLinkInput): string {
+  const current = username.trim();
+  if (current !== "" && current !== loginUserOf(previous)) return username;
+  const user = loginUserOf(next);
+  return user === "" && next.url.trim() !== "" ? username : user;
+}

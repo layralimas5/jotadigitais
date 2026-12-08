@@ -2,7 +2,7 @@
 // Uso: npm run test:profile-link (Node 22.18+ roda TypeScript direto).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { profileUserOf, readProfileLink, switchProfileLinkPlatform } from "../src/domain/profile-link.ts";
+import { followProfileLink, loginUserOf, profileUserOf, readProfileLink, switchProfileLinkPlatform } from "../src/domain/profile-link.ts";
 
 test("só o usuário vira o link da rede escolhida", () => {
   assert.deepEqual(readProfileLink("nome", "tiktok"), { platform: "tiktok", url: "https://www.tiktok.com/@nome" });
@@ -92,4 +92,21 @@ test("trocar a rede leva o usuário para o novo prefixo", () => {
   assert.equal(switchProfileLinkPlatform("https://www.instagram.com/nome/", "instagram", "youtube"), "https://www.youtube.com/@nome");
   assert.equal(switchProfileLinkPlatform("", "tiktok", "facebook"), "");
   assert.equal(switchProfileLinkPlatform("https://vm.tiktok.com/ZMabc/", "tiktok", "instagram"), "https://vm.tiktok.com/ZMabc/");
+});
+
+test("usuário do login acompanha o link enquanto não foi digitado à mão", () => {
+  const empty = { platform: "tiktok", url: "" } as const;
+  const first = { platform: "tiktok", url: "https://www.tiktok.com/@nom" } as const;
+  const second = { platform: "tiktok", url: "https://www.tiktok.com/@nome" } as const;
+  assert.equal(followProfileLink("", empty, first), "nom");
+  assert.equal(followProfileLink("nom", first, second), "nome");
+  assert.equal(followProfileLink("outro.login", first, second), "outro.login");
+  assert.equal(followProfileLink("nome", second, empty), "");
+  assert.equal(followProfileLink("nome", second, { platform: "tiktok", url: "https://vm.tiktok.com/ZMabc" }), "nome");
+  assert.equal(followProfileLink("nome", second, { platform: "instagram", url: "https://www.instagram.com/nome" }), "nome");
+});
+
+test("página do Facebook por id não vira usuário de login", () => {
+  assert.equal(loginUserOf({ platform: "facebook", url: "https://www.facebook.com/profile.php?id=123" }), "");
+  assert.equal(loginUserOf({ platform: "facebook", url: "https://www.facebook.com/minhapagina" }), "minhapagina");
 });
