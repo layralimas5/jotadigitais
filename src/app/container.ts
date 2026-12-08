@@ -34,7 +34,7 @@ import {
   DemoTestimonialRepository,
 } from "@/infrastructure/demo/demo-repositories";
 import { DemoPrivacyRepository, DemoPrivacyService } from "@/infrastructure/demo/demo-privacy";
-import { DemoAuthService, DemoImageStorage } from "@/infrastructure/demo/demo-services";
+import { DemoAuthService, DemoImageStorage, DemoVideoStorage } from "@/infrastructure/demo/demo-services";
 import { DemoSupportTicketRepository } from "@/infrastructure/demo/demo-support";
 import { DemoStaffChatRepository } from "@/infrastructure/demo/demo-staff-chat";
 import { DemoAccessRepository } from "@/infrastructure/demo/demo-access";
@@ -67,6 +67,7 @@ import {
 import { SupabasePrivacyRepository, SupabasePrivacyService } from "@/infrastructure/supabase/supabase-privacy";
 import { PUBLIC_ACCOUNT_COLUMNS } from "@/infrastructure/supabase/rows";
 import { SupabaseAuthService, SupabaseImageStorage } from "@/infrastructure/supabase/supabase-services";
+import { SupabaseVideoStorage } from "@/infrastructure/supabase/supabase-video-storage";
 import { SupabaseSupportTicketRepository } from "@/infrastructure/supabase/supabase-support";
 import { SupabaseStaffChatRepository } from "@/infrastructure/supabase/supabase-staff-chat";
 import { SupabaseCourseAdminRepository, SupabaseStudentPortalService } from "@/infrastructure/supabase/supabase-course";
@@ -170,6 +171,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       push: new SupabasePushService(client, backendConfig.vapidPublicKey),
       calendar: new GoogleCalendarService(backendConfig.googleClientId),
       images: new SupabaseImageStorage(client),
+      videos: new SupabaseVideoStorage(client),
       privacy: new SupabasePrivacyRepository(client),
       support: new SupabaseSupportTicketRepository(client),
       chat: new SupabaseStaffChatRepository(client),
@@ -227,6 +229,7 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     push: new DemoPushService(),
     calendar: new GoogleCalendarService(backendConfig.googleClientId),
     images: new DemoImageStorage(),
+    videos: new DemoVideoStorage(),
     privacy: new DemoPrivacyRepository(db),
     support: new DemoSupportTicketRepository(db, auth),
     chat: new DemoStaffChatRepository(auth),

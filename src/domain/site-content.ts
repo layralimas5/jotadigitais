@@ -11,6 +11,7 @@ import type { LeadSource } from "./lead";
 import type { PaymentPlan } from "./payment";
 import type { Platform } from "./platform";
 import { STOCK_CATEGORIES, type StockCategory } from "./stock";
+import { NO_SITE_VIDEO, type SiteVideo } from "./site-video";
 
 export interface TitleBlock {
   eyebrow: string;
@@ -145,6 +146,8 @@ export interface SiteContent {
     chipText: string;
     statLabel: string;
     statValue: string;
+    /** Vídeo opcional na tela do celular. Sem ele, a tela mostra o perfil e o celular some no celular de quem visita. */
+    phoneVideo: SiteVideo;
   };
   problem: {
     eyebrow: string;
@@ -339,6 +342,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     chipText: "Sem nova solicitação",
     statLabel: "Pedidos recusados pelo TikTok",
     statValue: "~60%",
+    phoneVideo: NO_SITE_VIDEO,
   },
   problem: {
     eyebrow: "Por que comprar pronta",

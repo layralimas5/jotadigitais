@@ -254,6 +254,22 @@ export class SupportAttachmentError extends Error {
   }
 }
 
+/** Vídeo do site recusado: tipo, tamanho ou arquivo que não abre. A frase já vem pronta para o Jota. */
+export class SiteVideoError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SiteVideoError";
+  }
+}
+
+/** O bucket dos vídeos do site ainda não existe no banco: falta aplicar a migration site_videos. */
+export class SiteVideoUploadUnavailableError extends Error {
+  constructor() {
+    super("O envio de vídeo ainda não foi liberado no servidor. Abra um chamado no Suporte para liberar.");
+    this.name = "SiteVideoUploadUnavailableError";
+  }
+}
+
 export class SupportLabelForbiddenError extends Error {
   constructor() {
     super("Só a desenvolvedora cria e escolhe as etiquetas do suporte.");

@@ -8,6 +8,8 @@ import type {
   ProfileUpdate,
   ProfileUpdateResult,
   UploadedImage,
+  UploadedVideo,
+  VideoStorage,
 } from "@/application/ports";
 import type { AdminRole, StaffPermission } from "@/domain/admin-user";
 import { InvalidMfaCodeError } from "@/domain/errors";
@@ -215,5 +217,15 @@ function toDataUrl(blob: Blob): Promise<string> {
 export class DemoImageStorage implements ImageStorage {
   async upload(image: PreparedImage): Promise<UploadedImage> {
     return { url: await toDataUrl(image.blob), width: image.width, height: image.height };
+  }
+}
+
+/**
+ * No modo demo o vídeo fica só na memória da aba do painel que o enviou (não cabe no localStorage), como os anexos
+ * do suporte. Recarregada ou fechada essa aba, o site mostra só a capa, que fica guardada como imagem.
+ */
+export class DemoVideoStorage implements VideoStorage {
+  async upload(video: Blob): Promise<UploadedVideo> {
+    return { url: URL.createObjectURL(video) };
   }
 }

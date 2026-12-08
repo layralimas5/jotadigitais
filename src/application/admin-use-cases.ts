@@ -11,7 +11,7 @@ import type { Coupon } from "@/domain/coupon";
 import { sortCountries, type Country } from "@/domain/country";
 import type { DashboardSource } from "@/domain/dashboard";
 import { accessOf, type AccountAccess, type EmailAccount, type EmailAccountListItem } from "@/domain/email-account";
-import { CannotChangeAccessError, CannotRemoveAdminUserError, InvalidTransitionError, NoReferralPayoutDueError, PartnerNotFoundError, PricingTierTakenError } from "@/domain/errors";
+import { CannotChangeAccessError, CannotRemoveAdminUserError, InvalidTransitionError, NoReferralPayoutDueError, PartnerNotFoundError, PricingTierTakenError, SiteVideoError } from "@/domain/errors";
 import { REFERRAL_PAYOUT_POINTS } from "@/domain/referral";
 import { ACCOUNT_EXPENSE_CATEGORY, accountBalanceOf, type AccountBalance, type Expense, type Revenue } from "@/domain/finance";
 import type { Cents } from "@/domain/money";
@@ -57,6 +57,7 @@ import { summarizePartners, type Partner, type PartnerSummary } from "@/domain/p
 import type { ProfileLookup } from "@/domain/profile-lookup";
 import { finalizedSales } from "@/domain/sale";
 import type { SiteContent } from "@/domain/site-content";
+import { checkSiteVideo, type SiteVideo } from "@/domain/site-video";
 import type { StoreSettings } from "@/domain/store-settings";
 import type { Testimonial } from "@/domain/testimonial";
 import type {
@@ -100,10 +101,12 @@ import type {
   MediaFolder,
   MfaEnrollment,
   PreparedImage,
+  PreparedVideo,
   ProfileUpdateResult,
   UploadedImage,
   PaymentGateway,
   StaffChatRepository,
+  VideoStorage,
 } from "./ports";
 import {
   accountAccessSchema,
@@ -174,6 +177,8 @@ export interface AdminDeps {
   push: PushNotificationService;
   calendar: CalendarService;
   images: ImageStorage;
+  /** Vídeo do celular do topo do site. */
+  videos: VideoStorage;
   privacy: AdminPrivacyRepository;
   support: SupportTicketRepository;
   chat: StaffChatRepository;
@@ -911,6 +916,15 @@ export async function publishLegalDocuments(deps: AdminDeps, raw: unknown): Prom
 
 export function uploadImage(deps: AdminDeps, image: PreparedImage, folder: MediaFolder): Promise<UploadedImage> {
   return deps.images.upload(image, folder);
+}
+
+/** Vídeo do celular do topo: confere o arquivo, sobe o vídeo e depois a capa, que vai junto com as imagens do site. */
+export async function uploadSiteVideo(deps: AdminDeps, video: PreparedVideo): Promise<SiteVideo> {
+  const check = checkSiteVideo(video.file);
+  if (!check.ok) throw new SiteVideoError(check.problem);
+  const { url } = await deps.videos.upload(video.file, check.type);
+  const poster = video.poster ? await deps.images.upload(video.poster, "site") : null;
+  return { url, posterUrl: poster?.url ?? "" };
 }
 
 export function listPricingRules(deps: AdminDeps): Promise<AccountPricingRule[]> {

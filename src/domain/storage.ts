@@ -112,6 +112,7 @@ export const tableLabelOf = (name: string): string => TABLE_LABEL[name] ?? name;
 
 const BUCKET_LABEL: Record<string, string> = {
   media: "Fotos e imagens (contas, site, depoimentos)",
+  "site-videos": "Vídeos do site",
   support: "Anexos do suporte",
 };
 

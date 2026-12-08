@@ -10,10 +10,12 @@ import { CHECKOUT_SOURCE_ORDER, LEAD_SOURCE_LABEL, orderCheckoutSources, type Le
 import { PAYMENT_PLANS, PAYMENT_PLAN_LABEL } from "@/domain/payment";
 import { PLATFORMS, PLATFORM_LABEL } from "@/domain/platform";
 import { CATALOG_CARD_TEXT_MAX, CATALOG_CARDS, FAQ_TOPIC_LABEL, FAQ_TOPICS, isFaqTopic, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PARTNER_STEPS, type CatalogCard, type PlatformCard, type SiteContent, type SiteSectionKey, type TextCard } from "@/domain/site-content";
+import { hasSiteVideo } from "@/domain/site-video";
 import { ABOUT_PATH, CATALOG_PATH, PARTNER_PATH, PREVIEW_ACCOUNT_PATH, PREVIEW_CHECKOUT_PATH, PREVIEW_ORDER_PATH } from "@/ui/lib/site-preview";
 import { CATALOG_CARD_LABEL } from "@/ui/sections/catalog/category-view";
 import { SelectField, ToggleField } from "../components/FormControls";
 import { CopyField, CopyListField, ImageCopyField, Repeater, type FieldErrors } from "./fields";
+import { HeroVideoField } from "./HeroVideoField";
 import { PageButtonsField } from "./PageButtonsField";
 import { ProofPointsField } from "./ProofPointsField";
 
@@ -73,6 +75,8 @@ function FourCards({
   );
 }
 
+const PROFILE_HIDDEN_BY_VIDEO = "Com vídeo, a tela mostra o vídeo: o nome e o @ ficam guardados e voltam se você remover o vídeo.";
+
 const HeroForm: Form<"hero"> = (props) => {
   const copy = copyFieldsFor("hero", props);
   const { value, onChange, errors } = props;
@@ -87,9 +91,10 @@ const HeroForm: Form<"hero"> = (props) => {
         {copy("secondaryCta", "Botão secundário", 32)}
       </div>
       <ProofPointsField points={value.proofPoints} errors={errors} onChange={(proofPoints) => onChange({ ...value, proofPoints })} />
-      <p className="border-t border-line pt-4 text-xs font-semibold text-mist">Celular ilustrativo (só no computador)</p>
+      <p className="border-t border-line pt-4 text-xs font-semibold text-mist">Celular ilustrativo</p>
+      <HeroVideoField video={value.phoneVideo} onChange={(phoneVideo) => onChange({ ...value, phoneVideo })} />
       <div className="grid gap-3">
-        {copy("phoneName", "Nome no perfil", 30)}
+        {copy("phoneName", "Nome no perfil", 30, hasSiteVideo(value.phoneVideo) ? { hint: PROFILE_HIDDEN_BY_VIDEO } : {})}
         {copy("phoneHandle", "@ no perfil", 30)}
         {copy("chipTitle", "Selo: título", 24)}
         {copy("chipText", "Selo: texto", 32)}
