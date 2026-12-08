@@ -1,3 +1,5 @@
+import { heldByOtherMessage, minutesUntil } from "./checkout-hold";
+
 export class AccountNotFoundError extends Error {
   constructor(slug: string) {
     super(`Conta "${slug}" não encontrada.`);
@@ -9,6 +11,17 @@ export class AccountUnavailableError extends Error {
   constructor(handle?: string) {
     super(handle ? `A conta ${handle} não está mais disponível.` : "Esta conta não está mais disponível.");
     this.name = "AccountUnavailableError";
+  }
+}
+
+/** No "Finalizar": a conta está guardada para outra pessoa que entrou no checkout antes (pré-reserva) até `until`. */
+export class AccountHeldError extends Error {
+  constructor(
+    readonly handle: string | null,
+    readonly until: string,
+  ) {
+    super(heldByOtherMessage(handle ? [handle] : [], minutesUntil(until)));
+    this.name = "AccountHeldError";
   }
 }
 

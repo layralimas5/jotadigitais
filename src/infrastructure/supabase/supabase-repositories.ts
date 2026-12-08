@@ -30,7 +30,9 @@ import type { Account, AccountData } from "@/domain/account";
 import type { LegalConsent, LegalDocumentSlug } from "@/domain/legal/legal-document";
 import type { LegalPublishInput } from "@/domain/legal/legal-editing";
 import { STAFF_PERMISSIONS, type AdminUser, type AdminUserAccess, type NewAdminUser } from "@/domain/admin-user";
+import { deadlineIn } from "@/domain/checkout-hold";
 import {
+  AccountHeldError,
   AccountNotFoundError,
   AccountUnavailableError,
   AdminUserEmailTakenError,
@@ -89,6 +91,7 @@ import {
   toTestimonial,
   toTestimonialRow,
 } from "./rows";
+import { CHECKOUT_HOLDER_HEADER } from "../checkout-holder";
 
 const UNIQUE_VIOLATION = "23505";
 
@@ -116,11 +119,40 @@ export function fail(error: PostgrestError): never {
   throw new BackendError(error);
 }
 
+/** `create_order` recusou porque a conta está guardada no checkout de outra pessoa (pré-reserva). */
+const CHECKOUT_HOLD_DETAIL = "checkout_hold";
+const heldHintSchema = z.object({ handle: z.string().nullable(), seconds_left: z.number().int().nonnegative() });
+
+/** Texto que não é JSON vira `null`, e o schema de quem chama recusa. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** O @ e os segundos até a conta voltar vêm no `hint`. Fora do formato, vale o aviso de sempre de conta indisponível. */
+function heldElsewhereError(error: PostgrestError): AccountHeldError | AccountUnavailableError {
+  const hint = heldHintSchema.safeParse(parseJson(error.hint));
+  if (!hint.success) {
+    console.warn("Aviso de pré-reserva fora do formato", { hint: error.hint });
+    return new AccountUnavailableError();
+  }
+  return new AccountHeldError(hint.data.handle, deadlineIn(hint.data.seconds_left));
+}
+
+/** Com o código da pessoa, o banco reconhece a pré-reserva dela no "Finalizar" e barra só a de outra pessoa. */
+function asHolder<Request extends { setHeader(name: string, value: string): Request }>(request: Request, token: string | null): Request {
+  return token ? request.setHeader(CHECKOUT_HOLDER_HEADER, token) : request;
+}
+
 /** Checkout e página do pedido: o limite de tentativas tem mensagem própria (a do Meus dados fala de privacidade). */
 function failFromOrderRpc(error: PostgrestError): never {
   const rejection = couponRejectionOf(error.message);
   if (rejection && isCouponOwnRejection(rejection)) throw new CouponRejectedError(rejection, COUPON_REJECTION_MESSAGE[rejection]);
   if (error.message.includes("too_many_attempts")) throw new TooManyAttemptsError();
+  if (error.details === CHECKOUT_HOLD_DETAIL) throw heldElsewhereError(error);
   return failFromRpc(error);
 }
 
@@ -315,7 +347,11 @@ function consentOf(input: NewOrder, slug: LegalDocumentSlug): LegalConsent {
 }
 
 export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepository {
-  constructor(private readonly client: SupabaseClient) {}
+  constructor(
+    private readonly client: SupabaseClient,
+    /** Código da pessoa na pré-reserva do checkout. O painel não cria pedido, então não precisa. */
+    private readonly holderToken: () => string | null = () => null,
+  ) {}
 
   async place(input: NewOrder): Promise<Order> {
     const [accountId, ...others] = input.accountIds;
@@ -325,7 +361,7 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
 
   /** Uma conta: a place_order de sempre. */
   private async placeSingle(accountId: string, input: NewOrder): Promise<Order> {
-    const { data, error } = await this.client.rpc("place_order", {
+    const request = this.client.rpc("place_order", {
       p_account_id: accountId,
       p_name: input.customer.name,
       p_email: input.customer.email,
@@ -348,13 +384,14 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
       p_installments: null,
       p_coupon_code: input.couponCode,
     });
+    const { data, error } = await asHolder(request, this.holderToken());
     if (error) failFromOrderRpc(error);
     return toOrder(data);
   }
 
   /** Várias contas: todas reservadas numa transação, um pagamento só no pedido principal. */
   private async placeCart(input: NewOrder): Promise<Order> {
-    const { data, error } = await this.client.rpc("place_cart_order", {
+    const request = this.client.rpc("place_cart_order", {
       p_account_ids: input.accountIds,
       p_name: input.customer.name,
       p_whatsapp: input.customer.whatsapp ?? "",
@@ -370,6 +407,7 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
       p_installments: null,
       p_coupon_code: input.couponCode,
     });
+    const { data, error } = await asHolder(request, this.holderToken());
     if (error) failFromOrderRpc(error);
     return toOrder(data);
   }
