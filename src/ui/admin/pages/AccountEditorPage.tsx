@@ -56,6 +56,7 @@ import {
   applyProfileLookup,
   emptyAccountForm,
   fromAccount,
+  isSaleOnly,
   offerHintOf,
   previewAccountOf,
   useAccountForm,
@@ -340,7 +341,7 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
   const toast = useToast();
   const form = useAccountForm(account ? fromAccount(account) : emptyAccountForm());
   const { values, errors, set } = form;
-  const tablePrice = useTablePrice({ values, autoFill: account === null, setPrice: (price) => set("price", price) });
+  const tablePrice = useTablePrice({ values, autoFill: account === null, setSalePrice: (price) => set("salePrice", price) });
   const [sharing, setSharing] = useState(false);
   const showAccess = initialAccess !== undefined;
   const [accessStart] = useState(() => accessFormOf(initialAccess ?? null));
@@ -516,10 +517,15 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
                 value={values.salePrice}
                 onChange={(event) => set("salePrice", event.target.value)}
                 error={errors.salePrice}
-                hint={offerHintOf(values) ?? "Preenchido, o valor da conta aparece riscado e o cliente paga o com desconto."}
+                hint={
+                  offerHintOf(values) ??
+                  (isSaleOnly(values)
+                    ? "É o que o cliente paga. Sem valor da conta, o site mostra só este preço, sem valor riscado."
+                    : "Preenchido, o valor da conta aparece riscado e o cliente paga o com desconto.")
+                }
               />
               <div className="sm:col-span-2">
-                <TablePriceHint values={values} rules={tablePrice.rules} match={tablePrice.match} onApply={(price) => set("price", price)} />
+                <TablePriceHint values={values} rules={tablePrice.rules} match={tablePrice.match} onApply={(price) => set("salePrice", price)} />
               </div>
               <SelectField label="Status" name="status" value={values.status} options={STATUS_OPTIONS} onChange={(event) => set("status", event.target.value as AccountStatus)} />
               <TextField label="Anunciada em" name="listedAt" type="date" value={values.listedAt} onChange={(event) => set("listedAt", event.target.value)} error={errors.listedAt} />

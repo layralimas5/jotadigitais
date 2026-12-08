@@ -215,8 +215,12 @@ function statsOf(values: AccountFormValues) {
 
 const hasSalePrice = (values: Pick<AccountFormValues, "salePrice">) => values.salePrice.trim() !== "";
 
+/** Só o valor com desconto preenchido (é onde o preço da tabela cai): vale como o preço da conta, sem valor riscado. */
+export const isSaleOnly = (values: Pick<AccountFormValues, "price" | "salePrice">) => hasSalePrice(values) && values.price.trim() === "";
+
 /** O que o cliente paga e o valor riscado: com desconto, o valor da conta vira o anterior. */
 function pricesOf(values: Pick<AccountFormValues, "price" | "salePrice">): { price: number; compareAtPrice: number | null } {
+  if (isSaleOnly(values)) return { price: parseMoneyToCents(values.salePrice), compareAtPrice: null };
   const price = parseMoneyToCents(values.price);
   return hasSalePrice(values) ? { price: parseMoneyToCents(values.salePrice), compareAtPrice: price } : { price, compareAtPrice: null };
 }
@@ -301,6 +305,10 @@ function groupImageErrors(errors: AccountFormErrors): AccountFormErrors {
  */
 function placeOfferErrors(errors: AccountFormErrors, values: AccountFormValues): AccountFormErrors {
   if (!hasSalePrice(values)) return errors;
+  if (isSaleOnly(values)) {
+    const { price: priceError, ...others } = errors;
+    return priceError ? { ...others, salePrice: priceError } : errors;
+  }
   const { price: saleError, compareAtPrice: compareError, ...rest } = errors;
   const placed: AccountFormErrors = { ...rest };
   if (saleError) placed.salePrice = saleError;

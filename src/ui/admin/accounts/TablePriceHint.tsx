@@ -11,20 +11,24 @@ import { pricingSubjectOf, type AccountFormValues } from "../forms/account-form"
 import { useAdminQuery } from "../hooks";
 import { PRICING_PATH } from "../navigation";
 
-type PricedValues = Pick<AccountFormValues, "platform" | "shop" | "monetized" | "followers" | "price">;
+type PricedValues = Pick<AccountFormValues, "platform" | "shop" | "monetized" | "followers" | "price" | "salePrice">;
+
+/** O que o cliente paga: o valor com desconto, ou o valor da conta quando não há desconto. */
+const paidPriceOf = (values: PricedValues) => (values.salePrice.trim() !== "" ? values.salePrice : values.price);
 
 interface TablePriceOptions {
   values: PricedValues;
   /** Só a conta nova recebe o preço sozinha; numa conta salva o Jota sempre decide. */
   autoFill: boolean;
-  setPrice: (price: string) => void;
+  /** Grava no "Valor com desconto": a tabela guarda o que o cliente paga; o valor da conta (riscado) é do Jota. */
+  setSalePrice: (price: string) => void;
 }
 
 /**
- * Procura a faixa da tabela que vale para a ficha. Na conta nova, preenche o preço enquanto o campo estiver vazio
- * ou ainda com o valor que a própria tabela colocou; o que o Jota digitou nunca é trocado sem ele pedir.
+ * Procura a faixa da tabela que vale para a ficha. Na conta nova, preenche o valor com desconto enquanto o campo
+ * estiver vazio ou ainda com o valor que a própria tabela colocou; o que o Jota digitou nunca é trocado sem ele pedir.
  */
-export function useTablePrice({ values, autoFill, setPrice }: TablePriceOptions) {
+export function useTablePrice({ values, autoFill, setSalePrice }: TablePriceOptions) {
   const rules = useAdminQuery(listPricingRules, "pricing-rules");
   const subject = pricingSubjectOf(values);
   const match = rules.status === "success" && subject ? matchPricingRule(rules.data, subject) : null;
@@ -32,12 +36,12 @@ export function useTablePrice({ values, autoFill, setPrice }: TablePriceOptions)
   const filledByTable = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!autoFill || suggested === null || values.price === suggested) return;
-    const untouched = values.price.trim() === "" || values.price === filledByTable.current;
+    if (!autoFill || suggested === null || values.salePrice === suggested) return;
+    const untouched = values.salePrice.trim() === "" || values.salePrice === filledByTable.current;
     if (!untouched) return;
     filledByTable.current = suggested;
-    setPrice(suggested);
-  }, [autoFill, suggested, values.price, setPrice]);
+    setSalePrice(suggested);
+  }, [autoFill, suggested, values.salePrice, setSalePrice]);
 
   return { rules, match };
 }
@@ -55,7 +59,7 @@ const tableLink = (
   </Link>
 );
 
-/** "Preço da tabela: R$ 520,00", com o botão para usar. Fica logo abaixo do valor da conta. */
+/** "Preço da tabela: R$ 520,00", com o botão para usar no valor com desconto. Fica logo abaixo dos valores. */
 export function TablePriceHint({ values, rules, match, onApply }: TablePriceHintProps) {
   if (rules.status === "loading") return null;
   return (
@@ -76,7 +80,7 @@ export function TablePriceHint({ values, rules, match, onApply }: TablePriceHint
 }
 
 function MatchedPrice({ values, match, onApply }: { values: PricedValues; match: AccountPricingRule; onApply: (price: string) => void }) {
-  const applied = parseMoneyToCents(values.price) === match.price;
+  const applied = parseMoneyToCents(paidPriceOf(values)) === match.price;
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-2.5">
@@ -90,11 +94,11 @@ function MatchedPrice({ values, match, onApply }: { values: PricedValues; match:
       </div>
       {applied ? (
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
-          <Check aria-hidden className="size-3.5" /> Preço da tabela em uso
+          <Check aria-hidden className="size-3.5" /> É o que o cliente paga
         </span>
       ) : (
         <Button variant="secondary" className="h-9 shrink-0 px-4 text-xs" onClick={() => onApply(formatCentsInput(match.price))}>
-          Usar {formatBRL(match.price)}
+          Usar no valor com desconto
         </Button>
       )}
     </div>
