@@ -17,6 +17,7 @@ import { helperCan } from "@/domain/admin-user";
 import { EMPTY_DELIVERY_LOGIN, type DeliveryLogin } from "@/domain/delivery-login";
 import { ACCOUNT_STATUS_LABEL, galleryPlanOf, printLabelOf } from "@/ui/lib/account-presenter";
 import { AUDIENCE_LABEL, PLATFORMS, PLATFORM_LABEL, type Platform } from "@/domain/platform";
+import { followProfileLink, loginUserOf } from "@/domain/profile-link";
 import { Button } from "@/ui/components/Button";
 import { AccountCard } from "@/ui/components/account/AccountCard";
 import { TextField } from "@/ui/components/form/Fields";
@@ -345,7 +346,11 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
   const [sharing, setSharing] = useState(false);
   const showAccess = initialAccess !== undefined;
   const [accessStart] = useState(() => accessFormOf(initialAccess ?? null));
-  const [accessValues, setAccessValues] = useState<AccessFormValues>(accessStart);
+  // Conta sem usuário anotado já abre com o do link; grava no próximo Salvar.
+  const [accessValues, setAccessValues] = useState<AccessFormValues>(() => ({
+    ...accessStart,
+    username: accessStart.username.trim() || loginUserOf({ platform: values.platform, url: values.profileUrl }),
+  }));
   const [accessErrors, setAccessErrors] = useState<AccessFormErrors>({});
   const save = useMutation((deps, data: AccountData) => saveAccount(deps, account?.id ?? null, data));
   const saveAccess = useMutation(async (deps, saved: Account, values: AccessFormValues) => {
@@ -444,7 +449,13 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
               url={values.profileUrl}
               syncedAt={values.statsSyncedAt}
               error={errors.profileUrl}
-              onLinkChange={({ platform, url }) => form.replace({ ...values, platform, profileUrl: url })}
+              onLinkChange={(next) => {
+                form.replace({ ...values, platform: next.platform, profileUrl: next.url });
+                setAccessValues((access) => ({
+                  ...access,
+                  username: followProfileLink(access.username, { platform: values.platform, url: values.profileUrl }, next),
+                }));
+              }}
               onImported={({ profile, images }) => {
                 form.replace(applyProfileLookup(values, profile, images));
                 toast.show(`Dados de ${profile.handle} puxados. Revise e salve.`);
