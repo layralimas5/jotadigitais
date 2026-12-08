@@ -47,6 +47,7 @@ import {
   SUPPORT_STATUSES,
 } from "@/domain/support-ticket";
 import { FAQ_TOPICS, isPageButtonUrl, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PAGE_BUTTONS, MAX_PARTNER_STEPS, MAX_PROOF_POINTS, PAGE_BUTTON_ACTIONS, PROOF_ICONS } from "@/domain/site-content";
+import { isSiteVideoUrl, NO_SITE_VIDEO } from "@/domain/site-video";
 import { HEX_COLOR_PATTERN, MAX_TAG_KEY_LENGTH, TAG_KEY_PATTERN } from "@/domain/tag-color";
 import { STOCK_ALERT_CATEGORIES } from "@/domain/stock-alert";
 import { TESTIMONIAL_KINDS } from "@/domain/testimonial";
@@ -880,6 +881,18 @@ const siteImage = z.object({
   alt: copy(240),
 });
 
+/**
+ * Vídeo do celular do topo. Vem só do envio (nada digitado), então valor estragado vira "sem vídeo"
+ * em vez de derrubar o texto do site inteiro para o original.
+ */
+const siteVideo = z
+  .object({
+    url: z.string().refine((url) => url === "" || isSiteVideoUrl(url)),
+    posterUrl: z.string().refine((url) => url === "" || fitsImageLimit(url)),
+  })
+  .transform((video) => (video.url ? video : NO_SITE_VIDEO))
+  .catch(NO_SITE_VIDEO);
+
 const descriptionTemplatesSchema = z.object(
   Object.fromEntries(
     DESCRIPTION_KINDS.map((kind) => [kind, z.string().trim().max(DESCRIPTION_TEMPLATE_MAX, `Use no máximo ${DESCRIPTION_TEMPLATE_MAX} caracteres.`)]),
@@ -915,6 +928,7 @@ export const siteContentSchema = z.object({
     chipText: copy(32),
     statLabel: copy(40),
     statValue: copy(10),
+    phoneVideo: siteVideo,
   }),
   problem: z.object({
     eyebrow: copy(40),
