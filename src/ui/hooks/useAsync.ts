@@ -18,9 +18,10 @@ export function useAsync<T>(
   load: () => Promise<T>,
   key: string,
   { keepPrevious = false }: UseAsyncOptions = {},
-): AsyncState<T> & { retry: () => void } {
+): AsyncState<T> & { retry: () => void; stale: boolean } {
   const [state, setState] = useState<AsyncState<T>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,12 +29,17 @@ export function useAsync<T>(
       previous.status === "loading" || (keepPrevious && previous.status === "success") ? previous : { status: "loading" },
     );
     load().then(
-      (data) => !cancelled && setState({ status: "success", data }),
+      (data) => {
+        if (cancelled) return;
+        setState({ status: "success", data });
+        setSettledKey(key);
+      },
       (reason: unknown) => {
         if (cancelled) return;
         console.error(reason);
         // Recarga em segundo plano que falha (rede caiu ao voltar do app do banco) não tira da tela o que já estava certo.
         setState((previous) => (keepPrevious && previous.status === "success" ? previous : { status: "error", error: toError(reason) }));
+        setSettledKey(key);
       },
     );
     return () => {
@@ -43,5 +49,7 @@ export function useAsync<T>(
   }, [key, attempt, keepPrevious]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  return { ...state, retry };
+  // Com keepPrevious, o que está na tela ainda é da leitura anterior até a nova chegar (ex.: a lista do filtro de antes).
+  const stale = state.status === "success" && settledKey !== key;
+  return { ...state, retry, stale };
 }
