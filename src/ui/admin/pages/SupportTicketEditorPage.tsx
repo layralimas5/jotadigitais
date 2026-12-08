@@ -1,7 +1,8 @@
 import { ArrowLeft, Eye, EyeOff, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { fieldErrorsOf, SUPPORT_TEXT_MAX, SUPPORT_TITLE_MAX, supportTicketDataSchema } from "@/application/schemas";
+import { openTicketFromFeedback } from "@/application/feedback-use-cases";
 import { openSupportTicket } from "@/application/support-use-cases";
 import type { AdminRole } from "@/domain/admin-user";
 import {
@@ -22,6 +23,8 @@ import { cn } from "@/ui/lib/cn";
 import { FormSection, PageHeader } from "../components/AdminUi";
 import { SegmentedField, TextAreaField } from "../components/FormControls";
 import { FormFooter } from "../components/FormFooter";
+import { readFeedbackForward, type FeedbackForward } from "../feedback/forward-state";
+import { FEEDBACK_PATH } from "../navigation";
 import { useViewRole } from "../admin-view";
 import { useMutation } from "../hooks";
 import { AttachmentPicker, pasteFilesInto, textOrVoice, uploadsOf, usePickedFiles } from "../support/AttachmentPicker";
@@ -42,6 +45,15 @@ const emptyFor = (role: AdminRole): SupportTicketData => ({
   area: "system",
   priority: "normal",
   internal: canChangeSupportVisibility(role),
+});
+
+/** Veio da Ouvidoria: a mensagem já chega como rascunho, no Site. */
+const draftFrom = (role: AdminRole, forward: FeedbackForward): SupportTicketData => ({
+  ...emptyFor(role),
+  title: forward.title,
+  description: forward.description,
+  kind: forward.kind,
+  area: "site",
 });
 
 const FIELD_ORDER = ["title", "description"] as const;
@@ -70,18 +82,23 @@ function validate(values: SupportTicketData) {
 
 export default function SupportTicketEditorPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const role = useViewRole() ?? "admin";
-  const [values, setValues] = useState<SupportTicketData>(() => emptyFor(role));
+  const [forward] = useState(() => readFeedbackForward(location.state));
+  const backPath = forward ? FEEDBACK_PATH : LIST_PATH;
+  const [values, setValues] = useState<SupportTicketData>(() => (forward ? draftFrom(role, forward) : emptyFor(role)));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const picked = usePickedFiles();
   const [notifyAdmin, setNotifyAdmin] = useState(true);
   // Chamado do Jota marcado urgente espera a confirmação no card antes de sair.
   const [awaitingUrgent, setAwaitingUrgent] = useState<SupportTicketData | null>(null);
-  const open = useMutation((deps, data: SupportTicketData, uploads: SupportUpload[], notify: boolean) =>
-    openSupportTicket(deps, role, data, uploads, { notifyAdmin: notify }),
-  );
+  const open = useMutation(async (deps, data: SupportTicketData, uploads: SupportUpload[], notify: boolean) => {
+    const option = { notifyAdmin: notify };
+    if (forward) return openTicketFromFeedback(deps, role, forward.feedbackId, data, uploads, option);
+    return { ...(await openSupportTicket(deps, role, data, uploads, option)), linked: true };
+  });
   const canNotify = canNotifyAdmin(values, role);
 
   const update = (patch: Partial<SupportTicketData>) => {
@@ -94,10 +111,15 @@ export default function SupportTicketEditorPage() {
     const opened = await open.run(data, uploadsOf(picked.files), canNotify && notifyAdmin);
     setAwaitingUrgent(null);
     if (!opened) return;
-    const { saved, failedUploads, notified } = opened;
+    const { saved, failedUploads, notified, linked } = opened;
     if (!notified) toast.show("Chamado aberto, mas o aviso no sininho do Jota falhou.", "error");
+    if (!linked) toast.show("Chamado aberto, mas a mensagem da ouvidoria não ficou marcada como enviada.", "error");
     if (failedUploads.length) toast.show(`Chamado aberto, mas não subiu: ${failedUploads.join(", ")}. Envie de novo na conversa.`, "error");
-    else toast.show("Chamado aberto.");
+    else toast.show(forward ? "Mandado para a Layra." : "Chamado aberto.");
+    if (forward) {
+      navigate(FEEDBACK_PATH, { replace: true });
+      return;
+    }
     // Volta para a listagem com o chamado novo já aberto no andamento, em vez de cair na conversa.
     navigate(LIST_PATH, { replace: true, state: { openedTicketId: saved.id } });
   };
@@ -128,11 +150,18 @@ export default function SupportTicketEditorPage() {
 
   return (
     <>
-      <Link to={LIST_PATH} className="inline-flex items-center gap-2 text-sm text-mist hover:text-white">
+      <Link to={backPath} className="inline-flex items-center gap-2 text-sm text-mist hover:text-white">
         <ArrowLeft aria-hidden className="size-4" /> Voltar
       </Link>
       <div className="mt-4">
-        <PageHeader title="Novo chamado" description="Problema, melhoria ou pendência no sistema ou no site. Quanto mais detalhe, mais rápido sai." />
+        {forward ? (
+          <PageHeader
+            title="Mandar para a Layra"
+            description="A mensagem da ouvidoria já veio no chamado, sem o nome e o WhatsApp de quem escreveu. Ajuste o que quiser e conte o que você acha."
+          />
+        ) : (
+          <PageHeader title="Novo chamado" description="Problema, melhoria ou pendência no sistema ou no site. Quanto mais detalhe, mais rápido sai." />
+        )}
       </div>
 
       <form noValidate onSubmit={onSubmit} aria-busy={open.pending} className="mt-6 grid grid-cols-1 gap-6">
@@ -197,7 +226,7 @@ export default function SupportTicketEditorPage() {
           pendingLabel={picked.files.length ? "Enviando arquivos…" : "Enviando…"}
           submitIcon={<Send aria-hidden className="size-4" />}
           pending={open.pending}
-          onCancel={() => navigate(LIST_PATH)}
+          onCancel={() => navigate(backPath)}
           errors={[open.error?.message]}
         />
       </form>

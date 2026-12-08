@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BadgeCheck, Bell, BellRing, CheckCheck, LifeBuoy, MessageCircle, ShieldAlert, ShieldCheck, ShoppingBag, Sparkles, X, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Bell, BellRing, CheckCheck, LifeBuoy, MessageCircle, MessageSquareHeart, ShieldAlert, ShieldCheck, ShoppingBag, Sparkles, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AppNotification, NotificationKind } from "@/domain/notification";
@@ -17,6 +17,7 @@ const KIND_VIEW: Record<NotificationKind, { icon: LucideIcon; className: string;
   security: { icon: ShieldAlert, className: "bg-alert/12 text-alert ring-alert/25", label: "Segurança" },
   support: { icon: LifeBuoy, className: "bg-violet-400/12 text-violet-200 ring-violet-400/25", label: "Suporte" },
   whatsapp: { icon: MessageCircle, className: "bg-emerald-400/12 text-emerald-300 ring-emerald-400/25", label: "WhatsApp" },
+  feedback: { icon: MessageSquareHeart, className: "bg-pink/12 text-pink ring-pink/25", label: "Ouvidoria" },
   reminder: { icon: BellRing, className: "bg-amber-400/12 text-amber-300 ring-amber-400/25", label: "Lembrete" },
 };
 

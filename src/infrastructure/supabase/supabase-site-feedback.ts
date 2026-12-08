@@ -1,0 +1,73 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import type { AdminSiteFeedbackRepository, SiteFeedbackService } from "@/application/ports";
+import { TooManyAttemptsError } from "@/domain/errors";
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES, type FeedbackStatus, type SiteFeedback, type SiteFeedbackData } from "@/domain/site-feedback";
+import { fail, failFromRpc } from "./supabase-repositories";
+
+const COLUMNS = "id, kind, message, name, whatsapp, status, ticket_id, created_at";
+
+const rowSchema = z.object({
+  id: z.string(),
+  kind: z.enum(FEEDBACK_KINDS),
+  message: z.string(),
+  name: z.string().nullable(),
+  whatsapp: z.string().nullable(),
+  status: z.enum(FEEDBACK_STATUSES),
+  ticket_id: z.string().nullable(),
+  created_at: z.string(),
+});
+
+function toSiteFeedback(raw: unknown): SiteFeedback {
+  const row = rowSchema.parse(raw);
+  return {
+    id: row.id,
+    kind: row.kind,
+    message: row.message,
+    name: row.name,
+    whatsapp: row.whatsapp,
+    status: row.status,
+    ticketId: row.ticket_id,
+    createdAt: row.created_at,
+  };
+}
+
+export class SupabaseSiteFeedbackService implements SiteFeedbackService {
+  constructor(private readonly client: SupabaseClient) {}
+
+  async submit(data: SiteFeedbackData): Promise<void> {
+    const { error } = await this.client.rpc("submit_site_feedback", {
+      p_kind: data.kind,
+      p_message: data.message,
+      p_name: data.name,
+      p_whatsapp: data.whatsapp,
+    });
+    if (error?.message.includes("too_many_attempts")) throw new TooManyAttemptsError();
+    if (error) failFromRpc(error);
+  }
+}
+
+export class SupabaseSiteFeedbackRepository implements AdminSiteFeedbackRepository {
+  constructor(private readonly client: SupabaseClient) {}
+
+  async listAll(): Promise<SiteFeedback[]> {
+    const { data, error } = await this.client.from("site_feedback").select(COLUMNS).order("created_at", { ascending: false });
+    if (error) fail(error);
+    return (data ?? []).map(toSiteFeedback);
+  }
+
+  async setStatus(id: string, status: FeedbackStatus): Promise<void> {
+    const { error } = await this.client.from("site_feedback").update({ status }).eq("id", id);
+    if (error) fail(error);
+  }
+
+  async linkTicket(id: string, ticketId: string): Promise<void> {
+    const { error } = await this.client.from("site_feedback").update({ ticket_id: ticketId, status: "read" }).eq("id", id);
+    if (error) fail(error);
+  }
+
+  async remove(id: string): Promise<void> {
+    const { error } = await this.client.from("site_feedback").delete().eq("id", id);
+    if (error) fail(error);
+  }
+}

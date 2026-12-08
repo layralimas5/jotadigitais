@@ -17,6 +17,7 @@ export const PUSH_KIND_OPTIONS: readonly PushKindOption[] = [
   { kind: "support", label: "Suporte e pendências", description: "Chamado novo, resposta ou algo esperando você aprovar." },
   { kind: "security", label: "Segurança", description: "Login de aparelho novo e tentativas bloqueadas." },
   { kind: "privacy", label: "Privacidade (LGPD)", description: "Um cliente pediu os dados dele em Meus dados." },
+  { kind: "feedback", label: "Ouvidoria", description: "Alguém mandou ideia, problema, elogio ou reclamação pelo site." },
   { kind: "news", label: "Novidades do sistema", description: "Uma função nova entrou no painel." },
 ];
 

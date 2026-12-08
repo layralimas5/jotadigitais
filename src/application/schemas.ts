@@ -50,6 +50,7 @@ import { CATALOG_CARD_TEXT_MAX, CATALOG_CARDS, FAQ_TOPICS, isPageButtonUrl, MAX_
 import { isSiteVideoUrl, NO_SITE_VIDEO } from "@/domain/site-video";
 import { HEX_COLOR_PATTERN, MAX_TAG_KEY_LENGTH, TAG_KEY_PATTERN } from "@/domain/tag-color";
 import { STOCK_ALERT_CATEGORIES } from "@/domain/stock-alert";
+import { FEEDBACK_KINDS, FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from "@/domain/site-feedback";
 import { TESTIMONIAL_KINDS } from "@/domain/testimonial";
 import { STOCK_CATEGORIES } from "@/domain/stock";
 import { MAX_PRICING_MIN_FOLLOWERS, MAX_PRICING_PRICE, MIN_PRICING_PRICE } from "@/domain/account-pricing";
@@ -121,6 +122,27 @@ export const stockAlertSchema = z.object({
 });
 
 export type StockAlertInput = z.input<typeof stockAlertSchema>;
+
+const optionalPersonName = z
+  .string()
+  .nullable()
+  .transform((value) => value?.trim() ?? "")
+  .refine((value) => value === "" || (value.length >= 2 && value.length <= 80), { message: "Use de 2 a 80 caracteres, ou deixe em branco." })
+  .transform((value) => value || null);
+
+/** Ouvidoria do site: só o assunto e a mensagem são obrigatórios. */
+export const siteFeedbackSchema = z.object({
+  kind: z.enum(FEEDBACK_KINDS, { message: "Escolha o assunto." }),
+  message: z
+    .string()
+    .trim()
+    .min(FEEDBACK_MESSAGE_MIN, `Escreva um pouco mais (pelo menos ${FEEDBACK_MESSAGE_MIN} caracteres).`)
+    .max(FEEDBACK_MESSAGE_MAX, `Use no máximo ${FEEDBACK_MESSAGE_MAX} caracteres.`),
+  name: optionalPersonName,
+  whatsapp: optionalWhatsapp,
+});
+
+export type SiteFeedbackInput = z.input<typeof siteFeedbackSchema>;
 
 /** CPF ou CNPJ com dígito verificador conferido; pontuação é ignorada. */
 const requiredDocument = z

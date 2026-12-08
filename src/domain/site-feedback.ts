@@ -1,0 +1,78 @@
+import type { SupportKind } from "./support-ticket";
+
+/**
+ * Ouvidoria do site (chamado do Jota "ideia de implementação"): o visitante manda uma ideia, um problema, um elogio
+ * ou uma reclamação. O Jota lê no painel e decide o que vira chamado para a Layra.
+ */
+export const FEEDBACK_KINDS = ["idea", "problem", "praise", "complaint"] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+
+export const FEEDBACK_KIND_LABEL: Record<FeedbackKind, string> = {
+  idea: "Ideia",
+  problem: "Problema no site",
+  praise: "Elogio",
+  complaint: "Reclamação",
+};
+
+/** Mesmos limites da tabela site_feedback. */
+export const FEEDBACK_MESSAGE_MIN = 10;
+export const FEEDBACK_MESSAGE_MAX = 1000;
+
+/** Nova: ninguém leu ainda. Arquivada: sai da lista do dia a dia sem apagar. */
+export const FEEDBACK_STATUSES = ["new", "read", "archived"] as const;
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
+export const FEEDBACK_STATUS_LABEL: Record<FeedbackStatus, string> = { new: "Nova", read: "Lida", archived: "Arquivada" };
+
+export interface SiteFeedbackData {
+  kind: FeedbackKind;
+  message: string;
+  /** Opcional: sem nome e sem WhatsApp, a mensagem chega anônima. */
+  name: string | null;
+  /** Só os números, com DDD. Opcional: serve só para o Jota responder. */
+  whatsapp: string | null;
+}
+
+export interface SiteFeedback extends SiteFeedbackData {
+  id: string;
+  status: FeedbackStatus;
+  /** Chamado aberto para a Layra a partir desta mensagem. */
+  ticketId: string | null;
+  createdAt: string;
+}
+
+export const isFeedbackKind = (value: unknown): value is FeedbackKind => (FEEDBACK_KINDS as readonly unknown[]).includes(value);
+export const isFeedbackStatus = (value: unknown): value is FeedbackStatus => (FEEDBACK_STATUSES as readonly unknown[]).includes(value);
+
+const SUPPORT_KIND_OF: Record<FeedbackKind, SupportKind> = {
+  idea: "improvement",
+  problem: "problem",
+  praise: "improvement",
+  complaint: "problem",
+};
+
+const TITLE_EXCERPT = 70;
+
+function excerpt(message: string): string {
+  const flat = message.replace(/\s+/g, " ").trim();
+  return flat.length <= TITLE_EXCERPT ? flat : `${flat.slice(0, TITLE_EXCERPT - 1).trimEnd()}…`;
+}
+
+export interface FeedbackTicketDraft {
+  title: string;
+  description: string;
+  kind: SupportKind;
+}
+
+/**
+ * Rascunho do chamado para a Layra. Leva só a mensagem: nome e WhatsApp de quem escreveu ficam com o Jota,
+ * a Layra não precisa deles para avaliar a ideia.
+ */
+export function ticketDraftOf(feedback: Pick<SiteFeedback, "kind" | "message" | "createdAt">): FeedbackTicketDraft {
+  const day = new Date(feedback.createdAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return {
+    title: `Ouvidoria (${FEEDBACK_KIND_LABEL[feedback.kind].toLowerCase()}): ${excerpt(feedback.message)}`,
+    description: `${feedback.message.trim()}\n\nVeio da ouvidoria do site em ${day}. O que você acha? Faz sentido ter?`,
+    kind: SUPPORT_KIND_OF[feedback.kind],
+  };
+}

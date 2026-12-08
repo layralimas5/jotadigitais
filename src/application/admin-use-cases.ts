@@ -66,6 +66,7 @@ import type {
   AdminCustomerRepository,
   AdminCouponRepository,
   AdminStockAlertRepository,
+  AdminSiteFeedbackRepository,
   AdminAccountPricingRepository,
   AdminCountryRepository,
   AdminDeliveryMessageRepository,
@@ -168,6 +169,7 @@ export interface AdminDeps {
   coupons: AdminCouponRepository;
   affiliates: AffiliateAdminRepository;
   stockAlerts: AdminStockAlertRepository;
+  siteFeedback: AdminSiteFeedbackRepository;
   /** Tabela de preços das contas: sugere o preço na ficha. */
   pricingRules: AdminAccountPricingRepository;
   countries: AdminCountryRepository;

@@ -11,6 +11,7 @@ import { maskEmail, maskHandle, maskNote, maskPersonName, maskPhone, maskSecret 
 import type { DataRequest } from "@/domain/privacy";
 import type { ReferralCandidateOrder } from "@/domain/referral-match";
 import type { StockAlert } from "@/domain/stock-alert";
+import type { SiteFeedback } from "@/domain/site-feedback";
 import type { AdminDeps } from "./admin-use-cases";
 
 // ---------------------------------------------------------------------------
@@ -69,6 +70,12 @@ const maskStockAlert = (alert: StockAlert): StockAlert => ({
   ...alert,
   name: maskPersonName(alert.name) ?? alert.name,
   whatsapp: maskPhone(alert.whatsapp) ?? alert.whatsapp,
+});
+
+const maskSiteFeedback = (feedback: SiteFeedback): SiteFeedback => ({
+  ...feedback,
+  name: feedback.name === null ? null : maskPersonName(feedback.name),
+  whatsapp: maskPhone(feedback.whatsapp),
 });
 
 const maskEmailItem = <T extends EmailAccountListItem | EmailAccount>(item: T): T => ({
@@ -171,6 +178,7 @@ export function previewAdminDeps(deps: AdminDeps): AdminDeps {
       listReferralCandidates: each(maskReferralCandidate),
     }),
     stockAlerts: readOnly(deps.stockAlerts, { listAll: each(maskStockAlert) }),
+    siteFeedback: readOnly(deps.siteFeedback, { listAll: each(maskSiteFeedback) }),
     pricingRules: readOnly(deps.pricingRules, { listAll: null }),
     emailAccounts: readOnly(deps.emailAccounts, {
       listAll: each(maskEmailItem),

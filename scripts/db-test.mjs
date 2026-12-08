@@ -720,6 +720,7 @@ async function main() {
   await affiliateV3Checks();
   await refundChecks();
   await creditRefundChecks();
+  await siteFeedbackChecks();
 
   console.log(failures === 0 ? "\nTudo certo." : `\n${failures} verificação(ões) falharam.`);
   process.exitCode = failures === 0 ? 0 : 1;
@@ -3608,4 +3609,65 @@ async function creditRefundChecks() {
   const money = await refundPaidOrder(moneyAccount, 37000);
   await as("authenticated", ADMIN_ID, () => db.query(`select public.refund_order($1, 37000, true, null)`, [money]));
   check((await expensesOf(money)) === 1 && (await orderOf(money)).refund_credit_code === null, "reembolso em dinheiro continua lançando a despesa, sem código de saldo");
+}
+
+/** Ouvidoria: o visitante manda pelo site, só a equipe com Clientes lê, e o aviso vai só para o Jota. */
+async function siteFeedbackChecks() {
+  console.log("\nouvidoria");
+  const submit = (kind, message, name = null, whatsapp = null, ip = "198.51.100.70") =>
+    as("anon", null, () => db.query(`select public.submit_site_feedback($1, $2, $3, $4)`, [kind, message, name, whatsapp]), { ip });
+  const asAdmin = (fn) => as("authenticated", ADMIN_ID, fn);
+
+  await submit("idea", "  Podia ter filtro por nicho na vitrine.  ", "  Bia Souza ", "(84) 91234-5678");
+  const saved = (await db.query(`select id, kind, message, name, whatsapp, status from public.site_feedback order by created_at desc limit 1`)).rows[0];
+  check(
+    saved?.kind === "idea" && saved.message === "Podia ter filtro por nicho na vitrine." && saved.name === "Bia Souza" && saved.whatsapp === "84912345678" && saved.status === "new",
+    "visitante manda ideia; texto e nome sem espaços nas pontas, WhatsApp só com números, chega como nova",
+  );
+  await submit("praise", "Comprei e chegou rapidinho!", "", "");
+  const anonymous = (await db.query(`select name, whatsapp from public.site_feedback where kind = 'praise'`)).rows[0];
+  check(anonymous?.name === null && anonymous.whatsapp === null, "sem nome e sem WhatsApp a mensagem chega anônima");
+
+  const notice = (await db.query(`select title, body, link, recipient_role from public.notifications where kind = 'feedback' order by created_at limit 1`)).rows[0];
+  check(
+    notice?.title === "Ouvidoria: ideia" && notice.body === "Podia ter filtro por nicho na vitrine." && notice.link === "/admin/ouvidoria" && notice.recipient_role === "admin",
+    "o Jota recebe o aviso no sininho com o começo da mensagem",
+  );
+  const developerSees = await as("authenticated", DEVELOPER_ID, () => db.query(`select 1 from public.notifications where kind = 'feedback'`), { sessionId: DEVELOPER_SESSION });
+  check(developerSees.rows.length === 0, "a desenvolvedora não recebe o aviso da ouvidoria");
+
+  check(await rejects(() => submit("sugestao", "Uma mensagem qualquer aqui."), /check constraint|violates/), "assunto desconhecido é recusado");
+  check(await rejects(() => submit("idea", "curta"), /check constraint|violates/), "mensagem curta demais é recusada");
+  check(await rejects(() => submit("idea", "x".repeat(1001)), /check constraint|violates/), "mensagem longa demais é recusada");
+  check(await rejects(() => submit("idea", "Mensagem com número errado.", null, "123"), /check constraint|violates/), "WhatsApp incompleto é recusado");
+  check(
+    await rejects(() => as("anon", null, () => db.query(`insert into public.site_feedback (kind, message) values ('idea', 'Direto na tabela, sem passar pela função.')`)), /permission denied/),
+    "visitante não grava direto na tabela",
+  );
+  check(await rejects(() => as("anon", null, () => db.query(`select id from public.site_feedback`)), /permission denied/), "visitante não lê a ouvidoria");
+  const strangerReads = await as("authenticated", STRANGER_ID, () => db.query(`select id from public.site_feedback`));
+  check(strangerReads.rows.length === 0, "usuário que não é da equipe não lê a ouvidoria");
+
+  const adminReads = await asAdmin(() => db.query(`select id from public.site_feedback`));
+  check(adminReads.rows.length === 2, "o Jota lê as mensagens");
+  await asAdmin(() => db.query(`update public.site_feedback set status = 'read' where id = $1`, [saved.id]));
+  check((await db.query(`select status from public.site_feedback where id = $1`, [saved.id])).rows[0].status === "read", "o Jota marca como lida");
+  check(
+    await rejects(() => asAdmin(() => db.query(`update public.site_feedback set message = 'Outra coisa escrita pelo painel.' where id = $1`, [saved.id])), /permission denied/),
+    "ninguém reescreve a mensagem do visitante",
+  );
+  check(await rejects(() => asAdmin(() => db.query(`update public.site_feedback set status = 'sumida' where id = $1`, [saved.id])), /check constraint|violates/), "situação desconhecida é recusada");
+
+  const ticket = (
+    await asAdmin(() =>
+      db.query(`insert into public.support_tickets (title, description, area, priority) values ('Ouvidoria: filtro por nicho', 'Podia ter filtro por nicho na vitrine.', 'site', 'normal') returning id`),
+    )
+  ).rows[0].id;
+  await asAdmin(() => db.query(`update public.site_feedback set ticket_id = $1 where id = $2`, [ticket, saved.id]));
+  await db.query(`delete from public.support_tickets where id = $1`, [ticket]);
+  const unlinked = (await db.query(`select id, ticket_id from public.site_feedback where id = $1`, [saved.id])).rows[0];
+  check(unlinked?.id === saved.id && unlinked.ticket_id === null, "apagar o chamado da Layra não apaga a mensagem");
+
+  for (let attempt = 0; attempt < 5; attempt += 1) await submit("idea", `Mensagem de teste número ${attempt}.`, null, null, "198.51.100.99");
+  check(await rejects(() => submit("idea", "Sexta mensagem na mesma hora.", null, null, "198.51.100.99"), /too_many_attempts/), "no máximo 5 mensagens por hora do mesmo IP");
 }
