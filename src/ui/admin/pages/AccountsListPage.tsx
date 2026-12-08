@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { normalizeSearch } from "@/application/catalog";
 import { deleteAccounts, listAllAccounts, saveAccount } from "@/application/admin-use-cases";
 import { ACCOUNT_STATUSES, formatCount, isMonetized, type Account, type AccountStatus } from "@/domain/account";
+import { canEditAnnouncedAccounts } from "@/domain/admin-user";
 import { sortCountries, type Country } from "@/domain/country";
 import { formatBRL } from "@/domain/money";
 import { STOCK_CATEGORY_LABEL, countStockByCategory, stockCategoryOf, type StockCategory } from "@/domain/stock";
@@ -23,6 +24,7 @@ import { DeleteDialog, MobileSelectAll, RowTrashButton, SelectAllCheckbox, Selec
 import { Fab, LoadingBlock, PageHeader } from "../components/AdminUi";
 import { FilterSelect } from "../components/FilterSelect";
 import { Pagination } from "../components/Pagination";
+import { useViewAccess } from "../admin-view";
 import { useAdminQuery, useMutation } from "../hooks";
 import { useBulkDelete, type Noun } from "../lib/use-bulk-delete";
 import { usePagination } from "../lib/use-pagination";
@@ -97,6 +99,7 @@ function AccountIdentity({ account }: { account: Account }) {
           <span className="truncate">{account.handle}</span>
           {isMonetized(account) && <MonetizedBadge />}
         </p>
+        {account.announcedBy && <p className="truncate text-xs text-mist">Anunciada por {account.announcedBy}</p>}
       </div>
     </div>
   );
@@ -137,18 +140,20 @@ interface ListProps {
   onDelete: (account: Account) => void;
   selection: Selection;
   busy: boolean;
+  /** Ajudante não apaga conta anunciada: sem caixinha de seleção nem lixeira. */
+  canDelete: boolean;
 }
 
 const selectedRow = "bg-electric/[0.06] hover:bg-electric/[0.08]";
 
-function AccountsTable({ accounts, onStatusChange, onShare, onDelete, selection, busy }: ListProps) {
+function AccountsTable({ accounts, onStatusChange, onShare, onDelete, selection, busy, canDelete }: ListProps) {
   return (
     <div className="hidden overflow-hidden rounded-3xl border border-line lg:block">
       <table className="w-full text-left text-sm">
         <thead className="bg-surface text-xs text-mist">
           <tr>
             <th scope="col" className="w-12 py-1.5 pl-3">
-              <SelectAllCheckbox selection={selection} total={accounts.length} />
+              {canDelete && <SelectAllCheckbox selection={selection} total={accounts.length} />}
             </th>
             <th scope="col" className="py-3 pr-5 pl-1 font-medium">Conta</th>
             <th scope="col" className="px-4 py-3 font-medium">Rede</th>
@@ -165,11 +170,13 @@ function AccountsTable({ accounts, onStatusChange, onShare, onDelete, selection,
               className={cn("relative transition-colors hover:bg-white/[0.02]", selection.selected.has(account.id) && selectedRow)}
             >
               <td className="py-3 pl-3">
-                <SelectCheckbox
-                  checked={selection.selected.has(account.id)}
-                  label={`Selecionar ${account.handle}`}
-                  onChange={() => selection.toggle(account.id)}
-                />
+                {canDelete && (
+                  <SelectCheckbox
+                    checked={selection.selected.has(account.id)}
+                    label={`Selecionar ${account.handle}`}
+                    onChange={() => selection.toggle(account.id)}
+                  />
+                )}
               </td>
               <td className="py-3 pr-5 pl-1"><AccountIdentity account={account} /></td>
               <td className="px-4 py-3 text-fog">{PLATFORM_LABEL[account.platform]}</td>
@@ -185,7 +192,7 @@ function AccountsTable({ accounts, onStatusChange, onShare, onDelete, selection,
                 <span className="flex justify-end">
                   <ShareButton account={account} onShare={onShare} />
                   <SiteLink account={account} />
-                  <RowTrashButton label={`Apagar ${account.handle}`} onClick={() => onDelete(account)} />
+                  {canDelete && <RowTrashButton label={`Apagar ${account.handle}`} onClick={() => onDelete(account)} />}
                 </span>
               </td>
             </tr>
@@ -196,7 +203,7 @@ function AccountsTable({ accounts, onStatusChange, onShare, onDelete, selection,
   );
 }
 
-function AccountsCards({ accounts, onStatusChange, onShare, selection, busy }: ListProps) {
+function AccountsCards({ accounts, onStatusChange, onShare, selection, busy, canDelete }: ListProps) {
   return (
     <ul className="grid grid-cols-1 gap-2.5 lg:hidden">
       {accounts.map((account) => (
@@ -209,12 +216,14 @@ function AccountsCards({ accounts, onStatusChange, onShare, selection, busy }: L
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-1">
-              <SelectCheckbox
-                checked={selection.selected.has(account.id)}
-                label={`Selecionar ${account.handle}`}
-                onChange={() => selection.toggle(account.id)}
-                className="-ml-2"
-              />
+              {canDelete && (
+                <SelectCheckbox
+                  checked={selection.selected.has(account.id)}
+                  label={`Selecionar ${account.handle}`}
+                  onChange={() => selection.toggle(account.id)}
+                  className="-ml-2"
+                />
+              )}
               <AccountIdentity account={account} />
             </div>
             <span className="flex shrink-0">
@@ -261,6 +270,8 @@ export default function AccountsListPage() {
   const [status, setStatus] = useState<AccountStatus | "all">("all");
   const [monetization, setMonetization] = useState<MonetizationFilter>("all");
   const [country, setCountry] = useState<string>("all");
+  const [announcer, setAnnouncer] = useState<string>("all");
+  const canDelete = canEditAnnouncedAccounts(useViewAccess());
   const [category, setCategory] = useState<StockCategory | null>(null);
   const [sharing, setSharing] = useState<Account | null>(null);
   const [shareMode, setShareMode] = useState<MessageMode | undefined>(undefined);
@@ -286,6 +297,13 @@ export default function AccountsListPage() {
   }, [accounts]);
 
 
+  /** Quem já anunciou alguma conta, em ordem alfabética. */
+  const announcers = useMemo<string[]>(() => {
+    if (accounts.status !== "success") return [];
+    const names = new Set(accounts.data.flatMap((account) => (account.announcedBy ? [account.announcedBy] : [])));
+    return [...names].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [accounts]);
+
   const stockCounts = useMemo(() => (accounts.status === "success" ? countStockByCategory(accounts.data) : []), [accounts]);
 
   const visible = useMemo(() => {
@@ -296,15 +314,16 @@ export default function AccountsListPage() {
         (platform === "all" || account.platform === platform) &&
         (status === "all" || account.status === status) &&
         (country === "all" || account.country === country) &&
+        (announcer === "all" || account.announcedBy === announcer) &&
         matchesMonetization(account, monetization) &&
         (category === null || stockCategoryOf(account) === category) &&
         (!needle || normalizeSearch(`${account.displayName} ${account.handle}`).includes(needle)),
     );
-  }, [accounts, query, platform, status, country, monetization, category]);
+  }, [accounts, query, platform, status, country, announcer, monetization, category]);
 
   const pagination = usePagination(visible, {
     list: "accounts",
-    resetKey: [query, platform, status, country, monetization, category].join("|"),
+    resetKey: [query, platform, status, country, announcer, monetization, category].join("|"),
   });
   const pageIds = useMemo(() => pagination.pageItems.map((account) => account.id), [pagination.pageItems]);
   const selection = useSelection(pageIds);
@@ -325,6 +344,7 @@ export default function AccountsListPage() {
     onDelete: (account) => trash.ask([account]),
     selection,
     busy: changeStatus.pending,
+    canDelete,
   };
 
   const total = accounts.status === "success" ? accounts.data.length : 0;
@@ -397,6 +417,15 @@ export default function AccountsListPage() {
             options={MONETIZATION_OPTIONS}
             onChange={setMonetization}
           />
+          {announcers.length > 0 && (
+            <FilterSelect
+              label="Quem anunciou"
+              className="lg:min-w-0 lg:flex-1 2xl:w-44 2xl:flex-none"
+              value={announcer}
+              options={[{ value: "all", label: "Quem anunciou: todos" }, ...announcers.map((name) => ({ value: name, label: name }))]}
+              onChange={setAnnouncer}
+            />
+          )}
           <ButtonLink to="/admin/contas/nova" className="h-11 w-40 shrink-0 shadow-none hover:shadow-none max-lg:hidden">
             <Plus aria-hidden className="size-4" /> Nova conta
           </ButtonLink>
@@ -418,13 +447,13 @@ export default function AccountsListPage() {
           description={
             category
               ? `Nenhuma conta de ${STOCK_CATEGORY_LABEL[category]} com esses filtros. Toque no tipo de novo para ver todas.`
-              : "Mude a busca, a rede, o status, o país ou a monetização."
+              : "Mude a busca, a rede, o status, o país, a monetização ou quem anunciou."
           }
         />
       )}
       {visible.length > 0 && (
         <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
-          <MobileSelectAll selection={selection} total={pagination.pageItems.length} />
+          {canDelete && <MobileSelectAll selection={selection} total={pagination.pageItems.length} />}
           <AccountsTable {...listProps} />
           <AccountsCards {...listProps} />
           <Pagination pagination={pagination} noun={ACCOUNT_NOUN} />
@@ -438,7 +467,7 @@ export default function AccountsListPage() {
           setShareMode(undefined);
         }}
       />
-      <SelectionBar selection={selection} noun={ACCOUNT_NOUN} onDelete={askDeleteSelected} />
+      {canDelete && <SelectionBar selection={selection} noun={ACCOUNT_NOUN} onDelete={askDeleteSelected} />}
       <DeleteDialog
         open={trash.open}
         count={trash.pending.length}

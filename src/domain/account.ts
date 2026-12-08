@@ -140,6 +140,8 @@ export type Account = AccountData & {
   reservedUntil: string | null;
   /** Nome do país, lido junto com a conta. */
   countryName: string;
+  /** Quem da equipe anunciou a conta. Só o painel lê; nulo nas contas de antes desse registro. */
+  announcedBy?: string | null;
 };
 
 export type AccountOf<P extends Platform> = Extract<Account, { platform: P }>;
