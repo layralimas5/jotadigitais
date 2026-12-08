@@ -46,18 +46,7 @@ import {
   SUPPORT_PRIORITIES,
   SUPPORT_STATUSES,
 } from "@/domain/support-ticket";
-import {
-  FAQ_TOPICS,
-  isPageButtonUrl,
-  MAX_ABOUT_HIGHLIGHTS,
-  MAX_ABOUT_PHOTOS,
-  MAX_CATALOG_TRUST_POINTS,
-  MAX_PAGE_BUTTONS,
-  MAX_PARTNER_STEPS,
-  MAX_PROOF_POINTS,
-  PAGE_BUTTON_ACTIONS,
-  PROOF_ICONS,
-} from "@/domain/site-content";
+import { CATALOG_CARD_TEXT_MAX, CATALOG_CARDS, FAQ_TOPICS, isPageButtonUrl, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PAGE_BUTTONS, MAX_PARTNER_STEPS, MAX_PROOF_POINTS, PAGE_BUTTON_ACTIONS, PROOF_ICONS, type CatalogCard } from "@/domain/site-content";
 import { HEX_COLOR_PATTERN, MAX_TAG_KEY_LENGTH, TAG_KEY_PATTERN } from "@/domain/tag-color";
 import { STOCK_ALERT_CATEGORIES } from "@/domain/stock-alert";
 import { TESTIMONIAL_KINDS } from "@/domain/testimonial";
@@ -899,6 +888,9 @@ const descriptionTemplatesSchema = z.object(
 const fixedSpecList = z.array(z.object({ label: copy(40), value: copy(60) })).max(8, "Use no máximo 8 linhas.");
 const titleBlock = { eyebrow: copy(40), title: copy(90), description: copy(240) };
 
+/** Frase curta de cada card da vitrine (todas as contas e cada tipo de estoque). */
+const catalogCardTexts = z.object(Object.fromEntries(CATALOG_CARDS.map((card) => [card, copy(CATALOG_CARD_TEXT_MAX)])) as Record<CatalogCard, ReturnType<typeof copy>>);
+
 /** Prova salva antes de existir a escolha de ícone era só o texto: vira texto com ícone automático. */
 const proofPoint = z.preprocess(
   (value) => (typeof value === "string" ? { text: value, icon: "auto" } : value),
@@ -970,13 +962,13 @@ export const siteContentSchema = z.object({
   }),
   catalogPage: z.object({
     ...titleBlock,
-    trustPoints: z.array(proofPoint).max(MAX_CATALOG_TRUST_POINTS, `Use no máximo ${MAX_CATALOG_TRUST_POINTS} garantias.`),
-    howItWorksLink: copy(40),
+    titleHighlight: z.string().trim().max(40, "Use no máximo 40 caracteres."),
+    securityTitle: copy(60),
+    securityText: copy(200),
+    howItWorksButton: copy(50),
     categoriesTitle: copy(60),
-    categoriesHint: copy(120),
-    instagramText: copy(160),
-    youtubeText: copy(160),
-    facebookText: copy(160),
+    categoriesHint: copy(160),
+    cardTexts: catalogCardTexts,
     alertButton: copy(60),
     soldOutButton: copy(60),
     soldOutOneButton: copy(60),

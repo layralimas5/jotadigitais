@@ -10,7 +10,7 @@ import { EMPTY_DESCRIPTION_TEMPLATES, type DescriptionTemplates } from "./accoun
 import type { LeadSource } from "./lead";
 import type { PaymentPlan } from "./payment";
 import type { Platform } from "./platform";
-import type { StockCategory } from "./stock";
+import { STOCK_CATEGORIES, type StockCategory } from "./stock";
 
 export interface TitleBlock {
   eyebrow: string;
@@ -112,8 +112,12 @@ export interface PageButton {
   url: string;
 }
 
-/** Garantias do topo da vitrine: no celular dividem uma faixa só, então poucas. */
-export const MAX_CATALOG_TRUST_POINTS = 3;
+/** Cards da vitrine: um com todas as contas e um por tipo de estoque. */
+export const CATALOG_CARDS = ["all", ...STOCK_CATEGORIES] as const;
+export type CatalogCard = (typeof CATALOG_CARDS)[number];
+
+/** Frase dos cards da vitrine: com mais que isso o card cresce demais no celular. */
+export const CATALOG_CARD_TEXT_MAX = 50;
 
 /** Mais botões que isso viram uma fila no celular. O primeiro é o destaque; os outros, secundários. */
 export const MAX_PAGE_BUTTONS = 3;
@@ -174,24 +178,25 @@ export interface SiteContent {
   };
   /** Vitrine (/contas): topo, cards dos tipos de conta e os botões do "Me avise quando chegar". */
   catalogPage: TitleBlock & {
-    /** Frases curtas de segurança abaixo do texto de apoio, cada uma com seu ícone. Nenhuma: a faixa some. */
-    trustPoints: ProofPoint[];
-    /** Link para os passos da compra (Como funciona, na home). */
-    howItWorksLink: string;
+    /** Fim do título, com o degradê da marca. Vazio: o título fica todo branco. */
+    titleHighlight: string;
+    /** Card abaixo do texto de apoio. Aceita {dias}. */
+    securityTitle: string;
+    securityText: string;
+    /** Botão que abre ali mesmo os passos da compra (os mesmos de Como funciona, na página inicial). */
+    howItWorksButton: string;
     /** Cards dos tipos de conta: quantas tem de cada um e, ao tocar, a vitrine mostra só aquele tipo. */
     categoriesTitle: string;
     categoriesHint: string;
-    /** Texto do card de cada rede. Nos tipos de TikTok o card usa os textos do guia (guideFull, guidePilot...). */
-    instagramText: string;
-    youtubeText: string;
-    facebookText: string;
+    /** Frase curta de cada card, abaixo do nome do tipo (até CATALOG_CARD_TEXT_MAX caracteres). */
+    cardTexts: Record<CatalogCard, string>;
     /** Botão quando nenhum tipo está esgotado. */
     alertButton: string;
     /** Botão com mais de um tipo esgotado. */
     soldOutButton: string;
     /** Botão com um tipo esgotado só: {tipo} vira o nome dele. */
     soldOutOneButton: string;
-    /** Card "o que é cada tipo de TikTok", que abre na primeira visita à vitrine e pelo botão guideButton. Os textos também vão nos cards dos tipos. */
+    /** Card "o que é cada tipo de TikTok", que abre na primeira visita à vitrine e pelo botão guideButton. */
     guideTitle: string;
     guideIntro: string;
     guideFull: string;
@@ -492,20 +497,26 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
   },
   catalogPage: {
-    eyebrow: "Vitrine",
-    title: "Escolha sua conta",
-    description: "Contas prontas de TikTok, Instagram, YouTube e Facebook. Compare os números e leve a sua.",
-    trustPoints: [
-      { text: "Conta conferida antes da vitrine", icon: "auto" },
-      { text: "Acesso entregue no seu WhatsApp", icon: "auto" },
-      { text: "Pix ou até 12x no cartão", icon: "auto" },
-    ],
-    howItWorksLink: "Como funciona a compra",
-    categoriesTitle: "Qual tipo de conta você procura?",
-    categoriesHint: "Toque em um tipo para ver só as contas dele.",
-    instagramText: "Perfis com seguidores para divulgar, fazer publis e vender pelo Instagram.",
-    youtubeText: "Canais com inscritos e vídeos no ar, prontos para você postar e crescer.",
-    facebookText: "Páginas e perfis com seguidores para divulgar e vender no Facebook.",
+    eyebrow: "Nosso catálogo",
+    title: "Encontre sua",
+    titleHighlight: "próxima conta",
+    description:
+      "Contas de TikTok, Instagram, YouTube e Facebook prontas para usar. Veja os números de cada uma, escolha a sua e receba o acesso no WhatsApp.",
+    securityTitle: "Mais segurança na sua compra",
+    securityText: "Toda conta é conferida antes de entrar na vitrine e tem {dias} dias de garantia.",
+    howItWorksButton: "Entenda como funciona a compra",
+    categoriesTitle: "Escolha o tipo de conta",
+    categoriesHint: "Cada tipo serve para um objetivo. Toque em um para ver só as contas dele.",
+    cardTexts: {
+      all: "Todas as redes e tipos numa lista só",
+      shop_full: "Todos os produtos do Shop liberados",
+      shop_pilot: "Shop ativo, com alguns limites",
+      tiktok_monetized: "Recebe pelos vídeos, sem Shop",
+      tiktok: "Perfil com seguidores, sem Shop",
+      instagram: "Perfis com seguidores para divulgar",
+      youtube: "Canais com inscritos e vídeos no ar",
+      facebook: "Páginas e perfis com seguidores",
+    },
     alertButton: "Me avise quando chegar conta",
     soldOutButton: "Me avise quando chegar o que está esgotado",
     soldOutOneButton: "Me avise quando chegar {tipo}",
@@ -723,20 +734,22 @@ function upgradePartnerPage(saved: Record<string, unknown>): Record<string, unkn
 }
 
 /** Texto de fábrica do topo da vitrine antes do chamado "Muito seco a parte da vitrine". */
-const RETIRED_CATALOG_COPY: Readonly<Record<string, string>> = {
+const RETIRED_CATALOG_INTRO: Readonly<Record<string, string>> = {
+  eyebrow: "Vitrine",
   title: "Contas disponíveis",
   description: "TikTok, Instagram, YouTube e Facebook. Cada conta é única e conferida antes de entrar na vitrine.",
 };
 
 /**
- * Salvar qualquer seção grava o site inteiro, então o texto de fábrica antigo ficou salvo sem o Jota ter mexido.
- * Se ainda é igual ao antigo, sai do salvo e o topo novo entra; texto que ele editou continua.
+ * Vitrine salva antes do topo novo (sem titleHighlight). Salvar qualquer seção grava o site inteiro, então o texto de
+ * fábrica antigo ficou salvo sem o Jota ter mexido: o que ainda é igual a ele sai e o padrão novo entra. Título que ele
+ * escreveu fica, sem o degradê novo, para "próxima conta" não aparecer colado nele. Salvo de novo, não passa mais aqui.
  */
 function upgradeCatalogIntro(saved: Record<string, unknown>): Record<string, unknown> {
   const page = saved.catalogPage;
-  if (!isPlainObject(page)) return saved;
-  const kept = Object.entries(page).filter(([key, value]) => RETIRED_CATALOG_COPY[key] !== value);
-  return { ...saved, catalogPage: Object.fromEntries(kept) };
+  if (!isPlainObject(page) || "titleHighlight" in page) return saved;
+  const kept = Object.fromEntries(Object.entries(page).filter(([key, value]) => RETIRED_CATALOG_INTRO[key] !== value));
+  return { ...saved, catalogPage: "title" in kept ? { ...kept, titleHighlight: "" } : kept };
 }
 
 /**

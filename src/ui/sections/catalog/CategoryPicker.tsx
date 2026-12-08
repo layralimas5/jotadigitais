@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import type { Account } from "@/domain/account";
-import { countAvailableByCategory, type StockCategory } from "@/domain/stock";
+import type { CatalogCard } from "@/domain/site-content";
+import { countAvailableByCategory, platformOfStockCategory, type StockCategory } from "@/domain/stock";
 import { STOCK_ALERT_CATEGORY_LABEL, isStockAlertCategory, type StockAlertCategory } from "@/domain/stock-alert";
+import { storefrontCategories } from "@/domain/storefront";
 import { AccountKindsGuide } from "@/ui/components/account/AccountKindsGuide";
 import { ReadyCheckoutLink } from "@/ui/components/ReadyCheckoutLink";
 import { Reveal, RevealItem } from "@/ui/components/Reveal";
@@ -10,13 +12,36 @@ import type { AsyncState } from "@/ui/hooks/useAsync";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { cn } from "@/ui/lib/cn";
 import { editable } from "@/ui/lib/site-preview";
-import { CategoryCard, type Availability } from "./CategoryCard";
-import { shownCategories } from "./category-view";
+import { CatalogCardLink, type Availability } from "./CatalogCardLink";
 
 type AvailableCounts = Readonly<Record<StockCategory, number>>;
 
-/** No computador os cards viram grade: 4 colunas só quando fecham linhas cheias (4) ou quase (7); senão 3. */
-const gridColumnsFor = (count: number) => (count === 4 || count >= 7 ? "lg:grid-cols-4" : "lg:grid-cols-3");
+interface GridLayout {
+  /** Colunas do tablet em diante; no celular são sempre duas. */
+  columns: string;
+  /** Onde "Todas as contas" ocupa duas colunas para fechar as linhas sem buraco. */
+  wideAll: string;
+}
+
+/** Grade de cards por quantidade, sempre com linhas cheias. Com todos os tipos (8 cards) ficam duas linhas de 4. */
+const GRID_LAYOUTS: Readonly<Record<number, GridLayout>> = {
+  1: { columns: "grid-cols-1 sm:max-w-sm", wideAll: "" },
+  2: { columns: "", wideAll: "" },
+  3: { columns: "md:grid-cols-3", wideAll: "max-md:col-span-2" },
+  4: { columns: "md:grid-cols-4", wideAll: "" },
+  5: { columns: "md:grid-cols-3 lg:grid-cols-5", wideAll: "max-lg:col-span-2" },
+  6: { columns: "md:grid-cols-3", wideAll: "" },
+  7: { columns: "md:grid-cols-4", wideAll: "col-span-2" },
+};
+
+const gridLayoutFor = (count: number): GridLayout => GRID_LAYOUTS[count] ?? { columns: "md:grid-cols-4", wideAll: "" };
+
+/** Todas as contas disponíveis; sem a contagem, o estado dela. */
+function totalOf(stock: AsyncState<Account[]>): Availability {
+  if (stock.status === "loading") return "loading";
+  if (stock.status === "error") return "unknown";
+  return stock.data.filter((account) => account.status === "available").length;
+}
 
 interface StockActionsProps {
   available: AvailableCounts | null;
@@ -52,50 +77,49 @@ function StockActions({ available, categories, alertPreset }: StockActionsProps)
 interface CategoryPickerProps {
   /** Estoque inteiro, sem os filtros: a contagem de cada tipo não muda ao filtrar a lista. */
   stock: AsyncState<Account[]>;
-  selected: StockCategory | undefined;
-  onSelect: (category: StockCategory) => void;
+  /** Card marcado; nulo quando a lista mostra uma fatia que nenhum card representa. */
+  selected: CatalogCard | null;
+  searchFor: (card: CatalogCard) => string;
+  onPick: () => void;
   alertPreset: readonly StockAlertCategory[];
   className?: string;
 }
 
 /**
- * "Escolha o tipo de conta" (chamado "Muito seco a parte da vitrine"): no lugar das etiquetas de estoque, um card por
- * tipo com o que ele é e quantas tem. No celular os cards correm de lado, para a lista de contas continuar perto.
+ * "Escolha o tipo de conta" (chamado "Muito seco a parte da vitrine"): um card com todas as contas e um por tipo de
+ * estoque, com o que ele é e quantas tem. Tocar num card mostra só aquele tipo na lista.
  */
-export function CategoryPicker({ stock, selected, onSelect, alertPreset, className }: CategoryPickerProps) {
+export function CategoryPicker({ stock, selected, searchFor, onPick, alertPreset, className }: CategoryPickerProps) {
   const copy = useSiteContent().catalogPage;
   const available = useMemo(() => (stock.status === "success" ? countAvailableByCategory(stock.data) : null), [stock]);
-  const categories = shownCategories(copy.hiddenCategories, available);
-  const availabilityOf = (category: StockCategory): Availability =>
-    stock.status === "loading" ? "loading" : available ? available[category] : "unknown";
+  const categories = storefrontCategories(copy.hiddenCategories, available);
+  const cards: CatalogCard[] = ["all", ...categories];
+  const layout = gridLayoutFor(cards.length);
+  const showsTikTokTypes = categories.some((category) => platformOfStockCategory(category) === "tiktok");
+  const availabilityOf = (card: CatalogCard): Availability => {
+    if (card === "all") return totalOf(stock);
+    if (stock.status === "loading") return "loading";
+    return available ? available[card] : "unknown";
+  };
 
   return (
     <section aria-labelledby="tipos-title" className={className}>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div>
-          <h2 id="tipos-title" {...editable("catalogPage.categoriesTitle")} className="font-display text-lg font-semibold text-white sm:text-xl">
+        <div className="max-w-xl">
+          <h2 id="tipos-title" {...editable("catalogPage.categoriesTitle")} className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
             {copy.categoriesTitle}
           </h2>
-          <p {...editable("catalogPage.categoriesHint")} className="mt-1 text-sm text-mist">
+          <p {...editable("catalogPage.categoriesHint")} className="mt-1.5 text-sm leading-relaxed text-pretty text-mist">
             {copy.categoriesHint}
           </p>
         </div>
-        <AccountKindsGuide />
+        {showsTikTokTypes && <AccountKindsGuide />}
       </div>
 
-      <Reveal
-        as="ul"
-        stagger
-        trigger="mount"
-        className={cn(
-          "-mx-4 mt-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:thin] sm:-mx-6 sm:scroll-px-6 sm:px-6",
-          "lg:mx-0 lg:grid lg:overflow-visible lg:p-0",
-          gridColumnsFor(categories.length),
-        )}
-      >
-        {categories.map((category) => (
-          <RevealItem as="li" key={category} className="w-[15.5rem] shrink-0 snap-start lg:w-auto">
-            <CategoryCard category={category} available={availabilityOf(category)} selected={selected === category} onSelect={() => onSelect(category)} />
+      <Reveal as="ul" stagger trigger="mount" className={cn("mt-5 grid grid-cols-2 gap-2.5 sm:gap-3", layout.columns)}>
+        {cards.map((card) => (
+          <RevealItem as="li" key={card} className={card === "all" ? layout.wideAll : undefined}>
+            <CatalogCardLink card={card} available={availabilityOf(card)} selected={selected === card} search={searchFor(card)} onPick={onPick} />
           </RevealItem>
         ))}
       </Reveal>
