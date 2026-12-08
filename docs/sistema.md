@@ -23,6 +23,13 @@ Tudo o que ele salva aparece no site na hora. A primeira tela é o **Dashboard**
   - Confirmar pagamento: a conta fica reservada sem prazo.
   - Marcar como entregue: a conta vira vendida.
   - Cancelar: a conta volta para a vitrine.
+  - **Pré-reserva no checkout** (`start_checkout_hold`, 20270201120000): ao entrar no checkout, as contas ficam
+    guardadas por 5 minutos (`checkout_prehold_minutes()`) para quem está preenchendo. Quem abre a mesma conta vê
+    "Alguém está finalizando a compra desta conta. Ela volta em X min se não for comprada". No "Finalizar", o
+    `create_order` recusa conta guardada para outra pessoa e a pré-reserva da própria pessoa vira a reserva de sempre.
+    Sem cron: passou do prazo, está livre. A pessoa é um código anônimo do navegador (cabeçalho `x-checkout-holder`;
+    o banco guarda só o hash). Um carrinho guardado por vez, o prazo não renova ao recarregar e, depois de acabar,
+    outra pré-reserva só 10 minutos depois. Sem a função no banco, o site segue o checkout antigo.
   - O checkout tem dois passos: primeiro a **ficha completa** (nome, CPF/CNPJ com dígito verificador, nascimento com
     18 anos ou mais, e-mail, WhatsApp, Instagram opcional, cidade e UF), depois o pagamento. `place_order` valida a
     ficha de novo no banco e a grava no próprio pedido (`orders.customer_*`). Só administradores leem; a página
@@ -137,6 +144,7 @@ A própria aba APIs mostra esse passo a passo enquanto o ID não estiver configu
 
 - `npm run db:test`: aplica as migrations num Postgres em memória (PGlite) e verifica RLS, reserva, prazo,
   transições de pedido, parceiros, data de entrega, lista de usuários e storage.
+- `npm run db:test:checkout-hold`: pré-reserva do checkout (outra pessoa barrada, prazo, carrinho, limites, acesso).
 - `npm run typecheck` e `npm run build`.
 
 ## Próximos passos

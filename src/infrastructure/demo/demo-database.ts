@@ -1,4 +1,5 @@
 import type { DemoAffiliateState } from "./demo-affiliates";
+import type { DemoCheckoutHold } from "./demo-checkout-holds";
 import type { DemoCourseState } from "./demo-course";
 import type { Country } from "@/domain/country";
 import type { WhatsAppFlow } from "@/domain/whatsapp-flow";
@@ -106,6 +107,8 @@ export interface DemoState {
   affiliateProgram?: DemoAffiliateState;
   /** Área do aluno do modo demonstração (ver demo-course). */
   courseArea?: DemoCourseState;
+  /** Pré-reservas do checkout (ver demo-checkout-holds). */
+  checkoutHolds?: DemoCheckoutHold[];
 }
 
 function seedState(): DemoState {

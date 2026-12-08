@@ -8,6 +8,9 @@ import { createClient } from "@supabase/supabase-js";
 import type { AdminDeps } from "@/application/admin-use-cases";
 import type { UseCaseDeps } from "@/application/use-cases";
 import { DemoAccountReleaseRepository } from "@/infrastructure/demo/demo-account-releases";
+import { DemoCheckoutHoldService } from "@/infrastructure/demo/demo-checkout-holds";
+import { checkoutHolderToken } from "@/infrastructure/checkout-holder";
+import { SupabaseCheckoutHoldService } from "@/infrastructure/supabase/supabase-checkout-holds";
 import { SupabaseAccountReleaseChecker, SupabaseAccountReleaseRepository } from "@/infrastructure/supabase/supabase-account-releases";
 import { DemoDatabase } from "@/infrastructure/demo/demo-database";
 import { DemoDeliveryMessageRepository, DemoProfileLoginRepository } from "@/infrastructure/demo/demo-delivery";
@@ -118,7 +121,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
     });
   const accounts = new SupabaseAccountRepository(client);
   const testimonials = new SupabaseTestimonialRepository(client);
-  const orders = new SupabaseOrderRepository(client);
+  const orders = new SupabaseOrderRepository(client, checkoutHolderToken);
   const settings = new SupabaseStoreSettingsRepository(client, defaultStoreSettings);
   const siteContent = new SupabaseSiteContentRepository(client);
   const legal = new SupabaseLegalDocumentRepository(client);
@@ -140,6 +143,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       stockAlerts: new SupabaseStockAlertService(client),
       siteFeedback: new SupabaseSiteFeedbackService(client),
       accountReleases: new SupabaseAccountReleaseChecker(client),
+      checkoutHolds: new SupabaseCheckoutHoldService(client, checkoutHolderToken),
     },
     admin: {
       auth: new SupabaseAuthService(client, passwordChecker),
@@ -199,7 +203,7 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
   const store = {
     accounts: new DemoAccountRepository(db),
     testimonials: new DemoTestimonialRepository(db),
-    orders: new DemoOrderRepository(db),
+    orders: new DemoOrderRepository(db, checkoutHolderToken),
     settings: new DemoStoreSettingsRepository(db, defaultStoreSettings),
     siteContent: new DemoSiteContentRepository(db),
     tagColors: new DemoTagColorRepository(db),
@@ -251,7 +255,16 @@ function demoContainer(): Container {
   const { store, admin, releases } = demoAdminDeps(db);
   return {
     mode: "demo",
-    store: { ...store, accountReleases: releases, payments: new DemoPaymentGateway(store.orders), privacy: new DemoPrivacyService(db), coupons: new DemoCouponService(db), stockAlerts: new DemoStockAlertService(db), siteFeedback: new DemoSiteFeedbackService(db) },
+    store: {
+      ...store,
+      accountReleases: releases,
+      payments: new DemoPaymentGateway(store.orders),
+      privacy: new DemoPrivacyService(db),
+      coupons: new DemoCouponService(db),
+      stockAlerts: new DemoStockAlertService(db),
+      siteFeedback: new DemoSiteFeedbackService(db),
+      checkoutHolds: new DemoCheckoutHoldService(db, checkoutHolderToken),
+    },
     admin,
     affiliates: { portal: new DemoAffiliatePortalService(db), tracking: new DemoAffiliateTrackingService(db) },
     students: new DemoStudentPortalService(db),

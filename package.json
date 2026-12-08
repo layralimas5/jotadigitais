@@ -13,6 +13,7 @@
     "db:test:referrals": "node scripts/db-test-referrals.mjs",
     "db:test:supplier-partners": "node scripts/db-test-supplier-partners.mjs",
     "db:test:site-videos": "node scripts/db-test-site-videos.mjs",
+    "db:test:checkout-hold": "node scripts/db-test-checkout-hold.mjs",
     "test:referral": "node scripts/referral-match-check.ts",
     "test:profile-link": "node scripts/profile-link-check.ts"
   },

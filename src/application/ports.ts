@@ -3,6 +3,7 @@ import type { Coupon, CouponData, CouponPreview } from "@/domain/coupon";
 import type { WhatsAppFlow, WhatsAppFlowDraft } from "@/domain/whatsapp-flow";
 import type { Country } from "@/domain/country";
 import type { Account, AccountData } from "@/domain/account";
+import type { CheckoutHold } from "@/domain/checkout-hold";
 import type { AccessProfileUpdate, AccessUser } from "@/domain/access-user";
 import type { AdminRole, AdminUser, AdminUserAccess, NewAdminUser, StaffPermission } from "@/domain/admin-user";
 import type { CalendarConnection, CalendarEvent, CalendarEventDraft, UpsertResult } from "@/domain/calendar";
@@ -193,11 +194,23 @@ export interface AdminCouponRepository {
 
 export interface OrderRepository {
   /**
-   * Cria o pedido e reserva as contas numa operação só. Falha se alguma já estiver reservada ou vendida.
+   * Cria o pedido e reserva as contas numa operação só. Falha se alguma já estiver reservada ou vendida, e com
+   * `AccountHeldError` se estiver guardada para outra pessoa no checkout. A pré-reserva da própria pessoa vira o pedido.
    * Com várias contas, devolve o pedido principal do carrinho.
    */
   place(input: NewOrder): Promise<Order>;
   findByCode(code: string): Promise<Order | null>;
+}
+
+/**
+ * Pré-reserva do checkout: as contas ficam guardadas para quem está preenchendo os dados. A pessoa é este navegador
+ * (token anônimo), e o prazo, as regras e os limites são do banco.
+ */
+export interface CheckoutHoldService {
+  /** Guarda as contas para esta pessoa, ou devolve o prazo que ela já tinha (não renova). */
+  start(accountIds: readonly string[]): Promise<CheckoutHold>;
+  /** A pessoa saiu do checkout destas contas: elas ficam livres na hora. */
+  release(accountIds: readonly string[]): Promise<void>;
 }
 
 /**

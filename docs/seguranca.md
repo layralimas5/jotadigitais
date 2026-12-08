@@ -12,6 +12,7 @@ tabela nova e depois de integrar serviço de terceiro.
 | Admin só com sessão válida | `is_admin()`: sessão de até 7 dias, encerrada no "Sair" deixa de valer na hora, código do app para quem ligou as duas etapas |
 | Verificação em duas etapas (TOTP) | Configurações > Verificação em duas etapas; o login pede o código depois da senha |
 | CPF/CNPJ cifrado | `pgcrypto` com a chave `pii_encryption_key` no Vault. O painel lê por `customer_document_plain` e `document_plain` (só admin) |
+| Pré-reserva do checkout | tabela `checkout_holds` com RLS e sem acesso direto; só as funções `start_checkout_hold` e `release_checkout_hold`. Por pessoa (código anônimo do navegador): um carrinho guardado por vez, prazo de 5 min que não renova, 10 min de espera depois. Por rede (`request_ip()`, IPv6 por /64): no máximo 5 contas guardadas ao mesmo tempo e 30 pré-reservas novas por hora, com aviso no sininho. Passou do limite, o checkout segue sem pré-reserva |
 | Limite de tentativas | checkout (3 pedidos abertos por IP, 2 por e-mail/WhatsApp/CPF, reserva fixa de 2h), página do pedido (60 a cada 10 min) e Meus dados (10 por hora). IP vem do `cf-connecting-ip` |
 | Auditoria | tabela `audit_events`: logins de admin, exclusões, status de pedido, preço de conta, textos da loja, usuários, anonimização e retenção. Guardada por 1 ano |
 | Avisos no sininho | tipo "Segurança": login no painel, usuário criado ou removido, limite de tentativas atingido |

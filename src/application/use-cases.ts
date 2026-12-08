@@ -3,6 +3,7 @@ import { isListedInStore, isPurchasable } from "@/domain/account";
 import { matchesAccountKind } from "@/domain/account-kind";
 import { stockCategoryOf } from "@/domain/stock";
 import { AccountNotFoundError, AccountUnavailableError, OrderNotFoundError } from "@/domain/errors";
+import type { CheckoutHold } from "@/domain/checkout-hold";
 import type { CouponPreview } from "@/domain/coupon";
 import type { Country } from "@/domain/country";
 import { countriesInStock } from "./catalog";
@@ -28,6 +29,7 @@ import type {
   StoreSettingsRepository,
   TestimonialRepository,
   AccountReleaseChecker,
+  CheckoutHoldService,
 } from "./ports";
 import { currentLegalConsents } from "./legal-documents";
 import { ValidationError, couponCodeField, parseOrThrow, referredByFor, siteContentSchema, siteFeedbackSchema, stockAlertSchema, type CheckoutData } from "./schemas";
@@ -46,6 +48,7 @@ export interface UseCaseDeps {
   stockAlerts: StockAlertService;
   siteFeedback: SiteFeedbackService;
   accountReleases: AccountReleaseChecker;
+  checkoutHolds: CheckoutHoldService;
 }
 
 /** "Me avise quando chegar": valida no navegador e o banco confere de novo. */
@@ -132,6 +135,18 @@ function checkCartSize(accountIds: readonly string[]): void {
     const message = `O carrinho aceita de 1 a ${MAX_CART_ITEMS} contas diferentes.`;
     throw new ValidationError(message, { cart: message });
   }
+}
+
+/** Ao entrar no checkout: guarda as contas para esta pessoa enquanto ela preenche os dados (pré-reserva). */
+export async function startCheckoutHold(deps: Pick<UseCaseDeps, "checkoutHolds">, accountIds: readonly string[]): Promise<CheckoutHold> {
+  checkCartSize(accountIds);
+  return deps.checkoutHolds.start(accountIds);
+}
+
+/** Ao sair do checkout sem finalizar: as contas voltam para a vitrine na hora, sem esperar o prazo. */
+export async function releaseCheckoutHold(deps: Pick<UseCaseDeps, "checkoutHolds">, accountIds: readonly string[]): Promise<void> {
+  checkCartSize(accountIds);
+  await deps.checkoutHolds.release(accountIds);
 }
 
 /** Desconto do cupom sobre as contas, conferido no banco. A prévia é só para mostrar: o pedido confere de novo. */

@@ -1,31 +1,18 @@
 import { Timer } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { RESERVATION_HOLD_MINUTES } from "@/domain/order";
+import { formatClock, useCountdown } from "@/ui/hooks/useCountdown";
 import { cn } from "@/ui/lib/cn";
 
-const TICK_MS = 1000;
 /** No último minuto e meio o relógio fica em alerta. */
 const URGENT_SECONDS = 90;
-
-function secondsUntil(iso: string): number {
-  return Math.max(0, Math.floor((new Date(iso).getTime() - Date.now()) / 1000));
-}
-
-const clock = (seconds: number) =>
-  `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
 /**
  * Contagem da reserva na página do pedido: deixa claro quanto tempo o cliente tem para pagar.
  * Vencido, avisa que a conta volta para a vitrine (o pg_cron cancela o pedido logo depois).
  */
 export function ReservationTimer({ expiresAt, onExpire }: { expiresAt: string; onExpire: () => void }) {
-  const [left, setLeft] = useState(() => secondsUntil(expiresAt));
-
-  useEffect(() => {
-    setLeft(secondsUntil(expiresAt));
-    const timer = window.setInterval(() => setLeft(secondsUntil(expiresAt)), TICK_MS);
-    return () => window.clearInterval(timer);
-  }, [expiresAt]);
+  const left = useCountdown(expiresAt);
 
   const expired = left === 0;
   useEffect(() => {
@@ -56,7 +43,7 @@ export function ReservationTimer({ expiresAt, onExpire }: { expiresAt: string; o
           aria-label={`${Math.ceil(left / 60)} minutos restantes`}
           className={cn("font-mono text-base font-semibold tabular-nums", urgent ? "text-amber-100" : "text-white")}
         >
-          {clock(left)}
+          {formatClock(left)}
         </span>{" "}
         para garantir a conta. A reserva dura {RESERVATION_HOLD_MINUTES} minutos; depois disso ela volta para a vitrine.
       </p>

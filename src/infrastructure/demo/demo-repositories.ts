@@ -73,6 +73,7 @@ import { planParts } from "@/domain/payment";
 import type { SiteContent } from "@/domain/site-content";
 import type { StoreSettings } from "@/domain/store-settings";
 import type { Testimonial, TestimonialData } from "@/domain/testimonial";
+import { claimDemoHold } from "./demo-checkout-holds";
 import { applyDemoCoupon } from "./demo-coupons";
 import { newId, simulateLatency, type DemoDatabase, type DemoState } from "./demo-database";
 import { SEED_NEWS } from "./seed";
@@ -419,10 +420,15 @@ function followCartLead(state: DemoState, lead: Order, status: OrderStatus): voi
 
 /** Espelha `place_order`, `place_cart_order` e `sync_order_status` do banco para o modo demonstração. */
 export class DemoOrderRepository implements OrderRepository, AdminOrderRepository {
-  constructor(private readonly db: DemoDatabase) {}
+  constructor(
+    private readonly db: DemoDatabase,
+    /** Código da pessoa na pré-reserva do checkout. O painel não cria pedido, então não precisa. */
+    private readonly holderToken: () => string | null = () => null,
+  ) {}
 
   async place(input: NewOrder): Promise<Order> {
     await simulateLatency();
+    const holder = this.holderToken();
     const lead = this.db.write((state) => {
       const now = Date.now();
       const email = input.customer.email?.toLowerCase() ?? null;
@@ -447,6 +453,7 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
           if (!isPurchasable({ status: effectiveStatus(account.status, account.reservedUntil) })) {
             throw new AccountUnavailableError(account.handle);
           }
+          claimDemoHold(state, holder, account, now);
           return account;
         })
         // A mais cara é a principal, como em `place_cart_order`.
