@@ -1,4 +1,4 @@
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { ArrowLeft, Lock, MessageCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@/application/admin-use-cases";
 import type { Cents } from "@/domain/money";
 import { ACCOUNT_STATUSES, MAX_MOCKUP_POSTS, type Account, type AccountData, type AccountStatus } from "@/domain/account";
-import { helperCan } from "@/domain/admin-user";
+import { canEditAnnouncedAccounts, helperCan } from "@/domain/admin-user";
 import { EMPTY_DELIVERY_LOGIN, type DeliveryLogin } from "@/domain/delivery-login";
 import { ACCOUNT_STATUS_LABEL, galleryPlanOf, printLabelOf } from "@/ui/lib/account-presenter";
 import { AUDIENCE_LABEL, PLATFORMS, PLATFORM_LABEL, type Platform } from "@/domain/platform";
@@ -345,6 +345,8 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
   const tablePrice = useTablePrice({ values, autoFill: account === null, setSalePrice: (price) => set("salePrice", price) });
   const [sharing, setSharing] = useState(false);
   const showAccess = initialAccess !== undefined;
+  // Conta já anunciada: o ajudante abre a ficha só para ver.
+  const locked = account !== null && !canEditAnnouncedAccounts(useViewAccess());
   const [accessStart] = useState(() => accessFormOf(initialAccess ?? null));
   // Conta sem usuário anotado já abre com o do link; grava no próximo Salvar.
   const [accessValues, setAccessValues] = useState<AccessFormValues>(() => ({
@@ -372,6 +374,7 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (locked) return;
     const formElement = event.currentTarget;
     const result = form.validate();
     const nextAccessErrors = showAccess ? validateAccess(accessValues) : {};
@@ -429,190 +432,213 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
       <div className="mt-4">
         <PageHeader
           title={account ? `Editar ${account.displayName}` : "Nova conta"}
-          description="Os dados aparecem na vitrine assim que você salvar."
-        />
-      </div>
-
-      <form noValidate onSubmit={onSubmit} aria-busy={save.pending || logDraftExpenses.pending} className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <div className="space-y-5">
-          <FormSection title="Rede e link da conta" description="Escolha a rede e digite só o usuário: o sistema preenche nome, @, foto, números, bio e as fotos do mockup.">
-            <SegmentedField<Platform>
-              legend="Em qual rede é a conta?"
-              name="platform"
-              value={values.platform}
-              options={PLATFORM_OPTIONS}
-              onChange={(platform) => form.replace(withPlatform(values, platform))}
-              columns={4}
-            />
-            <ProfileImport
-              platform={values.platform}
-              url={values.profileUrl}
-              syncedAt={values.statsSyncedAt}
-              error={errors.profileUrl}
-              onLinkChange={(next) => {
-                form.replace({ ...values, platform: next.platform, profileUrl: next.url });
-                setAccessValues((access) => ({
-                  ...access,
-                  username: followProfileLink(access.username, { platform: values.platform, url: values.profileUrl }, next),
-                }));
-              }}
-              onImported={({ profile, images }) => {
-                form.replace(applyProfileLookup(values, profile, images));
-                toast.show(`Dados de ${profile.handle} puxados. Revise e salve.`);
-              }}
-            />
-          </FormSection>
-
-          <FormSection title="Perfil">
-            <AvatarField
-              label="Foto de perfil"
-              hint={`Use a mesma foto do perfil no ${PLATFORM_LABEL[values.platform]}. Aparece na vitrine e na página da conta.`}
-              value={values.avatarUrl}
-              onChange={(url) => set("avatarUrl", url)}
-              error={errors.avatarUrl}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Nome do perfil" name="displayName" value={values.displayName} onChange={(event) => set("displayName", event.target.value)} error={errors.displayName} />
-              <TextField
-                label="@ da conta"
-                name="handle"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="@exemplo"
-                value={values.handle}
-                onChange={(event) => set("handle", event.target.value)}
-                error={errors.handle}
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <TextField
-                label="Endereço da página"
-                name="slug"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={values.slug}
-                onChange={(event) => set("slug", event.target.value.toLowerCase())}
-                error={errors.slug}
-                hint={values.slug ? `site/contas/${values.slug}` : "Gerado a partir do nome."}
-              />
-              <CountryField
-                value={values.country}
-                error={errors.country}
-                onChange={(country) => form.replace({ ...values, country: country.code, countryName: country.name })}
-              />
-              <TextField label="Nicho (opcional)" name="niche" placeholder="Ex.: Moda, Humor" value={values.niche} onChange={(event) => set("niche", event.target.value)} error={errors.niche} />
-            </div>
-          </FormSection>
-
-          <FormSection title="Números da conta" description="Copie direto do perfil no dia do anúncio.">
-            <PlatformStatsFields values={values} errors={errors} set={set} />
-          </FormSection>
-
-          <FormSection title="Tags" description="As marcadas aparecem no card da vitrine e na página da conta.">
-            <AccountTagsField
-              platform={values.platform}
-              value={{ shop: values.shop, instagramShop: values.instagramShop, monetized: values.monetized, tags: values.tags }}
-              error={errors.tags ?? Object.entries(errors).find(([key]) => key.startsWith("tags."))?.[1]}
-              onChange={(next) => form.replace({ ...values, ...next })}
-            />
-          </FormSection>
-
-          <FormSection title="Venda">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Valor da conta (R$)" name="price" inputMode="decimal" placeholder="550,00" value={values.price} onChange={(event) => set("price", event.target.value)} error={errors.price} />              <TextField
-                label="Valor com desconto (opcional)"
-                name="salePrice"
-                inputMode="decimal"
-                placeholder="499,00"
-                value={values.salePrice}
-                onChange={(event) => set("salePrice", event.target.value)}
-                error={errors.salePrice}
-                hint={
-                  offerHintOf(values) ??
-                  (isSaleOnly(values)
-                    ? "É o que o cliente paga. Sem valor da conta, o site mostra só este preço, sem valor riscado."
-                    : "Preenchido, o valor da conta aparece riscado e o cliente paga o com desconto.")
-                }
-              />
-              <div className="sm:col-span-2">
-                <TablePriceHint values={values} rules={tablePrice.rules} match={tablePrice.match} onApply={(price) => set("salePrice", price)} />
-              </div>
-              <SelectField label="Status" name="status" value={values.status} options={STATUS_OPTIONS} onChange={(event) => set("status", event.target.value as AccountStatus)} />
-              <TextField label="Anunciada em" name="listedAt" type="date" value={values.listedAt} onChange={(event) => set("listedAt", event.target.value)} error={errors.listedAt} />
-              <AccountDeviceField value={values.device} onChange={(device) => set("device", device)} />
-            </div>
-            <PartnerField value={values.partnerId} onChange={(partnerId) => set("partnerId", partnerId)} />
-          </FormSection>
-
-          {account ? (
-            <AccountExpensesSection mode="saved" accountId={account.id} handle={account.handle} />
-          ) : (
-            <AccountExpensesSection mode="draft" amounts={draftExpenses} onChange={setDraftExpenses} />
-          )}
-
-          {account && <AccountAffiliateSection accountId={account.id} price={account.price} />}
-
-          {showAccess && (
-            <AccountAccessSection
-              platform={values.platform}
-              values={accessValues}
-              errors={accessErrors}
-              onChange={(next) => {
-                setAccessValues(next);
-                if (Object.values(accessErrors).some(Boolean)) setAccessErrors(validateAccess(next));
-              }}
-            />
-          )}
-
-          <AccountPageSection values={values} errors={errors} set={set} accountId={account?.id ?? "preview"} />
-
-          <FormSection
-            title="Prints da conta (opcional)"
-            description="Aparecem na galeria da página da conta, cada um numa aba com o nome que está embaixo dele. Suba na ordem. Desfoque dados pessoais antes de enviar."
-          >
-            <GalleryField
-              label="Imagens"
-              folder="accounts"
-              images={values.images}
-              max={MAX_IMAGES}
-              onChange={(images) => set("images", images)}
-              error={errors.images}
-              itemLabel={(index) => printLabelOf(galleryPlanOf({ platform: values.platform, monetized: values.monetized }), index)}
-              hint={`Até ${MAX_IMAGES} prints. Os nomes mudam conforme a rede e a monetização marcadas acima. São reduzidos e convertidos automaticamente.`}
-            />
-          </FormSection>
-
-          <MockupSection values={values} errors={errors} set={set} />
-        </div>
-
-        <aside className="space-y-4 lg:sticky lg:top-24">
-          <p className="text-sm font-medium text-fog">Prévia na vitrine</p>
-          <LivePreview values={values} accountId={account?.id ?? "preview"} />
-        </aside>
-
-        <FormFooter
-          className="lg:col-span-2"
-          submitLabel={account ? "Salvar alterações" : "Cadastrar conta"}
-          mobileSubmitLabel={account ? "Salvar" : "Cadastrar conta"}
-          pending={save.pending || saveAccess.pending || logDraftExpenses.pending}
-          onCancel={() => navigate("/admin/contas")}
-          onDelete={account ? () => setConfirmOpen(true) : undefined}
-          deleteLabel="Apagar conta"
-          errors={[
-            Object.keys(errors).length > 0 || Object.values(accessErrors).some(Boolean) ? "Revise os campos marcados em vermelho." : null,
-            save.error?.message,
-            saveAccess.error?.message,
-            remove.error?.message,
-          ]}
-          extraActions={
-            account && (
-              <Button variant="secondary" onClick={() => setSharing(true)}>
-                <MessageCircle aria-hidden className="size-4 text-[#25d366]" /> Enviar pelo WhatsApp
-              </Button>
-            )
+          description={
+            account?.announcedBy
+              ? `Anunciada por ${account.announcedBy}. Os dados aparecem na vitrine assim que você salvar.`
+              : "Os dados aparecem na vitrine assim que você salvar."
           }
         />
+      </div>
+      {locked && (
+        <p role="status" className="mt-4 flex items-start gap-2.5 rounded-xl border border-line bg-ink/50 px-4 py-3 text-sm text-fog">
+          <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-mist" />
+          Esta conta já foi anunciada. Só o admin pode editar ou apagar. Você ainda pode trocar o status na lista de contas.
+        </p>
+      )}
+
+      <form noValidate onSubmit={onSubmit} aria-busy={save.pending || logDraftExpenses.pending} className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <fieldset disabled={locked} className="contents">
+          <div className="space-y-5">
+            <FormSection title="Rede e link da conta" description="Escolha a rede e digite só o usuário: o sistema preenche nome, @, foto, números, bio e as fotos do mockup.">
+              <SegmentedField<Platform>
+                legend="Em qual rede é a conta?"
+                name="platform"
+                value={values.platform}
+                options={PLATFORM_OPTIONS}
+                onChange={(platform) => form.replace(withPlatform(values, platform))}
+                columns={4}
+              />
+              <ProfileImport
+                platform={values.platform}
+                url={values.profileUrl}
+                syncedAt={values.statsSyncedAt}
+                error={errors.profileUrl}
+                onLinkChange={(next) => {
+                  form.replace({ ...values, platform: next.platform, profileUrl: next.url });
+                  setAccessValues((access) => ({
+                    ...access,
+                    username: followProfileLink(access.username, { platform: values.platform, url: values.profileUrl }, next),
+                  }));
+                }}
+                onImported={({ profile, images }) => {
+                  form.replace(applyProfileLookup(values, profile, images));
+                  toast.show(`Dados de ${profile.handle} puxados. Revise e salve.`);
+                }}
+              />
+            </FormSection>
+
+            <FormSection title="Perfil">
+              <AvatarField
+                label="Foto de perfil"
+                hint={`Use a mesma foto do perfil no ${PLATFORM_LABEL[values.platform]}. Aparece na vitrine e na página da conta.`}
+                value={values.avatarUrl}
+                onChange={(url) => set("avatarUrl", url)}
+                error={errors.avatarUrl}
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField label="Nome do perfil" name="displayName" value={values.displayName} onChange={(event) => set("displayName", event.target.value)} error={errors.displayName} />
+                <TextField
+                  label="@ da conta"
+                  name="handle"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="@exemplo"
+                  value={values.handle}
+                  onChange={(event) => set("handle", event.target.value)}
+                  error={errors.handle}
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <TextField
+                  label="Endereço da página"
+                  name="slug"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={values.slug}
+                  onChange={(event) => set("slug", event.target.value.toLowerCase())}
+                  error={errors.slug}
+                  hint={values.slug ? `site/contas/${values.slug}` : "Gerado a partir do nome."}
+                />
+                <CountryField
+                  value={values.country}
+                  error={errors.country}
+                  onChange={(country) => form.replace({ ...values, country: country.code, countryName: country.name })}
+                />
+                <TextField label="Nicho (opcional)" name="niche" placeholder="Ex.: Moda, Humor" value={values.niche} onChange={(event) => set("niche", event.target.value)} error={errors.niche} />
+              </div>
+            </FormSection>
+
+            <FormSection title="Números da conta" description="Copie direto do perfil no dia do anúncio.">
+              <PlatformStatsFields values={values} errors={errors} set={set} />
+            </FormSection>
+
+            <FormSection title="Tags" description="As marcadas aparecem no card da vitrine e na página da conta.">
+              <AccountTagsField
+                platform={values.platform}
+                value={{ shop: values.shop, instagramShop: values.instagramShop, monetized: values.monetized, tags: values.tags }}
+                error={errors.tags ?? Object.entries(errors).find(([key]) => key.startsWith("tags."))?.[1]}
+                onChange={(next) => form.replace({ ...values, ...next })}
+              />
+            </FormSection>
+
+            <FormSection title="Venda">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField label="Valor da conta (R$)" name="price" inputMode="decimal" placeholder="550,00" value={values.price} onChange={(event) => set("price", event.target.value)} error={errors.price} />              <TextField
+                  label="Valor com desconto (opcional)"
+                  name="salePrice"
+                  inputMode="decimal"
+                  placeholder="499,00"
+                  value={values.salePrice}
+                  onChange={(event) => set("salePrice", event.target.value)}
+                  error={errors.salePrice}
+                  hint={
+                    offerHintOf(values) ??
+                    (isSaleOnly(values)
+                      ? "É o que o cliente paga. Sem valor da conta, o site mostra só este preço, sem valor riscado."
+                      : "Preenchido, o valor da conta aparece riscado e o cliente paga o com desconto.")
+                  }
+                />
+                <div className="sm:col-span-2">
+                  <TablePriceHint values={values} rules={tablePrice.rules} match={tablePrice.match} onApply={(price) => set("salePrice", price)} />
+                </div>
+                <SelectField label="Status" name="status" value={values.status} options={STATUS_OPTIONS} onChange={(event) => set("status", event.target.value as AccountStatus)} />
+                <TextField label="Anunciada em" name="listedAt" type="date" value={values.listedAt} onChange={(event) => set("listedAt", event.target.value)} error={errors.listedAt} />
+                <AccountDeviceField value={values.device} onChange={(device) => set("device", device)} />
+              </div>
+              <PartnerField value={values.partnerId} onChange={(partnerId) => set("partnerId", partnerId)} />
+            </FormSection>
+
+            {account ? (
+              <AccountExpensesSection mode="saved" accountId={account.id} handle={account.handle} />
+            ) : (
+              <AccountExpensesSection mode="draft" amounts={draftExpenses} onChange={setDraftExpenses} />
+            )}
+
+            {account && <AccountAffiliateSection accountId={account.id} price={account.price} />}
+
+            {showAccess && (
+              <AccountAccessSection
+                platform={values.platform}
+                values={accessValues}
+                errors={accessErrors}
+                onChange={(next) => {
+                  setAccessValues(next);
+                  if (Object.values(accessErrors).some(Boolean)) setAccessErrors(validateAccess(next));
+                }}
+              />
+            )}
+
+            <AccountPageSection values={values} errors={errors} set={set} accountId={account?.id ?? "preview"} />
+
+            <FormSection
+              title="Prints da conta (opcional)"
+              description="Aparecem na galeria da página da conta, cada um numa aba com o nome que está embaixo dele. Suba na ordem. Desfoque dados pessoais antes de enviar."
+            >
+              <GalleryField
+                label="Imagens"
+                folder="accounts"
+                images={values.images}
+                max={MAX_IMAGES}
+                onChange={(images) => set("images", images)}
+                error={errors.images}
+                itemLabel={(index) => printLabelOf(galleryPlanOf({ platform: values.platform, monetized: values.monetized }), index)}
+                hint={`Até ${MAX_IMAGES} prints. Os nomes mudam conforme a rede e a monetização marcadas acima. São reduzidos e convertidos automaticamente.`}
+              />
+            </FormSection>
+
+            <MockupSection values={values} errors={errors} set={set} />
+          </div>
+
+          <aside className="space-y-4 lg:sticky lg:top-24">
+            <p className="text-sm font-medium text-fog">Prévia na vitrine</p>
+            <LivePreview values={values} accountId={account?.id ?? "preview"} />
+          </aside>
+        </fieldset>
+
+        {locked ? (
+          <div className="flex flex-wrap gap-3 lg:col-span-2">
+            <Button variant="secondary" onClick={() => navigate("/admin/contas")}>
+              Voltar para as contas
+            </Button>
+            <Button variant="secondary" onClick={() => setSharing(true)}>
+              <MessageCircle aria-hidden className="size-4 text-[#25d366]" /> Enviar pelo WhatsApp
+            </Button>
+          </div>
+        ) : (
+          <FormFooter
+            className="lg:col-span-2"
+            submitLabel={account ? "Salvar alterações" : "Cadastrar conta"}
+            mobileSubmitLabel={account ? "Salvar" : "Cadastrar conta"}
+            pending={save.pending || saveAccess.pending || logDraftExpenses.pending}
+            onCancel={() => navigate("/admin/contas")}
+            onDelete={account ? () => setConfirmOpen(true) : undefined}
+            deleteLabel="Apagar conta"
+            errors={[
+              Object.keys(errors).length > 0 || Object.values(accessErrors).some(Boolean) ? "Revise os campos marcados em vermelho." : null,
+              save.error?.message,
+              saveAccess.error?.message,
+              remove.error?.message,
+            ]}
+            extraActions={
+              account && (
+                <Button variant="secondary" onClick={() => setSharing(true)}>
+                  <MessageCircle aria-hidden className="size-4 text-[#25d366]" /> Enviar pelo WhatsApp
+                </Button>
+              )
+            }
+          />
+        )}
       </form>
 
       <ShareAccountDialog account={sharing ? account : null} onClose={() => setSharing(false)} />
