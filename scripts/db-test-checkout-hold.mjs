@@ -279,6 +279,10 @@ async function limits() {
   check((await start(tokens[1], [extra], shared)).status === "held", "outra pessoa na mesma rede completa as 5");
   check((await start(tokens[2], [sixth], shared)).status === "limited", "a sexta conta da mesma rede segue sem pré-reserva (limited)");
   check(Boolean((await placeOrder(tokens[2], sixth, shared)).code), "com limited, a pessoa ainda compra normalmente");
+  const seventh = await newAccount("rede-7");
+  await release(tokens[1], [extra], shared);
+  check((await start(tokens[1], [extra, seventh], shared)).status === "limited", "sair e voltar com um carrinho maior não fura o limite da rede");
+  check((await start(tokens[1], [extra], shared)).status === "held", "voltando com o mesmo carrinho, cabe de novo nas 5");
 
   const v6a = "44444444-4444-4444-8444-444444444444";
   const v6b = "55555555-5555-4555-8555-555555555555";

@@ -291,21 +291,23 @@ begin
         and mine.expires_at > now() - make_interval(mins => public.checkout_prehold_cooldown_minutes()) then
     return jsonb_build_object('status', 'expired');
   else
-    if network is not null then
-      select coalesce(sum(cardinality(h.account_ids)), 0) into held_from_network
-      from public.checkout_holds h
-      where h.client_network = network
-        and h.released_at is null and h.ordered_at is null and h.expires_at > now();
-      if held_from_network + cardinality(ids) > public.checkout_prehold_network_max_accounts() then
-        return jsonb_build_object('status', 'limited');
-      end if;
-    end if;
-    if not public.rate_limit_allows(
-      'checkout-hold:' || coalesce('net:' || network, 'holder:' || holder), 'a pré-reserva do checkout', 30, interval '1 hour'
-    ) then
+    ends_at := now() + make_interval(mins => public.checkout_prehold_minutes());
+  end if;
+
+  -- Limites da rede, também para quem volta com outro carrinho: passou deles, o checkout segue sem pré-reserva.
+  if network is not null then
+    select coalesce(sum(cardinality(h.account_ids)), 0) into held_from_network
+    from public.checkout_holds h
+    where h.client_network = network
+      and h.released_at is null and h.ordered_at is null and h.expires_at > now();
+    if held_from_network + cardinality(ids) > public.checkout_prehold_network_max_accounts() then
       return jsonb_build_object('status', 'limited');
     end if;
-    ends_at := now() + make_interval(mins => public.checkout_prehold_minutes());
+  end if;
+  if not public.rate_limit_allows(
+    'checkout-hold:' || coalesce('net:' || network, 'holder:' || holder), 'a pré-reserva do checkout', 30, interval '1 hour'
+  ) then
+    return jsonb_build_object('status', 'limited');
   end if;
 
   delete from public.checkout_holds where expires_at < now() - interval '1 day';
