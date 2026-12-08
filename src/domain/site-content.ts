@@ -10,7 +10,7 @@ import { EMPTY_DESCRIPTION_TEMPLATES, type DescriptionTemplates } from "./accoun
 import type { LeadSource } from "./lead";
 import type { PaymentPlan } from "./payment";
 import type { Platform } from "./platform";
-import type { StockCategory } from "./stock";
+import { STOCK_CATEGORIES, type StockCategory } from "./stock";
 
 export interface TitleBlock {
   eyebrow: string;
@@ -112,6 +112,13 @@ export interface PageButton {
   url: string;
 }
 
+/** Cards da vitrine: um com todas as contas e um por tipo de estoque. */
+export const CATALOG_CARDS = ["all", ...STOCK_CATEGORIES] as const;
+export type CatalogCard = (typeof CATALOG_CARDS)[number];
+
+/** Frase dos cards da vitrine: com mais que isso o card cresce demais no celular. */
+export const CATALOG_CARD_TEXT_MAX = 50;
+
 /** Mais botões que isso viram uma fila no celular. O primeiro é o destaque; os outros, secundários. */
 export const MAX_PAGE_BUTTONS = 3;
 /** Passos da página de parceiro: até seis cabem em duas linhas de três. */
@@ -169,9 +176,20 @@ export interface SiteContent {
     paymentStepText: Record<PaymentPlan, string>;
     steps: [TextCard, TextCard];
   };
-  /** Vitrine (/contas): topo, "Estoque agora" e os botões do "Me avise quando chegar". */
+  /** Vitrine (/contas): topo, cards dos tipos de conta e os botões do "Me avise quando chegar". */
   catalogPage: TitleBlock & {
-    stockTitle: string;
+    /** Fim do título, com o degradê da marca. Vazio: o título fica todo branco. */
+    titleHighlight: string;
+    /** Card abaixo do texto de apoio. Aceita {dias}. */
+    securityTitle: string;
+    securityText: string;
+    /** Botão que abre ali mesmo os passos da compra (os mesmos de Como funciona, na página inicial). */
+    howItWorksButton: string;
+    /** Cards dos tipos de conta: quantas tem de cada um e, ao tocar, a vitrine mostra só aquele tipo. */
+    categoriesTitle: string;
+    categoriesHint: string;
+    /** Frase curta de cada card, abaixo do nome do tipo (até CATALOG_CARD_TEXT_MAX caracteres). */
+    cardTexts: Record<CatalogCard, string>;
     /** Botão quando nenhum tipo está esgotado. */
     alertButton: string;
     /** Botão com mais de um tipo esgotado. */
@@ -479,10 +497,26 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
   },
   catalogPage: {
-    eyebrow: "Vitrine",
-    title: "Contas disponíveis",
-    description: "TikTok, Instagram, YouTube e Facebook. Cada conta é única e conferida antes de entrar na vitrine.",
-    stockTitle: "Estoque agora",
+    eyebrow: "Nosso catálogo",
+    title: "Encontre sua",
+    titleHighlight: "próxima conta",
+    description:
+      "Contas de TikTok, Instagram, YouTube e Facebook prontas para usar. Veja os números de cada uma, escolha a sua e receba o acesso no WhatsApp.",
+    securityTitle: "Mais segurança na sua compra",
+    securityText: "Toda conta é conferida antes de entrar na vitrine e tem {dias} dias de garantia.",
+    howItWorksButton: "Entenda como funciona a compra",
+    categoriesTitle: "Escolha o tipo de conta",
+    categoriesHint: "Cada tipo serve para um objetivo. Toque em um para ver só as contas dele.",
+    cardTexts: {
+      all: "Todas as redes e tipos numa lista só",
+      shop_full: "Todos os produtos do Shop liberados",
+      shop_pilot: "Shop ativo, com alguns limites",
+      tiktok_monetized: "Recebe pelos vídeos, sem Shop",
+      tiktok: "Perfil com seguidores, sem Shop",
+      instagram: "Perfis com seguidores para divulgar",
+      youtube: "Canais com inscritos e vídeos no ar",
+      facebook: "Páginas e perfis com seguidores",
+    },
     alertButton: "Me avise quando chegar conta",
     soldOutButton: "Me avise quando chegar o que está esgotado",
     soldOutOneButton: "Me avise quando chegar {tipo}",
@@ -699,12 +733,31 @@ function upgradePartnerPage(saved: Record<string, unknown>): Record<string, unkn
   return { ...saved, partnerPage: { ...page, buttons: [{ label: page.button, action: "whatsapp", message, url: "" }] } };
 }
 
+/** Texto de fábrica do topo da vitrine antes do chamado "Muito seco a parte da vitrine". */
+const RETIRED_CATALOG_INTRO: Readonly<Record<string, string>> = {
+  eyebrow: "Vitrine",
+  title: "Contas disponíveis",
+  description: "TikTok, Instagram, YouTube e Facebook. Cada conta é única e conferida antes de entrar na vitrine.",
+};
+
+/**
+ * Vitrine salva antes do topo novo (sem titleHighlight). Salvar qualquer seção grava o site inteiro, então o texto de
+ * fábrica antigo ficou salvo sem o Jota ter mexido: o que ainda é igual a ele sai e o padrão novo entra. Título que ele
+ * escreveu fica, sem o degradê novo, para "próxima conta" não aparecer colado nele. Salvo de novo, não passa mais aqui.
+ */
+function upgradeCatalogIntro(saved: Record<string, unknown>): Record<string, unknown> {
+  const page = saved.catalogPage;
+  if (!isPlainObject(page) || "titleHighlight" in page) return saved;
+  const kept = Object.fromEntries(Object.entries(page).filter(([key, value]) => RETIRED_CATALOG_INTRO[key] !== value));
+  return { ...saved, catalogPage: "title" in kept ? { ...kept, titleHighlight: "" } : kept };
+}
+
 /**
  * Junta o que foi salvo por cima do padrão, campo a campo. Listas salvas substituem a lista padrão inteira.
  * Assim um conteúdo salvo antes de existir um campo novo continua válido.
  */
 export function mergeWithDefaults(saved: unknown): unknown {
-  return mergeTree(isPlainObject(saved) ? upgradePartnerPage(saved) : saved, DEFAULT_SITE_CONTENT);
+  return mergeTree(isPlainObject(saved) ? upgradeCatalogIntro(upgradePartnerPage(saved)) : saved, DEFAULT_SITE_CONTENT);
 }
 
 /** Endereço que o botão de link aceita: uma página do site ("/catalogo") ou um endereço https. */

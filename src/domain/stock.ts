@@ -54,6 +54,15 @@ export function platformOfStockCategory(category: StockCategory): Platform {
   }
 }
 
+/** Disponíveis de cada tipo agora, com zero nos tipos sem conta (os cards da vitrine mostram "Esgotado"). */
+export function countAvailableByCategory(accounts: readonly Account[]): Record<StockCategory, number> {
+  const counts = Object.fromEntries(STOCK_CATEGORIES.map((category) => [category, 0])) as Record<StockCategory, number>;
+  for (const account of accounts) {
+    if (account.status === "available") counts[stockCategoryOf(account)] += 1;
+  }
+  return counts;
+}
+
 export interface StockCount {
   category: StockCategory;
   available: number;

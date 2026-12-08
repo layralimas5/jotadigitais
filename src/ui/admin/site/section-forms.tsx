@@ -9,8 +9,9 @@ import {
 import { CHECKOUT_SOURCE_ORDER, LEAD_SOURCE_LABEL, orderCheckoutSources, type LeadSource } from "@/domain/lead";
 import { PAYMENT_PLANS, PAYMENT_PLAN_LABEL } from "@/domain/payment";
 import { PLATFORMS, PLATFORM_LABEL } from "@/domain/platform";
-import { FAQ_TOPIC_LABEL, FAQ_TOPICS, isFaqTopic, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PARTNER_STEPS, type PlatformCard, type SiteContent, type SiteSectionKey, type TextCard } from "@/domain/site-content";
+import { CATALOG_CARD_TEXT_MAX, CATALOG_CARDS, FAQ_TOPIC_LABEL, FAQ_TOPICS, isFaqTopic, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PARTNER_STEPS, type CatalogCard, type PlatformCard, type SiteContent, type SiteSectionKey, type TextCard } from "@/domain/site-content";
 import { ABOUT_PATH, CATALOG_PATH, PARTNER_PATH, PREVIEW_ACCOUNT_PATH, PREVIEW_CHECKOUT_PATH, PREVIEW_ORDER_PATH } from "@/ui/lib/site-preview";
+import { CATALOG_CARD_LABEL } from "@/ui/sections/catalog/category-view";
 import { SelectField, ToggleField } from "../components/FormControls";
 import { CopyField, CopyListField, ImageCopyField, Repeater, type FieldErrors } from "./fields";
 import { PageButtonsField } from "./PageButtonsField";
@@ -245,37 +246,76 @@ const FooterForm: Form<"footer"> = (props) => {
 
 const CatalogPageForm: Form<"catalogPage"> = (props) => {
   const copy = copyFieldsFor("catalogPage", props);
+  const { value, onChange, errors } = props;
+  const updateCardText = (card: CatalogCard, text: string) => onChange({ ...value, cardTexts: { ...value.cardTexts, [card]: text } });
   return (
     <>
-      {copy("eyebrow", "Chamada pequena", 40)}
-      {copy("title", "Título", 90)}
+      {copy("eyebrow", "Selo acima do título", 40)}
+      {copy("title", "Título", 90, { hint: "Curto fica melhor no celular." })}
+      {copy("titleHighlight", "Final do título (em degradê)", 40, { hint: "Opcional." })}
       {copy("description", "Texto de apoio", 240, { multiline: true })}
-      {copy("stockTitle", "Título do estoque por tipo", 40)}
+      {copy("securityTitle", "Card de segurança: título", 60)}
+      {copy("securityText", "Card de segurança: texto", 200, { multiline: true, hint: "Use {dias} para o prazo de garantia." })}
+      {copy("howItWorksButton", "Botão “Como funciona a compra”", 50, {
+        hint: "Abre ali mesmo os quatro passos da compra. Os passos são os de Como funciona, na página inicial: edite lá.",
+      })}
+
+      <GroupTitle>Tipos de conta</GroupTitle>
+      <p className="text-xs leading-relaxed text-mist">
+        Um card por tipo, com quantas contas tem agora e “Esgotado” quando acaba. Tocar no card mostra só as contas dele. Tipo tirado da vitrine na aba
+        Contas some daqui; o Facebook só aparece quando tem conta disponível.
+      </p>
+      {copy("categoriesTitle", "Título", 60)}
+      {copy("categoriesHint", "Texto de apoio", 160, { multiline: true })}
+      <fieldset className="space-y-3 rounded-2xl border border-line-strong bg-ink/60 p-3.5">
+        <legend className="sr-only">Frase de cada card</legend>
+        <p aria-hidden className="text-xs font-semibold text-mist">
+          Frase de cada card
+        </p>
+        <p className="text-xs text-mist">Fica embaixo do nome do tipo. No celular, até uns 35 caracteres cabem em duas linhas.</p>
+        {CATALOG_CARDS.map((card) => (
+          <CopyField
+            key={card}
+            label={CATALOG_CARD_LABEL[card]}
+            path={`catalogPage.cardTexts.${card}`}
+            value={value.cardTexts[card]}
+            max={CATALOG_CARD_TEXT_MAX}
+            errors={errors}
+            onChange={(text) => updateCardText(card, text)}
+          />
+        ))}
+      </fieldset>
+
+      <GroupTitle>Card “O que é cada tipo de TikTok”</GroupTitle>
+      {copy("guideButton", "Botão que abre o card", 50, { hint: "Fica ao lado dos tipos de conta. O card também abre sozinho na primeira visita à vitrine." })}
+      {copy("guideTitle", "Título", 90)}
+      {copy("guideIntro", "Texto de apoio", 200, { multiline: true })}
+      {copy("guideFull", "TikTok Shop ativo", 240, { multiline: true })}
+      {copy("guidePilot", "TikTok Shop piloto", 240, { multiline: true })}
+      {copy("guideMonetized", "Monetizada", 240, { multiline: true })}
+      {copy("guideNone", "Sem TikTok Shop", 240, { multiline: true })}
+      {copy("guideClose", "Botão que fecha o card", 30)}
+
+      <GroupTitle>Lista de espera (“Me avise quando chegar”)</GroupTitle>
+      <ToggleField
+        label="Lista de espera ligada"
+        description="Desligada, os botões de “Me avise” somem do site. Os tipos fora da vitrine você escolhe na aba Contas."
+        checked={value.waitlist}
+        onChange={(waitlist) => onChange({ ...value, waitlist })}
+      />
       {copy("alertButton", "Botão “Me avise” (nada esgotado)", 60, { hint: "Também é o botão da lista vazia, quando o filtro não acha conta." })}
       {copy("soldOutButton", "Botão “Me avise” (vários tipos esgotados)", 60)}
       {copy("soldOutOneButton", "Botão “Me avise” (um tipo esgotado)", 60, { hint: "Use {tipo} para o nome do tipo esgotado, ex.: Shop ativo." })}
-      {copy("guideTitle", "Card dos tipos de TikTok: título", 90, { hint: "Abre sozinho na primeira visita à vitrine e depois pelo botão abaixo." })}
-      {copy("guideIntro", "Card dos tipos de TikTok: texto de apoio", 200, { multiline: true })}
-      {copy("guideFull", "Card dos tipos: TikTok Shop ativo", 240, { multiline: true })}
-      {copy("guidePilot", "Card dos tipos: TikTok Shop piloto", 240, { multiline: true })}
-      {copy("guideMonetized", "Card dos tipos: Monetizada", 240, { multiline: true })}
-      {copy("guideNone", "Card dos tipos: Sem TikTok Shop", 240, { multiline: true })}
-      {copy("guideButton", "Botão que abre o card dos tipos", 50)}
-      {copy("guideClose", "Botão que fecha o card dos tipos", 30)}
+
+      <GroupTitle>Vitrine desligada</GroupTitle>
       <ToggleField
         label="Vitrine desligada"
         description="Esconde todas as contas do site e mostra o aviso abaixo. Também dá para ligar e desligar na aba Contas."
-        checked={props.value.closed}
-        onChange={(closed) => props.onChange({ ...props.value, closed })}
+        checked={value.closed}
+        onChange={(closed) => onChange({ ...value, closed })}
       />
-      <ToggleField
-        label="Lista de espera (“Me avise quando chegar”)"
-        description="Desligada, os botões de “Me avise” somem do site. Os tipos fora da vitrine você escolhe na aba Contas."
-        checked={props.value.waitlist}
-        onChange={(waitlist) => props.onChange({ ...props.value, waitlist })}
-      />
-      {copy("closedTitle", "Vitrine desligada: título do aviso", 90)}
-      {copy("closedMessage", "Vitrine desligada: texto do aviso", 400, { multiline: true })}
+      {copy("closedTitle", "Título do aviso", 90)}
+      {copy("closedMessage", "Texto do aviso", 400, { multiline: true })}
       {copy("reopenMessage", "Mensagem para a comunidade quando a vitrine volta", 400, {
         multiline: true,
         hint: "Use {link} para o endereço da vitrine.",
@@ -787,9 +827,9 @@ export const SITE_SECTIONS: readonly SiteSectionDefinition[] = [
   define({
     key: "catalogPage",
     title: "Vitrine",
-    description: "Topo da página de contas, estoque por tipo e botões do “Me avise”",
+    description: "Topo da página de contas, card de segurança, tipos de conta e botões do “Me avise”",
     path: CATALOG_PATH,
-    anchor: "estoque-title",
+    anchor: "vitrine-title",
     Form: CatalogPageForm,
   }),
   define({

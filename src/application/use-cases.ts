@@ -1,6 +1,7 @@
 import type { Account } from "@/domain/account";
 import { isListedInStore, isPurchasable } from "@/domain/account";
 import { matchesAccountKind } from "@/domain/account-kind";
+import { stockCategoryOf } from "@/domain/stock";
 import { AccountNotFoundError, AccountUnavailableError, OrderNotFoundError } from "@/domain/errors";
 import type { CouponPreview } from "@/domain/coupon";
 import type { Country } from "@/domain/country";
@@ -76,8 +77,11 @@ export function getSoldTotal(deps: UseCaseDeps): Promise<number> {
 /** Vitrine pública: catálogo, destaques da home e contas parecidas. */
 export async function listAccounts(deps: UseCaseDeps, filter: AccountFilter): Promise<Account[]> {
   const accounts = await deps.accounts.list(filter);
-  const { kind } = filter;
-  return accounts.filter((account) => isListedInStore(account) && (!kind || matchesAccountKind(account, kind)));
+  const { kind, category } = filter;
+  return accounts.filter(
+    (account) =>
+      isListedInStore(account) && (!kind || matchesAccountKind(account, kind)) && (!category || stockCategoryOf(account) === category),
+  );
 }
 
 /**
