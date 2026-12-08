@@ -1,18 +1,24 @@
 import { ImagePlus, Loader2, X } from "lucide-react";
-import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { uploadImage } from "@/application/admin-use-cases";
-import type { MediaFolder, UploadedImage } from "@/application/ports";
+import type { MediaFolder, PreparedImage, UploadedImage } from "@/application/ports";
 import { cn } from "@/ui/lib/cn";
 import { useMutation } from "../hooks";
 import { prepareImage } from "../lib/prepare-image";
 
-function useImageUpload(folder: MediaFolder) {
-  return useMutation(async (deps, file: File) => uploadImage(deps, await prepareImage(file), folder));
+type PrepareImage = (file: File) => Promise<PreparedImage>;
+
+function useImageUpload(folder: MediaFolder, prepare: PrepareImage) {
+  return useMutation(async (deps, file: File) => uploadImage(deps, await prepare(file), folder));
 }
 
-interface DropZoneProps {
-  folder: MediaFolder;
-  onUploaded: (image: UploadedImage) => void;
+interface FileDropZoneProps {
+  /** Tipos que o seletor de arquivo mostra (atributo accept). */
+  accept: string;
+  onFile: (file: File) => void;
+  pending: boolean;
+  pendingLabel: string;
+  error: Error | null;
   className?: string;
   children: ReactNode;
   label: string;
@@ -20,22 +26,19 @@ interface DropZoneProps {
   name?: string;
 }
 
-/** Área de envio: clique, teclado (é um botão) ou arrastar e soltar. */
-export function DropZone({ folder, onUploaded, className, children, label, name }: DropZoneProps) {
+/** Área de envio de arquivo: clique, teclado (é um botão) ou arrastar e soltar. Quem usa decide o que fazer com o arquivo. */
+export function FileDropZone({ accept, onFile, pending, pendingLabel, error, className, children, label, name }: FileDropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const upload = useImageUpload(folder);
   const [dragging, setDragging] = useState(false);
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
-    const uploaded = await upload.run(file);
-    if (uploaded) onUploaded(uploaded);
+  const pick = (file: File | undefined) => {
+    if (file) onFile(file);
   };
 
   const onDrop = (event: DragEvent<HTMLButtonElement>) => {
     event.preventDefault();
     setDragging(false);
-    void handleFile(event.dataTransfer.files[0]);
+    pick(event.dataTransfer.files[0]);
   };
 
   return (
@@ -44,7 +47,7 @@ export function DropZone({ folder, onUploaded, className, children, label, name 
         type="button"
         name={name}
         aria-label={label}
-        disabled={upload.pending}
+        disabled={pending}
         onClick={() => inputRef.current?.click()}
         onDragOver={(event) => {
           event.preventDefault();
@@ -58,10 +61,10 @@ export function DropZone({ folder, onUploaded, className, children, label, name 
           className,
         )}
       >
-        {upload.pending ? (
+        {pending ? (
           <span className="flex flex-col items-center gap-2 text-sm text-mist">
             <Loader2 aria-hidden className="size-5 animate-spin text-electric" />
-            Enviando…
+            {pendingLabel}
           </span>
         ) : (
           children
@@ -70,21 +73,59 @@ export function DropZone({ folder, onUploaded, className, children, label, name 
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept={accept}
         className="sr-only"
         tabIndex={-1}
         aria-hidden
         onChange={(event) => {
-          void handleFile(event.target.files?.[0]);
+          pick(event.target.files?.[0]);
           event.target.value = "";
         }}
       />
-      {upload.error && (
+      {error && (
         <p role="alert" className="mt-2 text-xs font-medium text-[#ff7a7a]">
-          {upload.error.message}
+          {error.message}
         </p>
       )}
     </div>
+  );
+}
+
+interface DropZoneProps {
+  folder: MediaFolder;
+  onUploaded: (image: UploadedImage) => void;
+  /** Como a imagem é reduzida antes de subir. Padrão: print de até 1080x1920. */
+  prepare?: PrepareImage;
+  className?: string;
+  children: ReactNode;
+  label: string;
+  /** Permite levar o foco até aqui quando o campo tem erro. */
+  name?: string;
+}
+
+/** Envio de imagem: reduz, converte para WebP e sobe para a pasta do armazenamento. */
+export function DropZone({ folder, onUploaded, prepare = prepareImage, ...zone }: DropZoneProps) {
+  const upload = useImageUpload(folder, prepare);
+  // Ao terminar o envio, vale o formulário de agora (a pessoa pode ter mexido em outro campo enquanto subia).
+  const onUploadedRef = useRef(onUploaded);
+  useEffect(() => {
+    onUploadedRef.current = onUploaded;
+  });
+
+  const handleFile = async (file: File) => {
+    const uploaded = await upload.run(file);
+    if (uploaded) onUploadedRef.current(uploaded);
+  };
+
+  return (
+    <FileDropZone
+      accept="image/png,image/jpeg,image/webp"
+      onFile={(file) => void handleFile(file)}
+      pending={upload.pending}
+      pendingLabel="Enviando…"
+      error={upload.error}
+      {...zone}
+    />
   );
 }
 
