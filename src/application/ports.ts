@@ -52,6 +52,7 @@ import type {
   SubjectData,
 } from "@/domain/privacy";
 import type { SiteContent } from "@/domain/site-content";
+import type { SiteVideoType } from "@/domain/site-video";
 import type { ProfileLookup } from "@/domain/profile-lookup";
 import type { DatabaseUsage } from "@/domain/storage";
 import type { StoreFeatures } from "@/domain/store-features";
@@ -679,4 +680,20 @@ export interface UploadedImage {
 
 export interface ImageStorage {
   upload(image: PreparedImage, folder: MediaFolder): Promise<UploadedImage>;
+}
+
+/** Vídeo escolhido no painel, já conferido no navegador. */
+export interface PreparedVideo {
+  file: File;
+  /** Quadro do vídeo convertido em imagem para a capa; nulo quando o navegador não conseguiu tirar. */
+  poster: PreparedImage | null;
+}
+
+export interface UploadedVideo {
+  url: string;
+}
+
+/** Vídeos do site (hoje, o do celular do topo). */
+export interface VideoStorage {
+  upload(video: Blob, contentType: SiteVideoType): Promise<UploadedVideo>;
 }

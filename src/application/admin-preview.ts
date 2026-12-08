@@ -189,6 +189,7 @@ export function previewAdminDeps(deps: AdminDeps): AdminDeps {
       dismiss: (keys) => deps.notifications.dismiss(keys),
     },
     images: readOnly(deps.images, {}),
+    videos: readOnly(deps.videos, {}),
     privacy: readOnly(deps.privacy, { listRequests: each(maskRequest) }),
     course: readOnly(deps.course, {
       getSettings: null,
