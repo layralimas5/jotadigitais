@@ -16,8 +16,8 @@ import { FilterSelect, type FilterOption } from "../components/FilterSelect";
 import { Kpi } from "../components/Kpi";
 import { Pagination } from "../components/Pagination";
 import { SearchInput } from "../components/SearchInput";
-import { FeedbackCard } from "../feedback/FeedbackCard";
-import { FeedbackRow } from "../feedback/FeedbackRow";
+import { DeveloperFeedbackRow } from "../feedback/DeveloperFeedbackRow";
+import { InboxFeedbackRow } from "../feedback/InboxFeedbackRow";
 import { useAdminQuery } from "../hooks";
 import type { Noun } from "../lib/use-bulk-delete";
 import { usePagination } from "../lib/use-pagination";
@@ -119,7 +119,7 @@ export default function FeedbackInboxPage() {
             <div ref={waitingPagination.anchorRef} className="mt-4 scroll-mt-24 space-y-6">
               <ul className="grid grid-cols-1 gap-2.5">
                 {waitingPagination.pageItems.map((feedback) => (
-                  <FeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} quickTicket canOpenSupport={canOpenSupport} />
+                  <DeveloperFeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} quickTicket canOpenSupport={canOpenSupport} />
                 ))}
               </ul>
               <Pagination pagination={waitingPagination} noun={MESSAGE_NOUN} />
@@ -149,12 +149,12 @@ export default function FeedbackInboxPage() {
             <EmptyState title="Nenhuma mensagem com esses filtros" description="Troque a situação ou o assunto." />
           ) : (
             <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
-              <ul className={viewOnly ? "grid grid-cols-1 gap-2.5" : "grid grid-cols-1 gap-2.5 lg:grid-cols-2"}>
+              <ul className="grid grid-cols-1 gap-2.5">
                 {pagination.pageItems.map((feedback) =>
                   viewOnly ? (
-                    <FeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} canOpenSupport={canOpenSupport} />
+                    <DeveloperFeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} canOpenSupport={canOpenSupport} />
                   ) : (
-                    <FeedbackCard key={feedback.id} feedback={feedback} readOnly={previewing} canOpenSupport={canOpenSupport} onChanged={inbox.reload} />
+                    <InboxFeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} canOpenSupport={canOpenSupport} onChanged={inbox.reload} />
                   ),
                 )}
               </ul>
