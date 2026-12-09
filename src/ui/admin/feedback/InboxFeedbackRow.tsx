@@ -1,32 +1,12 @@
-import { Archive, ArchiveRestore, Check, Eye, EyeOff, LifeBuoy, MessageCircle, Send, Trash2, Undo2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Archive, ArchiveRestore, Check, Eye, EyeOff, MessageCircle, Send, Trash2, Undo2 } from "lucide-react";
 import { removeSiteFeedback, setSiteFeedbackForwarded, setSiteFeedbackPublished, setSiteFeedbackStatus } from "@/application/feedback-use-cases";
 import type { AdminDeps } from "@/application/admin-use-cases";
-import {
-  FEEDBACK_KIND_LABEL,
-  canPublishFeedback,
-  praiseAuthorOf,
-  publicFirstNameOf,
-  type FeedbackKind,
-  type FeedbackStatus,
-  type SiteFeedback,
-} from "@/domain/site-feedback";
+import { canPublishFeedback, praiseAuthorOf, publicFirstNameOf, type FeedbackStatus, type SiteFeedback } from "@/domain/site-feedback";
 import { Button } from "@/ui/components/Button";
-import { FEEDBACK_KIND_ICON } from "@/ui/components/feedback/feedback-kind";
-import { cn } from "@/ui/lib/cn";
 import { useMutation } from "../hooks";
-import { SUPPORT_PATH } from "../navigation";
-import { firstNameOf, formatPhone, whatsappChatUrl } from "../lib/whatsapp";
+import { firstNameOf, whatsappChatUrl } from "../lib/whatsapp";
 import { useToast } from "../toast";
-
-const KIND_TONE: Record<FeedbackKind, string> = {
-  idea: "border-amber-300/30 bg-amber-300/[0.08] text-amber-200",
-  problem: "border-alert/30 bg-alert/[0.08] text-[#ff9a9a]",
-  praise: "border-emerald-400/30 bg-emerald-400/[0.08] text-emerald-200",
-  complaint: "border-pink/30 bg-pink/[0.08] text-pink",
-};
-
-export const feedbackDateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+import { FeedbackRow, ForwardNote } from "./FeedbackRow";
 
 // Devolvem true para separar "deu certo" do `undefined` de quando a gravação falha.
 const changeStatus = (deps: AdminDeps, id: string, status: FeedbackStatus) => setSiteFeedbackStatus(deps, id, status).then(() => true);
@@ -39,27 +19,9 @@ function replyMessage(feedback: SiteFeedback): string {
   return `${greeting} Aqui é o Jota, da Jota Digitais. Recebi a mensagem que você mandou na ouvidoria do site. `;
 }
 
-export function KindBadge({ kind }: { kind: FeedbackKind }) {
-  const Icon = FEEDBACK_KIND_ICON[kind];
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold", KIND_TONE[kind])}>
-      <Icon aria-hidden className="size-3.5" />
-      {FEEDBACK_KIND_LABEL[kind]}
-    </span>
-  );
-}
+const SMALL_BADGE = "shrink-0 rounded-full px-2 py-0.5 text-[0.68rem] font-semibold";
 
-export function Author({ feedback }: { feedback: SiteFeedback }) {
-  if (!feedback.name && !feedback.whatsapp) return <span>Anônimo</span>;
-  return (
-    <span>
-      {feedback.name ?? "Sem nome"}
-      {feedback.whatsapp && <span className="tabular-nums"> · {formatPhone(feedback.whatsapp)}</span>}
-    </span>
-  );
-}
-
-interface FeedbackCardProps {
+interface InboxFeedbackRowProps {
   feedback: SiteFeedback;
   readOnly: boolean;
   /** Quem vê abre o Suporte (o ajudante não usa): o link do chamado só aparece para ele. */
@@ -67,32 +29,8 @@ interface FeedbackCardProps {
   onChanged: () => void;
 }
 
-/** Em que pé está a mensagem com a desenvolvedora: virou chamado ou está esperando ela olhar. */
-export function ForwardNote({ feedback, canOpenSupport }: { feedback: SiteFeedback; canOpenSupport: boolean }) {
-  if (feedback.ticketId) {
-    return (
-      <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-violet-200">
-        <LifeBuoy aria-hidden className="size-3.5" />
-        {canOpenSupport ? (
-          <Link to={`${SUPPORT_PATH}/${feedback.ticketId}`} className="underline underline-offset-4 hover:text-white">
-            Virou chamado: ver o chamado
-          </Link>
-        ) : (
-          "Virou chamado"
-        )}
-      </p>
-    );
-  }
-  if (!feedback.forwardedAt) return null;
-  return (
-    <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-violet-200">
-      <Send aria-hidden className="size-3.5" />
-      Encaminhada para a desenvolvedora em {feedbackDateTime.format(new Date(feedback.forwardedAt))}
-    </p>
-  );
-}
-
-export function FeedbackCard({ feedback, readOnly, canOpenSupport, onChanged }: FeedbackCardProps) {
+/** A linha na caixa do Jota: aberta, mostra a mensagem inteira e tudo o que ele faz com ela. */
+export function InboxFeedbackRow({ feedback, readOnly, canOpenSupport, onChanged }: InboxFeedbackRowProps) {
   const toast = useToast();
   const status = useMutation(changeStatus);
   const publish = useMutation(changePublished);
@@ -136,41 +74,24 @@ export function FeedbackCard({ feedback, readOnly, canOpenSupport, onChanged }: 
   };
 
   return (
-    <li className={cn("rounded-2xl border bg-surface/60 p-4", isNew ? "border-electric/40" : "border-line")}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <KindBadge kind={feedback.kind} />
-          {isNew && <span className="rounded-full bg-electric/15 px-2 py-0.5 text-[0.68rem] font-semibold text-electric-soft">Nova</span>}
-          {onSite && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[0.68rem] font-semibold text-emerald-200">
-              <Eye aria-hidden className="size-3" /> No site
-            </span>
-          )}
-          {archived && <span className="rounded-full border border-white/15 px-2 py-0.5 text-[0.68rem] font-semibold text-mist">Arquivada</span>}
-        </div>
-        <time dateTime={feedback.createdAt} className="text-xs text-mist tabular-nums">
-          {feedbackDateTime.format(new Date(feedback.createdAt))}
-        </time>
-      </div>
-
-      <p className="mt-3 text-sm leading-relaxed break-words whitespace-pre-line text-fog">{feedback.message}</p>
-      <p className="mt-3 text-xs text-mist">
-        <Author feedback={feedback} />
-      </p>
-
-      {onSite && (
-        <p className="mt-1 text-xs text-emerald-200">No site aparece como: {praiseAuthorOf(publicFirstNameOf(feedback.name))}</p>
-      )}
-
+    <FeedbackRow
+      feedback={feedback}
+      highlight={isNew}
+      badges={
+        <>
+          {isNew && <span className={`${SMALL_BADGE} bg-electric/15 text-electric-soft`}>Nova</span>}
+          {archived && <span className={`${SMALL_BADGE} border border-white/15 text-mist`}>Arquivada</span>}
+        </>
+      }
+    >
+      {onSite && <p className="mt-2 text-xs text-emerald-200">No site aparece como: {praiseAuthorOf(publicFirstNameOf(feedback.name))}</p>}
       <ForwardNote feedback={feedback} canOpenSupport={canOpenSupport} />
-
       {error && (
         <p role="alert" className="mt-2 text-xs font-medium text-[#ff7a7a]">
           {error.message}
         </p>
       )}
-
-      <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+      <div className="mt-3 flex flex-wrap gap-2">
         {isNew && (
           <Button variant="secondary" onClick={() => void setStatus("read")} disabled={busy || readOnly}>
             <Check aria-hidden className="size-4" /> Marcar como lida
@@ -214,6 +135,6 @@ export function FeedbackCard({ feedback, readOnly, canOpenSupport, onChanged }: 
           <Trash2 aria-hidden className="size-4" />
         </Button>
       </div>
-    </li>
+    </FeedbackRow>
   );
 }
