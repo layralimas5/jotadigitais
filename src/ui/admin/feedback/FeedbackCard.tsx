@@ -64,8 +64,10 @@ function Author({ feedback }: { feedback: SiteFeedback }) {
 interface FeedbackCardProps {
   feedback: SiteFeedback;
   readOnly: boolean;
-  /** A desenvolvedora: sem os botões da caixa, que é do Jota; o que ele encaminhou ela pode tornar chamado. */
+  /** A desenvolvedora: sem os botões da caixa, que é do Jota. */
   viewOnly?: boolean;
+  /** Painel "Encaminhadas pelo Jota": a mensagem que espera a desenvolvedora ganha o "Tornar chamado". */
+  canMakeTicket?: boolean;
   /** Quem vê abre o Suporte (o ajudante não usa): o link do chamado só aparece para ele. */
   canOpenSupport: boolean;
   onChanged: () => void;
@@ -96,7 +98,7 @@ function ForwardNote({ feedback, canOpenSupport }: { feedback: SiteFeedback; can
   );
 }
 
-export function FeedbackCard({ feedback, readOnly, viewOnly = false, canOpenSupport, onChanged }: FeedbackCardProps) {
+export function FeedbackCard({ feedback, readOnly, viewOnly = false, canMakeTicket = false, canOpenSupport, onChanged }: FeedbackCardProps) {
   const toast = useToast();
   const navigate = useNavigate();
   const status = useMutation(changeStatus);
@@ -223,7 +225,7 @@ export function FeedbackCard({ feedback, readOnly, viewOnly = false, canOpenSupp
         </div>
       )}
 
-      {viewOnly && waitingDeveloper && (
+      {canMakeTicket && waitingDeveloper && (
         <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
           <Button onClick={() => navigate(NEW_SUPPORT_TICKET_PATH, { state: forwardStateOf(feedback) })} disabled={readOnly}>
             <LifeBuoy aria-hidden className="size-4" /> Tornar chamado

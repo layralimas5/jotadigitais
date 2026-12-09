@@ -116,7 +116,7 @@ export default function FeedbackInboxPage() {
           ) : (
             <ul className="mt-4 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
               {waiting.map((feedback) => (
-                <FeedbackCard key={feedback.id} feedback={feedback} readOnly={previewing} viewOnly canOpenSupport={canOpenSupport} onChanged={inbox.reload} />
+                <FeedbackCard key={feedback.id} feedback={feedback} readOnly={previewing} viewOnly canMakeTicket canOpenSupport={canOpenSupport} onChanged={inbox.reload} />
               ))}
             </ul>
           )}
