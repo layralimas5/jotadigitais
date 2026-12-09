@@ -70,7 +70,7 @@ export class DemoSiteFeedbackRepository implements AdminSiteFeedbackRepository {
   }
 
   async linkTicket(id: string, ticketId: string): Promise<void> {
-    this.update(id, (item) => ({ ...item, ticketId, status: "read" }));
+    this.update(id, (item) => ({ ...item, ticketId }));
   }
 
   async remove(id: string): Promise<void> {

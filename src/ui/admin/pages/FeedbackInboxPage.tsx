@@ -85,6 +85,7 @@ export default function FeedbackInboxPage() {
   const forwardedCount = all.filter((feedback) => feedback.forwardedAt !== null || feedback.ticketId !== null).length;
   // O que o Jota encaminhou e ainda não virou chamado: o painel à parte da desenvolvedora.
   const waiting = useMemo(() => (viewOnly ? all.filter(awaitsDeveloper) : NO_FEEDBACK), [all, viewOnly]);
+  const waitingPagination = usePagination(waiting, { list: "site-feedback-forwarded", resetKey: "" });
   const onSiteCount = all.filter((feedback) => feedback.publishedAt !== null).length;
 
   return (
@@ -93,7 +94,7 @@ export default function FeedbackInboxPage() {
         title="Ouvidoria"
         description={
           viewOnly
-            ? "O que os visitantes mandam pela página Ouvidoria do site. O que o Jota encaminha para você fica no topo, pronto para virar chamado. O resto você só lê: a caixa e o contato do cliente são dele."
+            ? "O que os visitantes mandam pela página Ouvidoria do site. O que o Jota encaminha para você fica no topo, pronto para virar chamado. Abra qualquer mensagem para ler inteira e, se fizer sentido, abrir um chamado. A caixa e o contato do cliente são dele."
             : "Ideias, problemas, elogios e reclamações que chegam pela página Ouvidoria do site. O que fizer sentido, encaminhe para a desenvolvedora; o resto, arquive. Elogio bom você põe na home com “Mostrar no site”."
         }
       />
@@ -115,11 +116,14 @@ export default function FeedbackInboxPage() {
           {waiting.length === 0 ? (
             <p className="mt-4 text-sm text-fog">Nada esperando você por aqui.</p>
           ) : (
-            <ul className="mt-4 grid grid-cols-1 gap-2.5">
-              {waiting.map((feedback) => (
-                <FeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} canMakeTicket canOpenSupport={canOpenSupport} />
-              ))}
-            </ul>
+            <div ref={waitingPagination.anchorRef} className="mt-4 scroll-mt-24 space-y-6">
+              <ul className="grid grid-cols-1 gap-2.5">
+                {waitingPagination.pageItems.map((feedback) => (
+                  <FeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} quickTicket canOpenSupport={canOpenSupport} />
+                ))}
+              </ul>
+              <Pagination pagination={waitingPagination} noun={MESSAGE_NOUN} />
+            </div>
           )}
         </section>
       )}

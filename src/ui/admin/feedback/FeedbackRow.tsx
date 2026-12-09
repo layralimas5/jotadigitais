@@ -37,20 +37,21 @@ function StateBadge({ feedback }: { feedback: SiteFeedback }) {
 interface FeedbackRowProps {
   feedback: SiteFeedback;
   readOnly: boolean;
-  /** Painel "Encaminhadas pelo Jota": a mensagem que espera a desenvolvedora ganha o "Tornar chamado". */
-  canMakeTicket?: boolean;
+  /** Painel "Encaminhadas pelo Jota": o "Tornar chamado" fica à vista, na linha fechada. */
+  quickTicket?: boolean;
   canOpenSupport: boolean;
 }
 
 /**
  * Mensagem da ouvidoria em linha, como na aba E-mails: fechada mostra o assunto, o começo da mensagem e quem
- * escreveu; tocar abre a mensagem inteira ali mesmo. É a visão da desenvolvedora, que só lê.
+ * escreveu; tocar abre a mensagem inteira ali mesmo, com o botão de abrir chamado. É a visão da desenvolvedora.
  */
-export function FeedbackRow({ feedback, readOnly, canMakeTicket = false, canOpenSupport }: FeedbackRowProps) {
+export function FeedbackRow({ feedback, readOnly, quickTicket = false, canOpenSupport }: FeedbackRowProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const showMakeTicket = canMakeTicket && awaitsDeveloper(feedback);
+  const showQuickTicket = quickTicket && awaitsDeveloper(feedback);
+  const makeTicket = () => navigate(NEW_SUPPORT_TICKET_PATH, { state: forwardStateOf(feedback) });
 
   return (
     <li className="rounded-2xl border border-line bg-surface/60 transition-colors hover:bg-surface">
@@ -76,8 +77,8 @@ export function FeedbackRow({ feedback, readOnly, canMakeTicket = false, canOpen
           </span>
           <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-mist transition-transform motion-reduce:transition-none", open && "rotate-180")} />
         </button>
-        {showMakeTicket && (
-          <Button onClick={() => navigate(NEW_SUPPORT_TICKET_PATH, { state: forwardStateOf(feedback) })} disabled={readOnly} className="shrink-0">
+        {showQuickTicket && (
+          <Button onClick={makeTicket} disabled={readOnly} className="shrink-0">
             <LifeBuoy aria-hidden className="size-4" /> <span className="max-sm:sr-only">Tornar chamado</span>
           </Button>
         )}
@@ -85,6 +86,13 @@ export function FeedbackRow({ feedback, readOnly, canMakeTicket = false, canOpen
       <div id={panelId} hidden={!open} className="border-t border-line px-4 pt-3 pb-4">
         <p className="text-sm leading-relaxed break-words whitespace-pre-line text-fog">{feedback.message}</p>
         <ForwardNote feedback={feedback} canOpenSupport={canOpenSupport} />
+        {!feedback.ticketId && !showQuickTicket && (
+          <div className="mt-3">
+            <Button variant="secondary" onClick={makeTicket} disabled={readOnly}>
+              <LifeBuoy aria-hidden className="size-4" /> Abrir chamado
+            </Button>
+          </div>
+        )}
       </div>
     </li>
   );
