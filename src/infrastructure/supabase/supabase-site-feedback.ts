@@ -2,10 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { AdminSiteFeedbackRepository, SiteFeedbackService } from "@/application/ports";
 import { TooManyAttemptsError } from "@/domain/errors";
-import { FEEDBACK_KINDS, FEEDBACK_STATUSES, type FeedbackStatus, type SiteFeedback, type SiteFeedbackData } from "@/domain/site-feedback";
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES, type FeedbackStatus, type PublicPraise, type SiteFeedback, type SiteFeedbackData } from "@/domain/site-feedback";
 import { fail, failFromRpc } from "./supabase-repositories";
 
-const COLUMNS = "id, kind, message, name, whatsapp, status, ticket_id, created_at";
+const COLUMNS = "id, kind, message, name, whatsapp, status, ticket_id, published_at, created_at";
 
 const rowSchema = z.object({
   id: z.string(),
@@ -15,8 +15,11 @@ const rowSchema = z.object({
   whatsapp: z.string().nullable(),
   status: z.enum(FEEDBACK_STATUSES),
   ticket_id: z.string().nullable(),
+  published_at: z.string().nullable(),
   created_at: z.string(),
 });
+
+const praiseRowSchema = z.object({ id: z.string(), first_name: z.string().nullable(), message: z.string() });
 
 function toSiteFeedback(raw: unknown): SiteFeedback {
   const row = rowSchema.parse(raw);
@@ -28,6 +31,7 @@ function toSiteFeedback(raw: unknown): SiteFeedback {
     whatsapp: row.whatsapp,
     status: row.status,
     ticketId: row.ticket_id,
+    publishedAt: row.published_at,
     createdAt: row.created_at,
   };
 }
@@ -45,6 +49,15 @@ export class SupabaseSiteFeedbackService implements SiteFeedbackService {
     if (error?.message.includes("too_many_attempts")) throw new TooManyAttemptsError();
     if (error) failFromRpc(error);
   }
+
+  async listPraise(): Promise<PublicPraise[]> {
+    const { data, error } = await this.client.rpc("list_public_praise");
+    if (error) failFromRpc(error);
+    return z
+      .array(praiseRowSchema)
+      .parse(data ?? [])
+      .map((row) => ({ id: row.id, firstName: row.first_name, message: row.message }));
+  }
 }
 
 export class SupabaseSiteFeedbackRepository implements AdminSiteFeedbackRepository {
@@ -58,6 +71,14 @@ export class SupabaseSiteFeedbackRepository implements AdminSiteFeedbackReposito
 
   async setStatus(id: string, status: FeedbackStatus): Promise<void> {
     const { error } = await this.client.from("site_feedback").update({ status }).eq("id", id);
+    if (error) fail(error);
+  }
+
+  async setPublished(id: string, published: boolean): Promise<void> {
+    const { error } = await this.client
+      .from("site_feedback")
+      .update({ published_at: published ? new Date().toISOString() : null })
+      .eq("id", id);
     if (error) fail(error);
   }
 

@@ -7,6 +7,7 @@ import {
   getCartAccounts,
   getOrder,
   listAccounts,
+  listPublicPraise,
   listStockCountries,
   listTestimonials,
   placeOrder,
@@ -45,6 +46,11 @@ export function useStockCountries() {
 
 export function useTestimonials() {
   return useAsync(() => listTestimonials(store), "testimonials");
+}
+
+/** Elogios da ouvidoria que o Jota pôs no site. */
+export function usePublicPraise() {
+  return useAsync(() => listPublicPraise(store), "public-praise");
 }
 
 export function useOrder(code: string) {

@@ -70,12 +70,13 @@ export default function FeedbackInboxPage() {
   const newCount = all.filter((feedback) => feedback.status === "new").length;
   const ideaCount = all.filter((feedback) => feedback.kind === "idea" && feedback.status !== "archived").length;
   const forwardedCount = all.filter((feedback) => feedback.ticketId !== null).length;
+  const onSiteCount = all.filter((feedback) => feedback.publishedAt !== null).length;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Ouvidoria"
-        description="Ideias, problemas, elogios e reclamações que chegam pela página Ouvidoria do site. O que fizer sentido, mande para a Layra virar chamado; o resto, arquive."
+        description="Ideias, problemas, elogios e reclamações que chegam pela página Ouvidoria do site. O que fizer sentido, mande para a Layra virar chamado; o resto, arquive. Elogio bom você põe na home com “Mostrar no site”."
       />
 
       {inbox.status === "loading" && <LoadingBlock />}
@@ -88,10 +89,11 @@ export default function FeedbackInboxPage() {
       )}
       {all.length > 0 && (
         <>
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="Novas" value={String(newCount)} hint="Ainda não lidas" />
             <Kpi label="Ideias" value={String(ideaCount)} hint="Fora as arquivadas" />
             <Kpi label="Mandadas para a Layra" value={String(forwardedCount)} />
+            <Kpi label="Elogios no site" value={String(onSiteCount)} hint="Só com o primeiro nome" />
           </dl>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="min-w-0 lg:flex-1">

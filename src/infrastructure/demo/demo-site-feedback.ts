@@ -1,5 +1,13 @@
 import type { AdminSiteFeedbackRepository, SiteFeedbackService } from "@/application/ports";
-import { FEEDBACK_KIND_LABEL, type FeedbackStatus, type SiteFeedback, type SiteFeedbackData } from "@/domain/site-feedback";
+import {
+  FEEDBACK_KIND_LABEL,
+  canPublishFeedback,
+  publicFirstNameOf,
+  type FeedbackStatus,
+  type PublicPraise,
+  type SiteFeedback,
+  type SiteFeedbackData,
+} from "@/domain/site-feedback";
 import { newId, type DemoDatabase } from "./demo-database";
 import { MAX_NOTIFICATIONS, notificationsOf } from "./demo-repositories";
 
@@ -10,7 +18,7 @@ export class DemoSiteFeedbackService implements SiteFeedbackService {
   async submit(data: SiteFeedbackData): Promise<void> {
     const createdAt = new Date().toISOString();
     this.db.write((state) => {
-      (state.siteFeedback ??= []).push({ ...data, id: newId("fbk"), status: "new", ticketId: null, createdAt });
+      (state.siteFeedback ??= []).push({ ...data, id: newId("fbk"), status: "new", ticketId: null, publishedAt: null, createdAt });
       state.notifications = [
         {
           id: newId("ntf"),
@@ -24,6 +32,14 @@ export class DemoSiteFeedbackService implements SiteFeedbackService {
       ].slice(0, MAX_NOTIFICATIONS);
     });
   }
+
+  /** Mesma regra de `list_public_praise`: só elogio publicado, só o primeiro nome. */
+  async listPraise(): Promise<PublicPraise[]> {
+    return (this.db.read().siteFeedback ?? [])
+      .filter((item) => canPublishFeedback(item) && item.publishedAt)
+      .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
+      .map((item) => ({ id: item.id, firstName: publicFirstNameOf(item.name), message: item.message }));
+  }
 }
 
 export class DemoSiteFeedbackRepository implements AdminSiteFeedbackRepository {
@@ -35,6 +51,10 @@ export class DemoSiteFeedbackRepository implements AdminSiteFeedbackRepository {
 
   async setStatus(id: string, status: FeedbackStatus): Promise<void> {
     this.update(id, (item) => ({ ...item, status }));
+  }
+
+  async setPublished(id: string, published: boolean): Promise<void> {
+    this.update(id, (item) => ({ ...item, publishedAt: published && canPublishFeedback(item) ? new Date().toISOString() : null }));
   }
 
   async linkTicket(id: string, ticketId: string): Promise<void> {

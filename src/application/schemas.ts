@@ -970,6 +970,7 @@ export const siteContentSchema = z.object({
   featured: z.object({ ...titleBlock, allButton: copy(24) }),
   howItWorks: z.object({ eyebrow: copy(40), title: copy(90), steps: z.tuple([textCard, textCard, textCard, textCard]) }),
   results: z.object({ ...titleBlock, disclaimer: copy(400) }),
+  praise: z.object({ ...titleBlock, button: copy(32) }),
   guarantee: z.object({ ...titleBlock, items: z.tuple([textCard, textCard, textCard, textCard]) }),
   faq: z.object({
     ...titleBlock,

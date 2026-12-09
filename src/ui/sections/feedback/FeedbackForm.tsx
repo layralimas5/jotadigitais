@@ -108,6 +108,7 @@ export function FeedbackForm() {
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const errors = state.status === "error" ? state.fieldErrors : {};
+  const isPraise = kind === "praise";
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -126,7 +127,14 @@ export function FeedbackForm() {
       <KindPicker value={kind} onChange={setKind} error={errors.kind} />
       <MessageField value={message} placeholder={KIND_VIEW[kind].placeholder} onChange={setMessage} error={errors.message} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="Seu nome (opcional)" autoComplete="name" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} error={errors.name} />
+        <TextField
+          label={isPraise ? "Seu primeiro nome (opcional)" : "Seu nome (opcional)"}
+          autoComplete={isPraise ? "given-name" : "name"}
+          maxLength={80}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          error={errors.name}
+        />
         <TextField
           label="WhatsApp com DDD (opcional)"
           type="tel"
@@ -140,7 +148,9 @@ export function FeedbackForm() {
         />
       </div>
       <p className="text-xs leading-relaxed text-mist">
-        Nome e WhatsApp servem só para responder a sua mensagem. Sem eles, ela chega anônima.
+        {isPraise
+          ? "Seu elogio pode aparecer no site, só com o seu primeiro nome. Sobrenome e WhatsApp nunca aparecem."
+          : "Nome e WhatsApp servem só para responder a sua mensagem. Sem eles, ela chega anônima."}
       </p>
       {state.status === "error" && Object.keys(errors).length === 0 && (
         <p role="alert" className="rounded-2xl border border-alert/30 bg-alert/[0.07] px-4 py-3 text-sm text-white">

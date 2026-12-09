@@ -4,6 +4,7 @@ import { Faq } from "@/ui/sections/home/Faq";
 import { FeaturedAccounts } from "@/ui/sections/home/FeaturedAccounts";
 import { FinalCta } from "@/ui/sections/home/FinalCta";
 import { Guarantee } from "@/ui/sections/home/Guarantee";
+import { CustomerPraise } from "@/ui/sections/home/CustomerPraise";
 import { Hero } from "@/ui/sections/home/Hero";
 import { HowItWorks } from "@/ui/sections/home/HowItWorks";
 import { ProblemSection } from "@/ui/sections/home/ProblemSection";
@@ -19,6 +20,7 @@ export default function HomePage() {
       <FeaturedAccounts />
       <HowItWorks />
       <Results />
+      <CustomerPraise />
       <Guarantee />
       <Faq />
       <FinalCta />

@@ -167,6 +167,21 @@ const ResultsForm: Form<"results"> = (props) => {
   );
 };
 
+const PraiseForm: Form<"praise"> = (props) => {
+  const copy = copyFieldsFor("praise", props);
+  return (
+    <>
+      {copy("eyebrow", "Chamada pequena", 40)}
+      {copy("title", "Título", 90)}
+      {copy("description", "Texto de apoio", 240, { multiline: true })}
+      {copy("button", "Botão para a ouvidoria", 32)}
+      <p className="text-xs text-mist">
+        Os elogios vêm de Pessoas &gt; Ouvidoria: em cada elogio, toque em “Mostrar no site”. Sem elogio no site, a seção some.
+      </p>
+    </>
+  );
+};
+
 const GuaranteeForm: Form<"guarantee"> = (props) => {
   const copy = copyFieldsFor("guarantee", props);
   const { value, onChange, errors } = props;
@@ -825,6 +840,7 @@ export const SITE_SECTIONS: readonly SiteSectionDefinition[] = [
   define({ key: "featured", title: "Contas em destaque", description: "Textos acima das contas da vitrine", path: "/", anchor: "destaques-title", Form: FeaturedForm }),
   define({ key: "howItWorks", title: "Como funciona", description: "Os quatro passos da compra", path: "/", anchor: "como-funciona-title", Form: HowItWorksForm }),
   define({ key: "results", title: "Resultados", description: "Textos da faixa de prints", path: "/", anchor: "resultados-title", Form: ResultsForm }),
+  define({ key: "praise", title: "Elogios", description: "Textos da seção de elogios da ouvidoria", path: "/", anchor: "elogios-title", Form: PraiseForm }),
   define({ key: "guarantee", title: "Garantia", description: "Os quatro cards de segurança", path: "/", anchor: "garantia-title", Form: GuaranteeForm }),
   define({ key: "faq", title: "Dúvidas", description: "Perguntas frequentes da home e das contas", path: "/", anchor: "duvidas-title", Form: FaqForm }),
   define({ key: "finalCta", title: "Chamada final", description: "O bloco antes do rodapé", path: "/", anchor: "cta-title", Form: FinalCtaForm }),
