@@ -101,7 +101,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { to: "/admin/clientes", label: "Clientes", icon: Users, inBottomNav: false, description: "Quem já comprou", roles: STORE, area: "customers" },
       { to: STOCK_ALERTS_PATH, label: "Lista de espera", icon: BellRing, inBottomNav: false, description: "Quem pediu aviso de conta nova", roles: STORE, area: "customers" },
-      { to: FEEDBACK_PATH, label: "Ouvidoria", icon: MessageSquareHeart, inBottomNav: false, description: "Ideias e reclamações que chegam pelo site", roles: STORE, area: "customers" },
+      { to: FEEDBACK_PATH, label: "Ouvidoria", icon: MessageSquareHeart, inBottomNav: false, description: "Ideias e reclamações que chegam pelo site", roles: EVERYONE, area: "customers" },
       { to: "/admin/parceiros", label: "Parceiros", icon: Handshake, inBottomNav: false, description: "Indicações, afiliados e comissões", roles: STORE, area: "partners" },
       { to: "/admin/crm", label: "CRM", icon: SquareKanban, inBottomNav: false, description: "Leads até fechar", roles: STORE, area: "crm" },
       { to: STUDENTS_PATH, label: "Alunos", icon: GraduationCap, inBottomNav: false, description: "Área do aluno: aulas, alunos e progresso", roles: EVERYONE },

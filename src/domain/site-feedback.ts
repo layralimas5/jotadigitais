@@ -58,6 +58,16 @@ export function publicFirstNameOf(name: string | null): string | null {
   return name?.trim().split(/\s+/)[0] || null;
 }
 
+/**
+ * Como a desenvolvedora lê a ouvidoria: a mensagem inteira e, de quem escreveu, só o primeiro nome. O contato do
+ * cliente fica com o Jota.
+ */
+export const withoutContact = (feedback: SiteFeedback): SiteFeedback => ({
+  ...feedback,
+  name: publicFirstNameOf(feedback.name),
+  whatsapp: null,
+});
+
 /** Assinatura do elogio no site; sem nome, assina como cliente. */
 export const praiseAuthorOf = (firstName: string | null): string => firstName ?? "Cliente";
 

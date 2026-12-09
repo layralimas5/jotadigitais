@@ -62,12 +62,14 @@ function Author({ feedback }: { feedback: SiteFeedback }) {
 interface FeedbackCardProps {
   feedback: SiteFeedback;
   readOnly: boolean;
+  /** Só leitura de verdade (a desenvolvedora): sem os botões, que são da caixa do Jota. */
+  viewOnly?: boolean;
   /** Quem vê pode abrir chamado para a Layra (o ajudante não usa o Suporte). */
   canForward: boolean;
   onChanged: () => void;
 }
 
-export function FeedbackCard({ feedback, readOnly, canForward, onChanged }: FeedbackCardProps) {
+export function FeedbackCard({ feedback, readOnly, viewOnly = false, canForward, onChanged }: FeedbackCardProps) {
   const toast = useToast();
   const navigate = useNavigate();
   const status = useMutation(changeStatus);
@@ -150,6 +152,7 @@ export function FeedbackCard({ feedback, readOnly, canForward, onChanged }: Feed
         </p>
       )}
 
+      {!viewOnly && (
       <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
         {isNew && (
           <Button variant="secondary" onClick={() => void setStatus("read")} disabled={busy || readOnly}>
@@ -189,6 +192,7 @@ export function FeedbackCard({ feedback, readOnly, canForward, onChanged }: Feed
           <Trash2 aria-hidden className="size-4" />
         </Button>
       </div>
+      )}
     </li>
   );
 }
