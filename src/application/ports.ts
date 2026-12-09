@@ -177,7 +177,7 @@ export interface AdminSiteFeedbackRepository {
   setForwarded(id: string, forwarded: boolean): Promise<void>;
   /** Põe o elogio no site (true) ou tira (false). */
   setPublished(id: string, published: boolean): Promise<void>;
-  /** Liga a mensagem ao chamado aberto para a Layra. Ela fica como lida, mesmo se estava arquivada: voltou à conversa. */
+  /** Liga a mensagem ao chamado que a desenvolvedora abriu. A situação na caixa do Jota (nova, lida, arquivada) não muda. */
   linkTicket(id: string, ticketId: string): Promise<void>;
   remove(id: string): Promise<void>;
 }

@@ -101,14 +101,15 @@ export const awaitsDeveloper = (feedback: Pick<SiteFeedback, "forwardedAt" | "ti
   feedback.forwardedAt !== null && feedback.ticketId === null;
 
 /**
- * Rascunho do chamado que a desenvolvedora abre a partir da mensagem encaminhada. Leva só a mensagem: nome e
+ * Rascunho do chamado que a desenvolvedora abre a partir de uma mensagem da ouvidoria. Leva só a mensagem: nome e
  * WhatsApp de quem escreveu ficam com o Jota.
  */
-export function ticketDraftOf(feedback: Pick<SiteFeedback, "kind" | "message" | "createdAt">): FeedbackTicketDraft {
+export function ticketDraftOf(feedback: Pick<SiteFeedback, "kind" | "message" | "createdAt" | "forwardedAt">): FeedbackTicketDraft {
   const day = new Date(feedback.createdAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const origin = feedback.forwardedAt ? `Veio da ouvidoria do site em ${day}, encaminhada pelo Jota.` : `Veio da ouvidoria do site em ${day}.`;
   return {
     title: `Ouvidoria (${FEEDBACK_KIND_LABEL[feedback.kind].toLowerCase()}): ${excerpt(feedback.message)}`,
-    description: `${feedback.message.trim()}\n\nVeio da ouvidoria do site em ${day}, encaminhada pelo Jota.`,
+    description: `${feedback.message.trim()}\n\n${origin}`,
     kind: SUPPORT_KIND_OF[feedback.kind],
   };
 }

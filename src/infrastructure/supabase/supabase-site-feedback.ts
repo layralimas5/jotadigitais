@@ -90,7 +90,7 @@ export class SupabaseSiteFeedbackRepository implements AdminSiteFeedbackReposito
   }
 
   async linkTicket(id: string, ticketId: string): Promise<void> {
-    const { error } = await this.client.from("site_feedback").update({ ticket_id: ticketId, status: "read" }).eq("id", id);
+    const { error } = await this.client.from("site_feedback").update({ ticket_id: ticketId }).eq("id", id);
     if (error) fail(error);
   }
 
