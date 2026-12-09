@@ -18,7 +18,7 @@ export class DemoSiteFeedbackService implements SiteFeedbackService {
   async submit(data: SiteFeedbackData): Promise<void> {
     const createdAt = new Date().toISOString();
     this.db.write((state) => {
-      (state.siteFeedback ??= []).push({ ...data, id: newId("fbk"), status: "new", ticketId: null, publishedAt: null, createdAt });
+      (state.siteFeedback ??= []).push({ ...data, id: newId("fbk"), status: "new", ticketId: null, forwardedAt: null, publishedAt: null, createdAt });
       state.notifications = [
         {
           id: newId("ntf"),
@@ -46,11 +46,23 @@ export class DemoSiteFeedbackRepository implements AdminSiteFeedbackRepository {
   constructor(private readonly db: DemoDatabase) {}
 
   async listAll(): Promise<SiteFeedback[]> {
-    return [...(this.db.read().siteFeedback ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    // Mensagens gravadas antes dos campos novos vêm sem eles.
+    return (this.db.read().siteFeedback ?? [])
+      .map((item) => ({ ...item, forwardedAt: item.forwardedAt ?? null, publishedAt: item.publishedAt ?? null }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async setStatus(id: string, status: FeedbackStatus): Promise<void> {
     this.update(id, (item) => ({ ...item, status }));
+  }
+
+  /** Mesma regra de `forward_site_feedback`: a mensagem nova passa a lida e a data do primeiro encaminhamento fica. */
+  async setForwarded(id: string, forwarded: boolean): Promise<void> {
+    this.update(id, (item) =>
+      forwarded
+        ? { ...item, forwardedAt: item.forwardedAt ?? new Date().toISOString(), status: item.status === "new" ? "read" : item.status }
+        : { ...item, forwardedAt: null },
+    );
   }
 
   async setPublished(id: string, published: boolean): Promise<void> {

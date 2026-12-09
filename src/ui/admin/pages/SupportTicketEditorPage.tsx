@@ -47,9 +47,10 @@ const emptyFor = (role: AdminRole): SupportTicketData => ({
   internal: canChangeSupportVisibility(role),
 });
 
-/** Veio da Ouvidoria: a mensagem já chega como rascunho, no Site. */
+/** Veio da Ouvidoria: a mensagem já chega como rascunho, no Site, e o Jota vê o chamado (foi ele quem encaminhou). */
 const draftFrom = (role: AdminRole, forward: FeedbackForward): SupportTicketData => ({
   ...emptyFor(role),
+  internal: false,
   title: forward.title,
   description: forward.description,
   kind: forward.kind,
@@ -113,9 +114,9 @@ export default function SupportTicketEditorPage() {
     if (!opened) return;
     const { saved, failedUploads, notified, linked } = opened;
     if (!notified) toast.show("Chamado aberto, mas o aviso no sininho do Jota falhou.", "error");
-    if (!linked) toast.show("Chamado aberto, mas a mensagem da ouvidoria não ficou marcada como enviada.", "error");
+    if (!linked) toast.show("Chamado aberto, mas a mensagem da ouvidoria não ficou ligada a ele.", "error");
     if (failedUploads.length) toast.show(`Chamado aberto, mas não subiu: ${failedUploads.join(", ")}. Envie de novo na conversa.`, "error");
-    else toast.show(forward ? "Mandado para a Layra." : "Chamado aberto.");
+    else toast.show(forward ? "A mensagem da ouvidoria virou chamado." : "Chamado aberto.");
     if (forward) {
       navigate(FEEDBACK_PATH, { replace: true });
       return;
@@ -156,8 +157,8 @@ export default function SupportTicketEditorPage() {
       <div className="mt-4">
         {forward ? (
           <PageHeader
-            title="Mandar para a Layra"
-            description="A mensagem da ouvidoria já veio no chamado, sem o nome e o WhatsApp de quem escreveu. Ajuste o que quiser e conte o que você acha."
+            title="Tornar chamado"
+            description="A mensagem da ouvidoria já veio no chamado, sem o nome e o WhatsApp de quem escreveu. Ajuste o que quiser antes de abrir."
           />
         ) : (
           <PageHeader title="Novo chamado" description="Problema, melhoria ou pendência no sistema ou no site. Quanto mais detalhe, mais rápido sai." />

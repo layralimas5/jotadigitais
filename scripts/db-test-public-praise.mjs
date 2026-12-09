@@ -1,5 +1,6 @@
-// Testa os elogios da ouvidoria no site (migration site_feedback_public_praise) num Postgres em memória: só elogio
-// vai para o site, quem põe e tira, e o que o visitante consegue ler (primeiro nome, nunca sobrenome nem WhatsApp).
+// Testa a ouvidoria num Postgres em memória. Elogios no site (migration site_feedback_public_praise): só elogio vai
+// para o site, quem põe e tira, e o que o visitante lê (primeiro nome, nunca sobrenome nem WhatsApp). Encaminhar para
+// a desenvolvedora (migration site_feedback_forward): quem encaminha, o aviso dela e desfazer.
 // Uso: npm run db:test:public-praise
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -101,6 +102,29 @@ async function main() {
   const unpublish = `update public.site_feedback set published_at = null where id = $1 returning id`;
   check((await touched(ADMIN_ID, unpublish, ["00000000-0000-0000-0000-0000000f0001"])) === 1, "admin tira o elogio do site");
   check((await praiseSeenBy(null)).length === 1, "o elogio tirado some do site");
+
+  console.log("\nencaminhar para a desenvolvedora");
+  const forward = `select public.forward_site_feedback($1, $2)`;
+  const COMPLAINT = "00000000-0000-0000-0000-0000000f0004";
+  const developerNotices = async () =>
+    (await db.query(`select title, body from public.notifications where recipient_role = 'developer' and link = '/admin/ouvidoria'`)).rows;
+  check((await errorOf(null, forward, [COMPLAINT, true])) !== null, "visitante não encaminha");
+  check(/not_allowed/.test((await errorOf(SITE_HELPER_ID, forward, [COMPLAINT, true])) ?? ""), "ajudante sem Clientes não encaminha");
+  check((await errorOf(ADMIN_ID, forward, [COMPLAINT, true])) === null, "admin encaminha a mensagem");
+  const { rows: forwarded } = await db.query(`select status, forwarded_at from public.site_feedback where id = $1`, [COMPLAINT]);
+  check(forwarded[0].forwarded_at !== null && forwarded[0].status === "read", "a mensagem fica encaminhada e passa de nova para lida");
+  const notices = await developerNotices();
+  check(notices.length === 1, "a desenvolvedora recebe um aviso no sininho");
+  check(notices[0]?.body === "Demorei para ter resposta." && !/Ana/.test(JSON.stringify(notices[0])), "o aviso leva a mensagem, sem o nome de quem escreveu");
+  await as(ADMIN_ID, () => db.query(forward, [COMPLAINT, true]));
+  check((await developerNotices()).length === 1, "encaminhar de novo não repete o aviso");
+  await as(ADMIN_ID, () => db.query(forward, [COMPLAINT, false]));
+  const { rows: undone } = await db.query(`select forwarded_at from public.site_feedback where id = $1`, [COMPLAINT]);
+  check(undone[0].forwarded_at === null, "desfazer tira o encaminhamento");
+  check(
+    /feedback_not_found/.test((await errorOf(ADMIN_ID, forward, ["00000000-0000-0000-0000-0000000f0999", true])) ?? ""),
+    "mensagem que não existe dá erro",
+  );
 
   if (failures > 0) {
     console.error(`\n${failures} checagem(ns) falharam.`);

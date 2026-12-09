@@ -1,9 +1,10 @@
-import { Archive, ArchiveRestore, Check, Eye, EyeOff, LifeBuoy, MessageCircle, Send, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Eye, EyeOff, LifeBuoy, MessageCircle, Send, Trash2, Undo2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { removeSiteFeedback, setSiteFeedbackPublished, setSiteFeedbackStatus } from "@/application/feedback-use-cases";
+import { removeSiteFeedback, setSiteFeedbackForwarded, setSiteFeedbackPublished, setSiteFeedbackStatus } from "@/application/feedback-use-cases";
 import type { AdminDeps } from "@/application/admin-use-cases";
 import {
   FEEDBACK_KIND_LABEL,
+  awaitsDeveloper,
   canPublishFeedback,
   praiseAuthorOf,
   publicFirstNameOf,
@@ -32,6 +33,7 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-di
 // Devolvem true para separar "deu certo" do `undefined` de quando a gravação falha.
 const changeStatus = (deps: AdminDeps, id: string, status: FeedbackStatus) => setSiteFeedbackStatus(deps, id, status).then(() => true);
 const changePublished = (deps: AdminDeps, id: string, published: boolean) => setSiteFeedbackPublished(deps, id, published).then(() => true);
+const changeForwarded = (deps: AdminDeps, id: string, forwarded: boolean) => setSiteFeedbackForwarded(deps, id, forwarded).then(() => true);
 const dropFeedback = (deps: AdminDeps, id: string) => removeSiteFeedback(deps, id).then(() => true);
 
 function replyMessage(feedback: SiteFeedback): string {
@@ -62,21 +64,50 @@ function Author({ feedback }: { feedback: SiteFeedback }) {
 interface FeedbackCardProps {
   feedback: SiteFeedback;
   readOnly: boolean;
-  /** Só leitura de verdade (a desenvolvedora): sem os botões, que são da caixa do Jota. */
+  /** A desenvolvedora: sem os botões da caixa, que é do Jota. */
   viewOnly?: boolean;
-  /** Quem vê pode abrir chamado para a Layra (o ajudante não usa o Suporte). */
-  canForward: boolean;
+  /** Painel "Encaminhadas pelo Jota": a mensagem que espera a desenvolvedora ganha o "Tornar chamado". */
+  canMakeTicket?: boolean;
+  /** Quem vê abre o Suporte (o ajudante não usa): o link do chamado só aparece para ele. */
+  canOpenSupport: boolean;
   onChanged: () => void;
 }
 
-export function FeedbackCard({ feedback, readOnly, viewOnly = false, canForward, onChanged }: FeedbackCardProps) {
+/** Em que pé está a mensagem com a desenvolvedora: virou chamado ou está esperando ela olhar. */
+function ForwardNote({ feedback, canOpenSupport }: { feedback: SiteFeedback; canOpenSupport: boolean }) {
+  if (feedback.ticketId) {
+    return (
+      <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-violet-200">
+        <LifeBuoy aria-hidden className="size-3.5" />
+        {canOpenSupport ? (
+          <Link to={`${SUPPORT_PATH}/${feedback.ticketId}`} className="underline underline-offset-4 hover:text-white">
+            Virou chamado: ver o chamado
+          </Link>
+        ) : (
+          "Virou chamado"
+        )}
+      </p>
+    );
+  }
+  if (!feedback.forwardedAt) return null;
+  return (
+    <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-violet-200">
+      <Send aria-hidden className="size-3.5" />
+      Encaminhada para a desenvolvedora em {dateTime.format(new Date(feedback.forwardedAt))}
+    </p>
+  );
+}
+
+export function FeedbackCard({ feedback, readOnly, viewOnly = false, canMakeTicket = false, canOpenSupport, onChanged }: FeedbackCardProps) {
   const toast = useToast();
   const navigate = useNavigate();
   const status = useMutation(changeStatus);
   const publish = useMutation(changePublished);
+  const forward = useMutation(changeForwarded);
   const remove = useMutation(dropFeedback);
-  const busy = status.pending || publish.pending || remove.pending;
-  const error = status.error ?? publish.error ?? remove.error;
+  const busy = status.pending || publish.pending || forward.pending || remove.pending;
+  const error = status.error ?? publish.error ?? forward.error ?? remove.error;
+  const waitingDeveloper = awaitsDeveloper(feedback);
   const onSite = feedback.publishedAt !== null;
   const isNew = feedback.status === "new";
   const archived = feedback.status === "archived";
@@ -90,6 +121,12 @@ export function FeedbackCard({ feedback, readOnly, viewOnly = false, canForward,
   const setOnSite = async (published: boolean) => {
     if (readOnly || !(await publish.run(feedback.id, published))) return;
     toast.show(published ? "Elogio no site, só com o primeiro nome." : "Elogio fora do site.");
+    onChanged();
+  };
+
+  const setForwarded = async (forwarded: boolean) => {
+    if (readOnly || !(await forward.run(feedback.id, forwarded))) return;
+    toast.show(forwarded ? "Encaminhada para a desenvolvedora." : "Encaminhamento desfeito.");
     onChanged();
   };
 
@@ -133,18 +170,7 @@ export function FeedbackCard({ feedback, readOnly, viewOnly = false, canForward,
         <p className="mt-1 text-xs text-emerald-200">No site aparece como: {praiseAuthorOf(publicFirstNameOf(feedback.name))}</p>
       )}
 
-      {feedback.ticketId && (
-        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-violet-200">
-          <LifeBuoy aria-hidden className="size-3.5" />
-          {canForward ? (
-            <Link to={`${SUPPORT_PATH}/${feedback.ticketId}`} className="underline underline-offset-4 hover:text-white">
-              Enviada para a Layra: ver o chamado
-            </Link>
-          ) : (
-            "Enviada para a Layra"
-          )}
-        </p>
-      )}
+      <ForwardNote feedback={feedback} canOpenSupport={canOpenSupport} />
 
       {error && (
         <p role="alert" className="mt-2 text-xs font-medium text-[#ff7a7a]">
@@ -153,45 +179,58 @@ export function FeedbackCard({ feedback, readOnly, viewOnly = false, canForward,
       )}
 
       {!viewOnly && (
-      <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
-        {isNew && (
-          <Button variant="secondary" onClick={() => void setStatus("read")} disabled={busy || readOnly}>
-            <Check aria-hidden className="size-4" /> Marcar como lida
-          </Button>
-        )}
-        {canPublishFeedback(feedback) &&
-          (onSite ? (
-            <Button variant="secondary" onClick={() => void setOnSite(false)} disabled={busy || readOnly}>
-              <EyeOff aria-hidden className="size-4" /> Tirar do site
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+          {isNew && (
+            <Button variant="secondary" onClick={() => void setStatus("read")} disabled={busy || readOnly}>
+              <Check aria-hidden className="size-4" /> Marcar como lida
+            </Button>
+          )}
+          {canPublishFeedback(feedback) &&
+            (onSite ? (
+              <Button variant="secondary" onClick={() => void setOnSite(false)} disabled={busy || readOnly}>
+                <EyeOff aria-hidden className="size-4" /> Tirar do site
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={() => void setOnSite(true)} disabled={busy || readOnly}>
+                <Eye aria-hidden className="size-4" /> Mostrar no site
+              </Button>
+            ))}
+          {feedback.whatsapp && (
+            <Button variant="secondary" onClick={reply} disabled={busy}>
+              <MessageCircle aria-hidden className="size-4" /> Responder
+            </Button>
+          )}
+          {!feedback.ticketId &&
+            (feedback.forwardedAt ? (
+              <Button variant="ghost" onClick={() => void setForwarded(false)} disabled={busy || readOnly}>
+                <Undo2 aria-hidden className="size-4" /> Desfazer encaminhamento
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={() => void setForwarded(true)} disabled={busy || readOnly}>
+                <Send aria-hidden className="size-4" /> Encaminhar para a desenvolvedora
+              </Button>
+            ))}
+          {archived ? (
+            <Button variant="ghost" onClick={() => void setStatus("read", "Mensagem de volta na caixa.")} disabled={busy || readOnly}>
+              <ArchiveRestore aria-hidden className="size-4" /> Desarquivar
             </Button>
           ) : (
-            <Button variant="secondary" onClick={() => void setOnSite(true)} disabled={busy || readOnly}>
-              <Eye aria-hidden className="size-4" /> Mostrar no site
+            <Button variant="ghost" onClick={() => void setStatus("archived", "Mensagem arquivada.")} disabled={busy || readOnly}>
+              <Archive aria-hidden className="size-4" /> Arquivar
             </Button>
-          ))}
-        {feedback.whatsapp && (
-          <Button variant="secondary" onClick={reply} disabled={busy}>
-            <MessageCircle aria-hidden className="size-4" /> Responder
+          )}
+          <Button variant="ghost" onClick={() => void drop()} disabled={busy || readOnly} aria-label="Apagar mensagem">
+            <Trash2 aria-hidden className="size-4" />
           </Button>
-        )}
-        {canForward && !feedback.ticketId && (
-          <Button variant="secondary" onClick={() => navigate(NEW_SUPPORT_TICKET_PATH, { state: forwardStateOf(feedback) })} disabled={busy || readOnly}>
-            <Send aria-hidden className="size-4" /> Mandar para a Layra
+        </div>
+      )}
+
+      {canMakeTicket && waitingDeveloper && (
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+          <Button onClick={() => navigate(NEW_SUPPORT_TICKET_PATH, { state: forwardStateOf(feedback) })} disabled={readOnly}>
+            <LifeBuoy aria-hidden className="size-4" /> Tornar chamado
           </Button>
-        )}
-        {archived ? (
-          <Button variant="ghost" onClick={() => void setStatus("read", "Mensagem de volta na caixa.")} disabled={busy || readOnly}>
-            <ArchiveRestore aria-hidden className="size-4" /> Desarquivar
-          </Button>
-        ) : (
-          <Button variant="ghost" onClick={() => void setStatus("archived", "Mensagem arquivada.")} disabled={busy || readOnly}>
-            <Archive aria-hidden className="size-4" /> Arquivar
-          </Button>
-        )}
-        <Button variant="ghost" onClick={() => void drop()} disabled={busy || readOnly} aria-label="Apagar mensagem">
-          <Trash2 aria-hidden className="size-4" />
-        </Button>
-      </div>
+        </div>
       )}
     </li>
   );

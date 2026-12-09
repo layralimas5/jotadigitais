@@ -38,6 +38,8 @@ export interface SiteFeedback extends SiteFeedbackData {
   status: FeedbackStatus;
   /** Chamado aberto para a Layra a partir desta mensagem. */
   ticketId: string | null;
+  /** Quando o Jota encaminhou a mensagem para a desenvolvedora; nulo = não encaminhou. */
+  forwardedAt: string | null;
   /** Quando o Jota pôs o elogio no site; nulo = só no painel. */
   publishedAt: string | null;
   createdAt: string;
@@ -94,15 +96,19 @@ export interface FeedbackTicketDraft {
   kind: SupportKind;
 }
 
+/** Encaminhada pelo Jota e ainda sem chamado: é o que espera a desenvolvedora no painel dela. */
+export const awaitsDeveloper = (feedback: Pick<SiteFeedback, "forwardedAt" | "ticketId">): boolean =>
+  feedback.forwardedAt !== null && feedback.ticketId === null;
+
 /**
- * Rascunho do chamado para a Layra. Leva só a mensagem: nome e WhatsApp de quem escreveu ficam com o Jota,
- * a Layra não precisa deles para avaliar a ideia.
+ * Rascunho do chamado que a desenvolvedora abre a partir da mensagem encaminhada. Leva só a mensagem: nome e
+ * WhatsApp de quem escreveu ficam com o Jota.
  */
 export function ticketDraftOf(feedback: Pick<SiteFeedback, "kind" | "message" | "createdAt">): FeedbackTicketDraft {
   const day = new Date(feedback.createdAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
   return {
     title: `Ouvidoria (${FEEDBACK_KIND_LABEL[feedback.kind].toLowerCase()}): ${excerpt(feedback.message)}`,
-    description: `${feedback.message.trim()}\n\nVeio da ouvidoria do site em ${day}. O que você acha? Faz sentido ter?`,
+    description: `${feedback.message.trim()}\n\nVeio da ouvidoria do site em ${day}, encaminhada pelo Jota.`,
     kind: SUPPORT_KIND_OF[feedback.kind],
   };
 }
