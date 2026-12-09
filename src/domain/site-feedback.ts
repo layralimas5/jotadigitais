@@ -38,8 +38,38 @@ export interface SiteFeedback extends SiteFeedbackData {
   status: FeedbackStatus;
   /** Chamado aberto para a Layra a partir desta mensagem. */
   ticketId: string | null;
+  /** Quando o Jota pôs o elogio no site; nulo = só no painel. */
+  publishedAt: string | null;
   createdAt: string;
 }
+
+/** Elogio como o visitante vê: só o primeiro nome, nunca sobrenome nem WhatsApp. */
+export interface PublicPraise {
+  id: string;
+  firstName: string | null;
+  message: string;
+}
+
+/** Só elogio vai para o site (mesma regra da tabela site_feedback). */
+export const canPublishFeedback = (feedback: Pick<SiteFeedback, "kind">): boolean => feedback.kind === "praise";
+
+/** Nome que aparece no site: a primeira palavra do nome informado (mesma regra de `list_public_praise`). */
+export function publicFirstNameOf(name: string | null): string | null {
+  return name?.trim().split(/\s+/)[0] || null;
+}
+
+/**
+ * Como a desenvolvedora lê a ouvidoria: a mensagem inteira e, de quem escreveu, só o primeiro nome. O contato do
+ * cliente fica com o Jota.
+ */
+export const withoutContact = (feedback: SiteFeedback): SiteFeedback => ({
+  ...feedback,
+  name: publicFirstNameOf(feedback.name),
+  whatsapp: null,
+});
+
+/** Assinatura do elogio no site; sem nome, assina como cliente. */
+export const praiseAuthorOf = (firstName: string | null): string => firstName ?? "Cliente";
 
 export const isFeedbackKind = (value: unknown): value is FeedbackKind => (FEEDBACK_KINDS as readonly unknown[]).includes(value);
 export const isFeedbackStatus = (value: unknown): value is FeedbackStatus => (FEEDBACK_STATUSES as readonly unknown[]).includes(value);

@@ -13,6 +13,10 @@ export function setSiteFeedbackStatus(deps: AdminDeps, id: string, status: Feedb
   return deps.siteFeedback.setStatus(id, status);
 }
 
+export function setSiteFeedbackPublished(deps: AdminDeps, id: string, published: boolean): Promise<void> {
+  return deps.siteFeedback.setPublished(id, published);
+}
+
 export function removeSiteFeedback(deps: AdminDeps, id: string): Promise<void> {
   return deps.siteFeedback.remove(id);
 }

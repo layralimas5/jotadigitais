@@ -165,6 +165,8 @@ export interface SiteContent {
   featured: TitleBlock & { allButton: string };
   howItWorks: { eyebrow: string; title: string; steps: [TextCard, TextCard, TextCard, TextCard] };
   results: TitleBlock & { disclaimer: string };
+  /** Elogios da ouvidoria que o Jota pôs no site; o botão leva para a página Ouvidoria. */
+  praise: TitleBlock & { button: string };
   guarantee: TitleBlock & { items: [TextCard, TextCard, TextCard, TextCard] };
   faq: TitleBlock & { items: FaqEntry[] };
   finalCta: { titleLine1: string; titleLine2: string; button: string };
@@ -404,6 +406,12 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     description: "Prints reais: resultados de clientes e contas entregues prontas para usar.",
     disclaimer:
       "Resultados individuais. O ganho depende do nicho, dos produtos escolhidos e da frequência de postagem. Não há garantia de faturamento. Nos perfis entregues, nome, @ e foto foram desfocados para preservar os novos donos.",
+  },
+  praise: {
+    eyebrow: "Elogios de clientes",
+    title: "O que falam da Jota Digitais",
+    description: "Mensagens que os clientes mandaram pela ouvidoria. Só o primeiro nome aparece, para preservar quem comprou.",
+    button: "Deixar meu elogio",
   },
   guarantee: {
     eyebrow: "Garantia",

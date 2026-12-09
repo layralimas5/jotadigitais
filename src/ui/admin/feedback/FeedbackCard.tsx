@@ -1,8 +1,16 @@
-import { Archive, ArchiveRestore, Check, LifeBuoy, MessageCircle, Send, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Eye, EyeOff, LifeBuoy, MessageCircle, Send, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { removeSiteFeedback, setSiteFeedbackStatus } from "@/application/feedback-use-cases";
+import { removeSiteFeedback, setSiteFeedbackPublished, setSiteFeedbackStatus } from "@/application/feedback-use-cases";
 import type { AdminDeps } from "@/application/admin-use-cases";
-import { FEEDBACK_KIND_LABEL, type FeedbackKind, type FeedbackStatus, type SiteFeedback } from "@/domain/site-feedback";
+import {
+  FEEDBACK_KIND_LABEL,
+  canPublishFeedback,
+  praiseAuthorOf,
+  publicFirstNameOf,
+  type FeedbackKind,
+  type FeedbackStatus,
+  type SiteFeedback,
+} from "@/domain/site-feedback";
 import { Button } from "@/ui/components/Button";
 import { FEEDBACK_KIND_ICON } from "@/ui/components/feedback/feedback-kind";
 import { cn } from "@/ui/lib/cn";
@@ -23,6 +31,7 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-di
 
 // Devolvem true para separar "deu certo" do `undefined` de quando a gravação falha.
 const changeStatus = (deps: AdminDeps, id: string, status: FeedbackStatus) => setSiteFeedbackStatus(deps, id, status).then(() => true);
+const changePublished = (deps: AdminDeps, id: string, published: boolean) => setSiteFeedbackPublished(deps, id, published).then(() => true);
 const dropFeedback = (deps: AdminDeps, id: string) => removeSiteFeedback(deps, id).then(() => true);
 
 function replyMessage(feedback: SiteFeedback): string {
@@ -53,24 +62,34 @@ function Author({ feedback }: { feedback: SiteFeedback }) {
 interface FeedbackCardProps {
   feedback: SiteFeedback;
   readOnly: boolean;
+  /** Só leitura de verdade (a desenvolvedora): sem os botões, que são da caixa do Jota. */
+  viewOnly?: boolean;
   /** Quem vê pode abrir chamado para a Layra (o ajudante não usa o Suporte). */
   canForward: boolean;
   onChanged: () => void;
 }
 
-export function FeedbackCard({ feedback, readOnly, canForward, onChanged }: FeedbackCardProps) {
+export function FeedbackCard({ feedback, readOnly, viewOnly = false, canForward, onChanged }: FeedbackCardProps) {
   const toast = useToast();
   const navigate = useNavigate();
   const status = useMutation(changeStatus);
+  const publish = useMutation(changePublished);
   const remove = useMutation(dropFeedback);
-  const busy = status.pending || remove.pending;
-  const error = status.error ?? remove.error;
+  const busy = status.pending || publish.pending || remove.pending;
+  const error = status.error ?? publish.error ?? remove.error;
+  const onSite = feedback.publishedAt !== null;
   const isNew = feedback.status === "new";
   const archived = feedback.status === "archived";
 
   const setStatus = async (next: FeedbackStatus, message?: string) => {
     if (readOnly || !(await status.run(feedback.id, next))) return;
     if (message) toast.show(message);
+    onChanged();
+  };
+
+  const setOnSite = async (published: boolean) => {
+    if (readOnly || !(await publish.run(feedback.id, published))) return;
+    toast.show(published ? "Elogio no site, só com o primeiro nome." : "Elogio fora do site.");
     onChanged();
   };
 
@@ -93,6 +112,11 @@ export function FeedbackCard({ feedback, readOnly, canForward, onChanged }: Feed
         <div className="flex flex-wrap items-center gap-2">
           <KindBadge kind={feedback.kind} />
           {isNew && <span className="rounded-full bg-electric/15 px-2 py-0.5 text-[0.68rem] font-semibold text-electric-soft">Nova</span>}
+          {onSite && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[0.68rem] font-semibold text-emerald-200">
+              <Eye aria-hidden className="size-3" /> No site
+            </span>
+          )}
           {archived && <span className="rounded-full border border-white/15 px-2 py-0.5 text-[0.68rem] font-semibold text-mist">Arquivada</span>}
         </div>
         <time dateTime={feedback.createdAt} className="text-xs text-mist tabular-nums">
@@ -104,6 +128,10 @@ export function FeedbackCard({ feedback, readOnly, canForward, onChanged }: Feed
       <p className="mt-3 text-xs text-mist">
         <Author feedback={feedback} />
       </p>
+
+      {onSite && (
+        <p className="mt-1 text-xs text-emerald-200">No site aparece como: {praiseAuthorOf(publicFirstNameOf(feedback.name))}</p>
+      )}
 
       {feedback.ticketId && (
         <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-violet-200">
@@ -124,12 +152,23 @@ export function FeedbackCard({ feedback, readOnly, canForward, onChanged }: Feed
         </p>
       )}
 
+      {!viewOnly && (
       <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
         {isNew && (
           <Button variant="secondary" onClick={() => void setStatus("read")} disabled={busy || readOnly}>
             <Check aria-hidden className="size-4" /> Marcar como lida
           </Button>
         )}
+        {canPublishFeedback(feedback) &&
+          (onSite ? (
+            <Button variant="secondary" onClick={() => void setOnSite(false)} disabled={busy || readOnly}>
+              <EyeOff aria-hidden className="size-4" /> Tirar do site
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => void setOnSite(true)} disabled={busy || readOnly}>
+              <Eye aria-hidden className="size-4" /> Mostrar no site
+            </Button>
+          ))}
         {feedback.whatsapp && (
           <Button variant="secondary" onClick={reply} disabled={busy}>
             <MessageCircle aria-hidden className="size-4" /> Responder
@@ -153,6 +192,7 @@ export function FeedbackCard({ feedback, readOnly, canForward, onChanged }: Feed
           <Trash2 aria-hidden className="size-4" />
         </Button>
       </div>
+      )}
     </li>
   );
 }

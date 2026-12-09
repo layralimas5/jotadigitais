@@ -15,7 +15,7 @@ import type { Lead, LeadData, LeadStage } from "@/domain/lead";
 import type { AccountKind } from "@/domain/account-kind";
 import type { StockCategory } from "@/domain/stock";
 import type { StockAlert, StockAlertData } from "@/domain/stock-alert";
-import type { FeedbackStatus, SiteFeedback, SiteFeedbackData } from "@/domain/site-feedback";
+import type { FeedbackStatus, PublicPraise, SiteFeedback, SiteFeedbackData } from "@/domain/site-feedback";
 import type { AccountPricingRule, AccountPricingRuleData } from "@/domain/account-pricing";
 import type { MessageTemplates } from "@/domain/message-template";
 import type {
@@ -165,12 +165,16 @@ export interface AdminStockAlertRepository {
 /** Envio da ouvidoria pelo site. */
 export interface SiteFeedbackService {
   submit(data: SiteFeedbackData): Promise<void>;
+  /** Elogios que o Jota pôs no site, do mais recente para o mais antigo. */
+  listPraise(): Promise<PublicPraise[]>;
 }
 
 /** Ouvidoria no painel (Pessoas > Ouvidoria). */
 export interface AdminSiteFeedbackRepository {
   listAll(): Promise<SiteFeedback[]>;
   setStatus(id: string, status: FeedbackStatus): Promise<void>;
+  /** Põe o elogio no site (true) ou tira (false). */
+  setPublished(id: string, published: boolean): Promise<void>;
   /** Liga a mensagem ao chamado aberto para a Layra. Ela fica como lida, mesmo se estava arquivada: voltou à conversa. */
   linkTicket(id: string, ticketId: string): Promise<void>;
   remove(id: string): Promise<void>;

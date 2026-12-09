@@ -11,6 +11,7 @@ import { MAX_CART_ITEMS, type Order } from "@/domain/order";
 import { checkSplit, isSplitPlan } from "@/domain/payment";
 import type { TagColors } from "@/domain/tag-color";
 import { DEFAULT_SITE_CONTENT, mergeWithDefaults, type SiteContent } from "@/domain/site-content";
+import type { PublicPraise } from "@/domain/site-feedback";
 import type { StoreSettings } from "@/domain/store-settings";
 import type { Testimonial } from "@/domain/testimonial";
 import type {
@@ -57,6 +58,11 @@ export function subscribeStockAlert(deps: Pick<UseCaseDeps, "stockAlerts">, raw:
 }
 
 /** Ouvidoria: valida no navegador e o banco confere de novo. */
+/** Elogios da ouvidoria que o Jota escolheu mostrar no site. */
+export function listPublicPraise(deps: Pick<UseCaseDeps, "siteFeedback">): Promise<PublicPraise[]> {
+  return deps.siteFeedback.listPraise();
+}
+
 export function submitSiteFeedback(deps: Pick<UseCaseDeps, "siteFeedback">, raw: unknown): Promise<void> {
   return deps.siteFeedback.submit(parseOrThrow(siteFeedbackSchema, raw));
 }
