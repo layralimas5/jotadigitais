@@ -115,7 +115,7 @@ export default function FeedbackInboxPage() {
           {waiting.length === 0 ? (
             <p className="mt-4 text-sm text-fog">Nada esperando você por aqui.</p>
           ) : (
-            <ul className="mt-4 grid grid-cols-1 items-start gap-2.5 lg:grid-cols-2">
+            <ul className="mt-4 grid grid-cols-1 gap-2.5">
               {waiting.map((feedback) => (
                 <FeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} canMakeTicket canOpenSupport={canOpenSupport} />
               ))}
@@ -145,7 +145,7 @@ export default function FeedbackInboxPage() {
             <EmptyState title="Nenhuma mensagem com esses filtros" description="Troque a situação ou o assunto." />
           ) : (
             <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
-              <ul className="grid grid-cols-1 items-start gap-2.5 lg:grid-cols-2">
+              <ul className={viewOnly ? "grid grid-cols-1 gap-2.5" : "grid grid-cols-1 gap-2.5 lg:grid-cols-2"}>
                 {pagination.pageItems.map((feedback) =>
                   viewOnly ? (
                     <FeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} canOpenSupport={canOpenSupport} />
