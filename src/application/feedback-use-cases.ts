@@ -13,6 +13,11 @@ export function setSiteFeedbackStatus(deps: AdminDeps, id: string, status: Feedb
   return deps.siteFeedback.setStatus(id, status);
 }
 
+/** "Encaminhar para a desenvolvedora": a mensagem aparece no painel dela, que decide se vira chamado. */
+export function setSiteFeedbackForwarded(deps: AdminDeps, id: string, forwarded: boolean): Promise<void> {
+  return deps.siteFeedback.setForwarded(id, forwarded);
+}
+
 export function setSiteFeedbackPublished(deps: AdminDeps, id: string, published: boolean): Promise<void> {
   return deps.siteFeedback.setPublished(id, published);
 }
@@ -22,7 +27,7 @@ export function removeSiteFeedback(deps: AdminDeps, id: string): Promise<void> {
 }
 
 /**
- * "Mandar para a Layra": abre o chamado e liga a mensagem a ele. A ligação é extra: se falhar, o chamado já foi
+ * "Tornar chamado": abre o chamado e liga a mensagem a ele. A ligação é extra: se falhar, o chamado já foi
  * aberto e a tela avisa à parte, como no aviso do sininho.
  */
 export async function openTicketFromFeedback(

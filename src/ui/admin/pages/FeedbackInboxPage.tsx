@@ -1,7 +1,14 @@
 import { ExternalLink } from "lucide-react";
 import { useMemo, useState } from "react";
 import { listSiteFeedback } from "@/application/feedback-use-cases";
-import { FEEDBACK_KINDS, FEEDBACK_KIND_LABEL, withoutContact, type FeedbackKind, type SiteFeedback } from "@/domain/site-feedback";
+import {
+  FEEDBACK_KINDS,
+  FEEDBACK_KIND_LABEL,
+  awaitsDeveloper,
+  withoutContact,
+  type FeedbackKind,
+  type SiteFeedback,
+} from "@/domain/site-feedback";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
 import { useAdminView, useViewAccess, useViewRole } from "../admin-view";
 import { LoadingBlock, PageHeader } from "../components/AdminUi";
@@ -13,7 +20,7 @@ import { FeedbackCard } from "../feedback/FeedbackCard";
 import { useAdminQuery } from "../hooks";
 import type { Noun } from "../lib/use-bulk-delete";
 import { usePagination } from "../lib/use-pagination";
-import { canOpen, NEW_SUPPORT_TICKET_PATH } from "../navigation";
+import { canOpen, SUPPORT_PATH } from "../navigation";
 
 const MESSAGE_NOUN: Noun = { one: "mensagem", many: "mensagens", feminine: true };
 const NO_FEEDBACK: readonly SiteFeedback[] = [];
@@ -57,7 +64,7 @@ export default function FeedbackInboxPage() {
   const access = useViewAccess();
   // A desenvolvedora acompanha a ouvidoria só para ler: a caixa (lida, arquivada, no site) é do Jota.
   const viewOnly = useViewRole() === "developer";
-  const canForward = !viewOnly && access !== null && canOpen(access, NEW_SUPPORT_TICKET_PATH);
+  const canOpenSupport = access !== null && canOpen(access, SUPPORT_PATH);
   const [status, setStatus] = useState<StatusFilter>("inbox");
   const [kind, setKind] = useState<KindFilter>("all");
   const [query, setQuery] = useState("");
@@ -74,7 +81,9 @@ export default function FeedbackInboxPage() {
 
   const newCount = all.filter((feedback) => feedback.status === "new").length;
   const ideaCount = all.filter((feedback) => feedback.kind === "idea" && feedback.status !== "archived").length;
-  const forwardedCount = all.filter((feedback) => feedback.ticketId !== null).length;
+  const forwardedCount = all.filter((feedback) => feedback.forwardedAt !== null || feedback.ticketId !== null).length;
+  // O que o Jota encaminhou e ainda não virou chamado: o painel à parte da desenvolvedora.
+  const waiting = useMemo(() => (viewOnly ? all.filter(awaitsDeveloper) : NO_FEEDBACK), [all, viewOnly]);
   const onSiteCount = all.filter((feedback) => feedback.publishedAt !== null).length;
 
   return (
@@ -83,8 +92,8 @@ export default function FeedbackInboxPage() {
         title="Ouvidoria"
         description={
           viewOnly
-            ? "O que os visitantes mandam pela página Ouvidoria do site. Você só lê: marcar, arquivar, responder e pôr elogio no site é com o Jota, e o contato do cliente fica com ele."
-            : "Ideias, problemas, elogios e reclamações que chegam pela página Ouvidoria do site. O que fizer sentido, mande para a Layra virar chamado; o resto, arquive. Elogio bom você põe na home com “Mostrar no site”."
+            ? "O que os visitantes mandam pela página Ouvidoria do site. O que o Jota encaminha para você fica no topo, pronto para virar chamado. O resto você só lê: a caixa e o contato do cliente são dele."
+            : "Ideias, problemas, elogios e reclamações que chegam pela página Ouvidoria do site. O que fizer sentido, encaminhe para a desenvolvedora; o resto, arquive. Elogio bom você põe na home com “Mostrar no site”."
         }
       />
 
@@ -96,12 +105,30 @@ export default function FeedbackInboxPage() {
           description="O link “Ouvidoria” fica no rodapé do site. Quando alguém mandar uma mensagem, ela aparece aqui e no sininho."
         />
       )}
+      {viewOnly && inbox.status === "success" && (
+        <section aria-labelledby="encaminhadas-title" className="rounded-3xl border border-violet/30 bg-violet/[0.06] p-4 sm:p-5">
+          <h2 id="encaminhadas-title" className="font-display text-lg font-semibold text-white">
+            Encaminhadas pelo Jota{waiting.length > 0 && <span className="ml-2 text-sm font-medium text-violet-200 tabular-nums">{waiting.length}</span>}
+          </h2>
+          <p className="mt-1 text-sm text-mist">Mensagens que ele quer que você veja. Abra o chamado da que fizer sentido.</p>
+          {waiting.length === 0 ? (
+            <p className="mt-4 text-sm text-fog">Nada esperando você por aqui.</p>
+          ) : (
+            <ul className="mt-4 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+              {waiting.map((feedback) => (
+                <FeedbackCard key={feedback.id} feedback={feedback} readOnly={previewing} viewOnly canOpenSupport={canOpenSupport} onChanged={inbox.reload} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {all.length > 0 && (
         <>
+          {viewOnly && <h2 className="font-display text-lg font-semibold text-white">Todas as mensagens</h2>}
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="Novas" value={String(newCount)} hint="Ainda não lidas" />
             <Kpi label="Ideias" value={String(ideaCount)} hint="Fora as arquivadas" />
-            <Kpi label="Mandadas para a Layra" value={String(forwardedCount)} />
+            <Kpi label={viewOnly ? "Encaminhadas para você" : "Encaminhadas para a Layra"} value={String(forwardedCount)} />
             <Kpi label="Elogios no site" value={String(onSiteCount)} hint="Só com o primeiro nome" />
           </dl>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -119,7 +146,7 @@ export default function FeedbackInboxPage() {
             <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
               <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
                 {pagination.pageItems.map((feedback) => (
-                  <FeedbackCard key={feedback.id} feedback={feedback} readOnly={previewing} viewOnly={viewOnly} canForward={canForward} onChanged={inbox.reload} />
+                  <FeedbackCard key={feedback.id} feedback={feedback} readOnly={previewing} viewOnly={viewOnly} canOpenSupport={canOpenSupport} onChanged={inbox.reload} />
                 ))}
               </ul>
               <Pagination pagination={pagination} noun={MESSAGE_NOUN} />

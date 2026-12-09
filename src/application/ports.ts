@@ -173,6 +173,8 @@ export interface SiteFeedbackService {
 export interface AdminSiteFeedbackRepository {
   listAll(): Promise<SiteFeedback[]>;
   setStatus(id: string, status: FeedbackStatus): Promise<void>;
+  /** Encaminha a mensagem para a desenvolvedora (true) ou desfaz (false). */
+  setForwarded(id: string, forwarded: boolean): Promise<void>;
   /** Põe o elogio no site (true) ou tira (false). */
   setPublished(id: string, published: boolean): Promise<void>;
   /** Liga a mensagem ao chamado aberto para a Layra. Ela fica como lida, mesmo se estava arquivada: voltou à conversa. */

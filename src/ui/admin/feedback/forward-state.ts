@@ -1,7 +1,7 @@
 import { SUPPORT_KINDS, type SupportKind } from "@/domain/support-ticket";
 import { ticketDraftOf, type SiteFeedback } from "@/domain/site-feedback";
 
-/** O que a Ouvidoria manda para a tela "Novo chamado" quando o Jota toca em "Mandar para a Layra". */
+/** O que a Ouvidoria manda para a tela "Novo chamado" quando a desenvolvedora toca em "Tornar chamado". */
 export interface FeedbackForward {
   feedbackId: string;
   title: string;

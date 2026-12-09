@@ -5,7 +5,7 @@ import { TooManyAttemptsError } from "@/domain/errors";
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES, type FeedbackStatus, type PublicPraise, type SiteFeedback, type SiteFeedbackData } from "@/domain/site-feedback";
 import { fail, failFromRpc } from "./supabase-repositories";
 
-const COLUMNS = "id, kind, message, name, whatsapp, status, ticket_id, published_at, created_at";
+const COLUMNS = "id, kind, message, name, whatsapp, status, ticket_id, forwarded_at, published_at, created_at";
 
 const rowSchema = z.object({
   id: z.string(),
@@ -15,6 +15,7 @@ const rowSchema = z.object({
   whatsapp: z.string().nullable(),
   status: z.enum(FEEDBACK_STATUSES),
   ticket_id: z.string().nullable(),
+  forwarded_at: z.string().nullable(),
   published_at: z.string().nullable(),
   created_at: z.string(),
 });
@@ -31,6 +32,7 @@ function toSiteFeedback(raw: unknown): SiteFeedback {
     whatsapp: row.whatsapp,
     status: row.status,
     ticketId: row.ticket_id,
+    forwardedAt: row.forwarded_at,
     publishedAt: row.published_at,
     createdAt: row.created_at,
   };
@@ -72,6 +74,11 @@ export class SupabaseSiteFeedbackRepository implements AdminSiteFeedbackReposito
   async setStatus(id: string, status: FeedbackStatus): Promise<void> {
     const { error } = await this.client.from("site_feedback").update({ status }).eq("id", id);
     if (error) fail(error);
+  }
+
+  async setForwarded(id: string, forwarded: boolean): Promise<void> {
+    const { error } = await this.client.rpc("forward_site_feedback", { p_id: id, p_forward: forwarded });
+    if (error) failFromRpc(error);
   }
 
   async setPublished(id: string, published: boolean): Promise<void> {
