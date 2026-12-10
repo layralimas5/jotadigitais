@@ -1,7 +1,7 @@
 import { siteConfig } from "@/app/config";
 import { deviceLabelOf, type AccountDevice } from "@/domain/account-device";
 import { EMPTY_DELIVERY_LOGIN, type DeliveryLogin } from "@/domain/delivery-login";
-import { fillDeliveryTemplate, fillTemplate, type MessageTemplateKey, type MessageTemplates } from "@/domain/message-template";
+import { fillDeliveryTemplate, fillTemplate, type DeliveryLines, type MessageTemplateKey, type MessageTemplates } from "@/domain/message-template";
 import { formatBRL } from "@/domain/money";
 import type { Order, OrderStatus } from "@/domain/order";
 import { PLATFORM_LABEL } from "@/domain/platform";
@@ -17,7 +17,7 @@ const ORDER_TEMPLATE: Record<OrderStatus, MessageTemplateKey> = {
 /** Mensagem do WhatsApp para o pedido, conforme a etapa em que ele está. A de entrega leva o login da conta. */
 export function orderMessage(templates: MessageTemplates, order: Order, login: DeliveryLogin = EMPTY_DELIVERY_LOGIN): string {
   const key = ORDER_TEMPLATE[order.status];
-  if (key === "order_delivered") return deliveryMessage(templates.order_delivered, order, login);
+  if (key === "order_delivered") return deliveryMessage(templates.order_delivered, order, login, null, templates);
   return fillTemplate(templates[key], orderValuesOf(order));
 }
 
@@ -27,15 +27,15 @@ export function orderMessage(templates: MessageTemplates, order: Order, login: D
  */
 export function buyerMessage(templates: MessageTemplates, order: Order, login: DeliveryLogin = EMPTY_DELIVERY_LOGIN, device: AccountDevice | null = null): string {
   if (order.status === "awaiting_payment") return fillTemplate(templates.order_received, orderValuesOf(order));
-  return deliveryMessage(templates.order_delivered, order, login, device, templates.device_line);
+  return deliveryMessage(templates.order_delivered, order, login, device, templates);
 }
 
 /**
  * Mensagem de entrega (a padrão ou uma salva) com o e-mail e o login do perfil, para mandar depois do pagamento.
- * Com o aparelho marcado na ficha da conta, leva também a linha do aparelho (modelo "Aparelho na entrega").
+ * Com aparelho ou códigos reserva na ficha da conta, leva também a frase de cada um (`lines`).
  */
-export function deliveryMessage(body: string, order: Order, login: DeliveryLogin, device: AccountDevice | null = null, deviceLine?: string): string {
-  return fillDeliveryTemplate(body, { ...orderValuesOf(order), dispositivo: deviceLabelOf(device) }, login, deviceLine);
+export function deliveryMessage(body: string, order: Order, login: DeliveryLogin, device: AccountDevice | null = null, lines?: DeliveryLines): string {
+  return fillDeliveryTemplate(body, { ...orderValuesOf(order), dispositivo: deviceLabelOf(device) }, login, lines);
 }
 
 const orderValuesOf = (order: Order) => ({

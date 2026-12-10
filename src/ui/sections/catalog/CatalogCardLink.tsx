@@ -67,6 +67,41 @@ function AvailabilityStat({ id, available }: { id: string; available: Availabili
   );
 }
 
+/** Nome e frase do tipo, iguais no card que abre a lista e no indisponível. */
+function CardCopy({ card, id, muted }: { card: CatalogCard; id: string; muted: boolean }) {
+  const text = useSiteContent().catalogPage.cardTexts[card];
+  return (
+    <>
+      <span id={`${id}-nome`} className={cn("mt-3 font-display text-[0.92rem] leading-tight font-semibold lg:text-base", muted ? "text-fog" : "text-white")}>
+        {CATALOG_CARD_LABEL[card]}
+      </span>
+      <span
+        id={`${id}-texto`}
+        {...editable(`catalogPage.cardTexts.${card}`)}
+        className="mt-1 text-[0.8rem] leading-snug text-pretty text-mist sm:text-[0.8125rem]"
+      >
+        {text}
+      </span>
+    </>
+  );
+}
+
+/** Tipo que o Jota tirou da vitrine: o cliente sabe que a loja vende, mas não há lista para abrir. */
+export function UnavailableCatalogCard({ card }: { card: CatalogCard }) {
+  const id = useId();
+  return (
+    <div className="flex h-full flex-col rounded-2xl border border-dashed border-line bg-white/[0.02] p-3.5 sm:p-4">
+      <span className="flex items-start justify-between gap-2">
+        <CardIcon card={card} selected={false} muted />
+        <span className="max-w-[6.5rem] rounded-xl border border-line-strong px-1 py-1 sm:px-2 text-center text-[0.68rem] leading-tight font-medium text-mist">
+          Indisponível no momento
+        </span>
+      </span>
+      <CardCopy card={card} id={id} muted />
+    </div>
+  );
+}
+
 interface CatalogCardLinkProps {
   card: CatalogCard;
   available: Availability;
@@ -79,7 +114,6 @@ interface CatalogCardLinkProps {
 
 /** Card de um tipo de conta (ou de todas): o que é, quantas tem e, ao tocar, a lista mostra só ele. */
 export function CatalogCardLink({ card, available, selected, search, onPick }: CatalogCardLinkProps) {
-  const text = useSiteContent().catalogPage.cardTexts[card];
   const id = useId();
   const soldOut = available === 0;
 
@@ -104,16 +138,7 @@ export function CatalogCardLink({ card, available, selected, search, onPick }: C
         <CardIcon card={card} selected={selected} muted={soldOut} />
         <AvailabilityStat id={`${id}-total`} available={available} />
       </span>
-      <span id={`${id}-nome`} className={cn("mt-3 font-display text-[0.92rem] leading-tight font-semibold lg:text-base", soldOut ? "text-fog" : "text-white")}>
-        {CATALOG_CARD_LABEL[card]}
-      </span>
-      <span
-        id={`${id}-texto`}
-        {...editable(`catalogPage.cardTexts.${card}`)}
-        className="mt-1 text-[0.8rem] leading-snug text-pretty text-mist sm:text-[0.8125rem]"
-      >
-        {text}
-      </span>
+      <CardCopy card={card} id={id} muted={soldOut} />
     </Link>
   );
 }

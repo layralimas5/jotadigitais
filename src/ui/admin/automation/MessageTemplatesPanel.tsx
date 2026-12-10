@@ -37,6 +37,7 @@ const SAMPLE_VALUES: TemplateValues = {
   usuario: "achadinhos.dabia",
   senha_perfil: "Perfil#2026",
   dispositivo: "iPhone",
+  codigos_reserva: "1234 5678 e 8765 4321",
 };
 
 interface TemplateCardProps {

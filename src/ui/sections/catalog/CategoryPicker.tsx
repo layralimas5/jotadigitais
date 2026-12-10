@@ -3,7 +3,7 @@ import type { Account } from "@/domain/account";
 import type { CatalogCard } from "@/domain/site-content";
 import { countAvailableByCategory, platformOfStockCategory, type StockCategory } from "@/domain/stock";
 import { STOCK_ALERT_CATEGORY_LABEL, isStockAlertCategory, type StockAlertCategory } from "@/domain/stock-alert";
-import { storefrontCategories } from "@/domain/storefront";
+import { storefrontCategories, unavailableCategories } from "@/domain/storefront";
 import { AccountKindsGuide } from "@/ui/components/account/AccountKindsGuide";
 import { ReadyCheckoutLink } from "@/ui/components/ReadyCheckoutLink";
 import { Reveal, RevealItem } from "@/ui/components/Reveal";
@@ -12,7 +12,7 @@ import type { AsyncState } from "@/ui/hooks/useAsync";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { cn } from "@/ui/lib/cn";
 import { editable } from "@/ui/lib/site-preview";
-import { CatalogCardLink, type Availability } from "./CatalogCardLink";
+import { CatalogCardLink, UnavailableCatalogCard, type Availability } from "./CatalogCardLink";
 
 type AvailableCounts = Readonly<Record<StockCategory, number>>;
 
@@ -94,7 +94,8 @@ export function CategoryPicker({ stock, selected, searchFor, onPick, alertPreset
   const available = useMemo(() => (stock.status === "success" ? countAvailableByCategory(stock.data) : null), [stock]);
   const categories = storefrontCategories(copy.hiddenCategories, available);
   const cards: CatalogCard[] = ["all", ...categories];
-  const layout = gridLayoutFor(cards.length);
+  const unavailable = unavailableCategories(copy.hiddenCategories);
+  const layout = gridLayoutFor(cards.length + unavailable.length);
   const showsTikTokTypes = categories.some((category) => platformOfStockCategory(category) === "tiktok");
   const availabilityOf = (card: CatalogCard): Availability => {
     if (card === "all") return totalOf(stock);
@@ -120,6 +121,11 @@ export function CategoryPicker({ stock, selected, searchFor, onPick, alertPreset
         {cards.map((card) => (
           <RevealItem as="li" key={card} className={card === "all" ? layout.wideAll : undefined}>
             <CatalogCardLink card={card} available={availabilityOf(card)} selected={selected === card} search={searchFor(card)} onPick={onPick} />
+          </RevealItem>
+        ))}
+        {unavailable.map((card) => (
+          <RevealItem as="li" key={card}>
+            <UnavailableCatalogCard card={card} />
           </RevealItem>
         ))}
       </Reveal>

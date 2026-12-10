@@ -53,12 +53,18 @@ export class SupabaseDeliveryMessageRepository implements AdminDeliveryMessageRe
   }
 }
 
-/** A senha só sai aberta pela coluna calculada; quem não pode ver recebe nula. */
-const PROFILE_LOGIN_COLUMNS = "username, password:profile_password_plain";
+/** A senha e os códigos reserva só saem abertos pelas colunas calculadas; quem não pode ver recebe nulo. */
+const PROFILE_LOGIN_COLUMNS = "username, password:profile_password_plain, backup_codes:profile_backup_codes_plain";
 
-const profileLoginRowSchema = z.object({ username: z.string().nullable(), password: z.string().nullable() });
+const profileLoginRowSchema = z.object({ username: z.string().nullable(), password: z.string().nullable(), backup_codes: z.string().nullable() });
 
-const toProfileLogin = (raw: unknown): ProfileLogin => profileLoginRowSchema.parse(raw);
+/** No banco os códigos são um texto só, um por linha, para cifrar junto. */
+const CODE_SEPARATOR = "\n";
+
+function toProfileLogin(raw: unknown): ProfileLogin {
+  const row = profileLoginRowSchema.parse(raw);
+  return { username: row.username, password: row.password, backupCodes: row.backup_codes?.split(CODE_SEPARATOR) ?? [] };
+}
 
 export class SupabaseProfileLoginRepository implements AdminProfileLoginRepository {
   constructor(private readonly client: SupabaseClient) {}
@@ -74,7 +80,7 @@ export class SupabaseProfileLoginRepository implements AdminProfileLoginReposito
    * "on conflict" virar update, e o update gravava a senha vazia por cima da que já existia.
    */
   async save(accountId: string, login: ProfileLogin): Promise<ProfileLogin> {
-    const fields = { username: login.username, password: login.password };
+    const fields = { username: login.username, password: login.password, backup_codes: login.backupCodes.join(CODE_SEPARATOR) || null };
     const updated = await this.client.from("account_profile_logins").update(fields).eq("account_id", accountId).select(PROFILE_LOGIN_COLUMNS).maybeSingle();
     if (updated.error) fail(updated.error);
     if (updated.data) return toProfileLogin(updated.data);

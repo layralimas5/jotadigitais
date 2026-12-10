@@ -34,6 +34,7 @@ export function HiddenCategoriesField({ hidden, saving, onToggle }: HiddenCatego
           );
         })}
       </div>
+      <p className="mt-2 text-xs text-mist">Tipo desligado aparece no site como “Indisponível no momento”, e as contas dele ficam escondidas.</p>
     </fieldset>
   );
 }
