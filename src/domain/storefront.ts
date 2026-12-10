@@ -18,7 +18,7 @@ export const isShownInStorefront = (visibility: StorefrontVisibility, account: A
 
 /**
  * Tipos com card na vitrine: os que a loja vende (os da lista de espera), mesmo esgotados, para o cliente saber que
- * voltam; os outros (Facebook) só com conta disponível. Tipo que o Jota tirou da vitrine não aparece.
+ * voltam; os outros (Facebook) só com conta disponível. Os que o Jota tirou da vitrine ficam em unavailableCategories.
  * Sem a contagem (carregando ou com erro), só os que a loja vende.
  */
 export function storefrontCategories(
@@ -29,3 +29,10 @@ export function storefrontCategories(
     (category) => !hidden.includes(category) && (isStockAlertCategory(category) || (available?.[category] ?? 0) > 0),
   );
 }
+
+/**
+ * Tipos que a loja vende e o Jota tirou da vitrine: o card continua, como "Indisponível no momento" e sem abrir a lista.
+ * As contas deles seguem fora do site.
+ */
+export const unavailableCategories = (hidden: readonly StockCategory[]): StockCategory[] =>
+  STOCK_CATEGORIES.filter((category) => hidden.includes(category) && isStockAlertCategory(category));
