@@ -1,22 +1,20 @@
 import { Heart, Quote } from "lucide-react";
-import { useState } from "react";
 import { praiseAuthorOf, type PublicPraise } from "@/domain/site-feedback";
-import { Button, ButtonLink } from "@/ui/components/Button";
-import { Reveal, RevealItem } from "@/ui/components/Reveal";
+import { ButtonLink } from "@/ui/components/Button";
+import { Marquee } from "@/ui/components/Marquee";
+import { Reveal } from "@/ui/components/Reveal";
 import { SectionHeading } from "@/ui/components/SectionHeading";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { usePublicPraise } from "@/ui/hooks/useStore";
 import { cn } from "@/ui/lib/cn";
 import { editable } from "@/ui/lib/site-preview";
 
-/** Quantos elogios aparecem antes do "Ver mais": duas linhas no computador. */
-const FIRST_BATCH = 6;
-
-/** Colunas pela quantidade: com um ou dois elogios, os cards ocupam a largura toda em vez de deixar buraco ao lado. */
-function gridColumnsFor(count: number): string {
-  if (count === 1) return "";
-  return count === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3";
-}
+/** Tempo de cada card para atravessar a faixa: devagar o bastante para ler a mensagem inteira. */
+const SECONDS_PER_CARD = 18;
+/** Com menos elogios que isso, a faixa fica ao lado do título e mostra um card por vez, sem repetir o mesmo lado a lado. */
+const MIN_PRAISE_FOR_WIDE_LOOP = 3;
+/** Cards em cada metade da faixa larga: precisa cobrir telas grandes sem deixar espaço vazio no loop. */
+const MIN_CARDS_PER_LOOP = 8;
 
 function PraiseCard({ praise }: { praise: PublicPraise }) {
   const author = praiseAuthorOf(praise.firstName);
@@ -39,45 +37,42 @@ function PraiseCard({ praise }: { praise: PublicPraise }) {
 
 /**
  * Elogios da ouvidoria (chamado "Lugar de aparecer os elogios da ouvidoria no site"): só os que o Jota escolheu no
- * painel, assinados com o primeiro nome. Sem elogio no site, ou se a leitura falhar, a seção não aparece.
+ * painel, assinados com o primeiro nome, passando devagar para a esquerda. Sem elogio no site, ou se a leitura
+ * falhar, a seção não aparece.
  */
 export function CustomerPraise() {
   const praise = usePublicPraise();
   const copy = useSiteContent().praise;
-  const [showAll, setShowAll] = useState(false);
   if (praise.status !== "success" || praise.data.length === 0) return null;
 
-  const visible = showAll ? praise.data : praise.data.slice(0, FIRST_BATCH);
-  const hiddenCount = praise.data.length - visible.length;
-  // Um elogio só: no computador ele fica ao lado do título, sem abrir outra linha.
-  const single = visible.length === 1;
+  const count = praise.data.length;
+  const beside = count < MIN_PRAISE_FOR_WIDE_LOOP;
 
   return (
     <section id="elogios" aria-labelledby="elogios-title" className="relative py-6 sm:py-8 md:py-10">
-      <div className={cn("mx-auto max-w-6xl px-4 sm:px-6", single && "lg:grid lg:grid-cols-2 lg:items-center lg:gap-14")}>
-        <div className={cn("flex flex-col gap-6", !single && "lg:flex-row lg:items-end lg:justify-between")}>
+      <div className={cn(beside && "mx-auto max-w-6xl px-4 sm:px-6 lg:grid lg:grid-cols-2 lg:items-center lg:gap-14")}>
+        <div className={cn("flex flex-col gap-6", !beside && "mx-auto max-w-6xl px-4 sm:px-6 lg:flex-row lg:items-end lg:justify-between")}>
           <SectionHeading id="elogios-title" editPrefix="praise" eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
-          <ButtonLink to="/ouvidoria" variant="secondary" className={cn("self-start", !single && "lg:self-auto")}>
+          <ButtonLink to="/ouvidoria" variant="secondary" className={cn("self-start", !beside && "lg:self-auto")}>
             <Heart aria-hidden className="size-4" />
             <span {...editable("praise.button")}>{copy.button}</span>
           </ButtonLink>
         </div>
 
-        <Reveal as="ul" stagger className={cn("mt-8 grid gap-3 sm:gap-4", single ? "lg:mt-0" : "sm:mt-12", gridColumnsFor(visible.length))}>
-          {visible.map((item) => (
-            <RevealItem as="li" key={item.id}>
-              <PraiseCard praise={item} />
-            </RevealItem>
-          ))}
+        <Reveal className={cn("mt-8 min-w-0", beside ? "lg:mt-0" : "sm:mt-12")}>
+          <Marquee
+            label="Elogios de clientes"
+            durationSeconds={count * SECONDS_PER_CARD}
+            repeat={beside ? 1 : Math.ceil(MIN_CARDS_PER_LOOP / count)}
+            className="@container"
+          >
+            {praise.data.map((item) => (
+              <li key={item.id} className={cn("shrink-0", beside ? "w-[100cqw]" : "w-[82cqw] sm:w-96")}>
+                <PraiseCard praise={item} />
+              </li>
+            ))}
+          </Marquee>
         </Reveal>
-
-        {hiddenCount > 0 && (
-          <div className="mt-6 flex justify-center">
-            <Button variant="secondary" onClick={() => setShowAll(true)}>
-              Ver mais {hiddenCount} {hiddenCount === 1 ? "elogio" : "elogios"}
-            </Button>
-          </div>
-        )}
       </div>
     </section>
   );
