@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { to: "/#duvidas", label: "Dúvidas" },
   { to: "/quem-sou-eu", label: "Quem sou eu" },
   { to: "/seja-afiliado", label: "Seja afiliado" },
+  { to: "/ouvidoria", label: "Ouvidoria" },
 ] as const;
 
 function useScrolled(threshold = 12) {
@@ -63,7 +64,7 @@ export function Header() {
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  "rounded-full px-4 py-2 text-sm text-fog transition-colors hover:text-white",
+                  "rounded-full px-2.5 py-2 text-sm whitespace-nowrap text-fog transition-colors hover:text-white xl:px-4",
                   isActive && item.to === "/contas" && "text-white",
                 )
               }
