@@ -2,7 +2,8 @@
 
 O "Puxar dados" do Instagram tenta primeiro a API oficial (Business Discovery): seguidores exatos, posts,
 nome, bio, foto e as 3 capas mais recentes. Ela só lê contas **comerciais ou de criador**. Conta pessoal,
-token vencido ou limite de uso fazem a busca seguir pelo caminho antigo (página pública), sem erro na tela.
+token vencido ou limite de uso fazem a busca seguir pelo caminho antigo (página pública), que o Instagram costuma
+recusar. Nesse caso o painel diz se o problema é o token ou o perfil.
 "Seguindo" não vem pela API.
 
 O token pode ser de **qualquer** conta profissional do Instagram ligada a uma Página do Facebook. Não precisa
@@ -33,6 +34,7 @@ Em desenvolvimento, as mesmas duas variáveis em `.env.local` ligam a API no ser
 
 ## Renovar
 
-O token estendido vale cerca de 60 dias. Quando vencer, a busca volta ao caminho antigo e o log da função
+O token estendido vale cerca de 60 dias, mas cai antes se a senha do Facebook mudar ou a Meta encerrar a sessão
+(`subcode=460`, aconteceu em 12/2026). O painel avisa que "a conexão com o Instagram caiu" e o log da função
 mostra `instagram graph: 400 code=190`. Repetir os passos 4 e 5 e o `secrets set` do passo 7 (não precisa
 publicar a função de novo).

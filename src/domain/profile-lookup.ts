@@ -37,7 +37,7 @@ const LOOKUP_PLATFORMS: readonly Platform[] = ["tiktok", "instagram", "youtube"]
 
 export const canLookupProfile = (platform: Platform): boolean => LOOKUP_PLATFORMS.includes(platform);
 
-export const PROFILE_LOOKUP_ERRORS = ["invalid_url", "unsupported", "not_found", "blocked", "failed", "unavailable"] as const;
+export const PROFILE_LOOKUP_ERRORS = ["invalid_url", "unsupported", "not_found", "blocked", "failed", "unavailable", "instagram_token", "instagram_restricted"] as const;
 
 export type ProfileLookupErrorCode = (typeof PROFILE_LOOKUP_ERRORS)[number];
 
@@ -48,6 +48,9 @@ const MESSAGE: Record<ProfileLookupErrorCode, string> = {
   blocked: "A rede não liberou os dados agora. Tente de novo em alguns minutos ou preencha à mão.",
   failed: "Não foi possível buscar os dados agora. Tente de novo ou preencha à mão.",
   unavailable: "A busca de dados precisa do servidor. Ligue o Supabase ou rode o sistema com npm run dev.",
+  instagram_token: "A conexão com o Instagram caiu e precisa ser refeita pela desenvolvedora. Avise no Suporte e, por enquanto, preencha à mão.",
+  instagram_restricted:
+    "O Instagram não mostrou esse perfil. Ele só libera contas comerciais ou de criador: confira o link, mude a conta para profissional ou preencha à mão.",
 };
 
 export class ProfileLookupError extends Error {

@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { deleteExpense, loadAccountBalance, logAccountExpense } from "@/application/admin-use-cases";
-import { canUseStoreArea } from "@/domain/admin-user";
+import { canLogNewAccountExpenses, canUseStoreArea } from "@/domain/admin-user";
 import type { Expense } from "@/domain/finance";
 import { formatBRL, type Cents } from "@/domain/money";
 import { Button } from "@/ui/components/Button";
@@ -159,7 +159,7 @@ function SavedAccountExpenses({ accountId, handle }: { accountId: string; handle
 }
 
 /** Conta nova: os valores ficam guardados no formulário e entram no Financeiro quando a conta é salva. */
-function DraftAccountExpenses({ amounts, onChange }: { amounts: Cents[]; onChange: (amounts: Cents[]) => void }) {
+function DraftAccountExpenses({ amounts, showResult, onChange }: { amounts: Cents[]; showResult: boolean; onChange: (amounts: Cents[]) => void }) {
   const total = amounts.reduce((sum, amount) => sum + amount, 0);
   const add = async (amount: Cents) => {
     onChange([...amounts, amount]);
@@ -167,10 +167,14 @@ function DraftAccountExpenses({ amounts, onChange }: { amounts: Cents[]; onChang
   };
   return (
     <>
-      <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+      <dl className={cn("grid gap-2 sm:gap-3", showResult && "grid-cols-3")}>
         <BalanceTile label="Gasto" value={formatBRL(total)} />
-        <BalanceTile label="Ganho" value={formatBRL(0)} />
-        <BalanceTile label="Resultado" value={formatBRL(-total)} tone={total > 0 ? "bad" : "good"} />
+        {showResult && (
+          <>
+            <BalanceTile label="Ganho" value={formatBRL(0)} />
+            <BalanceTile label="Resultado" value={formatBRL(-total)} tone={total > 0 ? "bad" : "good"} />
+          </>
+        )}
       </dl>
       <AmountEntry pending={false} onAdd={add} />
       {amounts.length === 0 ? (
@@ -182,7 +186,9 @@ function DraftAccountExpenses({ amounts, onChange }: { amounts: Cents[]; onChang
               <ExpenseRow key={index} day="Hoje" amount={amount} onRemove={() => onChange(amounts.filter((_, at) => at !== index))} />
             ))}
           </ul>
-          <p className="text-xs text-mist">Entram no Financeiro assim que você salvar a conta.</p>
+          <p className="text-xs text-mist">
+            {showResult ? "Entram no Financeiro assim que você salvar a conta." : "Confira antes de salvar: depois, só o admin corrige."}
+          </p>
         </>
       )}
     </>
@@ -195,16 +201,22 @@ type AccountExpensesSectionProps =
 
 export function AccountExpensesSection(props: AccountExpensesSectionProps) {
   const access = useViewAccess();
-  if (!access || !canUseStoreArea(access, "finance")) return null;
+  if (!access) return null;
+  const seesFinance = canUseStoreArea(access, "finance");
+  if (!seesFinance && (props.mode === "saved" || !canLogNewAccountExpenses(access))) return null;
   return (
     <FormSection
       title="Gastos da conta"
-      description="Coloque o valor que saiu por esta conta. Ele entra sozinho no Financeiro, em Despesas, com a data de hoje. O ganho soma as vendas pagas desta conta."
+      description={
+        seesFinance
+          ? "Coloque o valor que saiu por esta conta. Ele entra sozinho no Financeiro, em Despesas, com a data de hoje. O ganho soma as vendas pagas desta conta."
+          : "Coloque quanto foi gasto nesta conta. O valor é lançado com a data de hoje quando você salvar."
+      }
     >
       {props.mode === "saved" ? (
         <SavedAccountExpenses accountId={props.accountId} handle={props.handle} />
       ) : (
-        <DraftAccountExpenses amounts={props.amounts} onChange={props.onChange} />
+        <DraftAccountExpenses amounts={props.amounts} showResult={seesFinance} onChange={props.onChange} />
       )}
     </FormSection>
   );
