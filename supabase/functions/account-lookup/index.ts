@@ -20,6 +20,8 @@ const STATUS: Record<ErrorCode, number> = {
   not_found: 404,
   blocked: 502,
   failed: 502,
+  instagram_token: 502,
+  instagram_restricted: 404,
 };
 
 function json(body: unknown, status = 200): Response {

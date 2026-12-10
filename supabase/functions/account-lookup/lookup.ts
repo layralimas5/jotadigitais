@@ -30,7 +30,16 @@ export interface ProfileLookup {
   fetchedAt: string;
 }
 
-export type LookupErrorCode = "invalid_url" | "unsupported" | "not_found" | "blocked" | "failed";
+export type LookupErrorCode =
+  | "invalid_url"
+  | "unsupported"
+  | "not_found"
+  | "blocked"
+  | "failed"
+  /** A Meta recusou o token da API oficial: precisa gerar outro (docs/instagram-api.md). */
+  | "instagram_token"
+  /** Nem a API oficial nem a página pública mostraram o perfil: conta pessoal ou link errado. */
+  | "instagram_restricted";
 
 export class LookupError extends Error {
   readonly code: LookupErrorCode;
@@ -425,9 +434,13 @@ async function instagramFromPage(username: string): Promise<ProfileLookup> {
 }
 
 // API oficial (Business Discovery): números exatos, mas só de contas comerciais ou de criador.
-// Conta pessoal, token vencido ou limite de uso devolvem null e a busca segue pelos caminhos acima.
+// Conta pessoal, token recusado ou limite de uso não encerram a busca: ela segue pelos caminhos acima.
 
 const GRAPH_API = "https://graph.facebook.com/v23.0";
+/** Token vencido, revogado ou derrubado por troca de senha no Facebook. */
+const GRAPH_INVALID_TOKEN = 190;
+
+type GraphResult = { status: "found"; profile: ProfileLookup } | { status: "unavailable" | "invalid_token" };
 
 interface GraphMedia {
   media_type?: string;
@@ -449,7 +462,7 @@ const GRAPH_FIELDS = `username,name,biography,followers_count,media_count,profil
 
 const coverOf = (media: GraphMedia) => (media.media_type === "VIDEO" ? media.thumbnail_url : media.media_url) ?? null;
 
-async function instagramFromGraph(username: string, credentials: InstagramGraphCredentials): Promise<ProfileLookup | null> {
+async function instagramFromGraph(username: string, credentials: InstagramGraphCredentials): Promise<GraphResult> {
   const query = new URLSearchParams({
     fields: `business_discovery.username(${username}){${GRAPH_FIELDS}}`,
     access_token: credentials.accessToken,
@@ -458,7 +471,7 @@ async function instagramFromGraph(username: string, credentials: InstagramGraphC
   try {
     response = await fetch(`${GRAPH_API}/${encodeURIComponent(credentials.userId)}?${query}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
-    return null;
+    return { status: "unavailable" };
   }
   const body: { business_discovery?: GraphBusinessProfile; error?: { code?: number; error_subcode?: number; message?: string } } | null =
     await response.json().catch(() => null);
@@ -466,24 +479,27 @@ async function instagramFromGraph(username: string, credentials: InstagramGraphC
   if (!response.ok || !profile?.username) {
     const error = body?.error;
     console.warn(`instagram graph: ${response.status} code=${error?.code ?? "?"} subcode=${error?.error_subcode ?? "?"} ${error?.message ?? ""}`);
-    return null;
+    return { status: error?.code === GRAPH_INVALID_TOKEN ? "invalid_token" : "unavailable" };
   }
   const covers = (profile.media?.data ?? []).map(coverOf).filter((url): url is string => url !== null);
   const [avatarDataUrl, postDataUrls] = await Promise.all([fetchImage(profile.profile_picture_url ?? null), fetchImages(covers)]);
   return {
-    ...empty,
-    platform: "instagram",
-    handle: `@${profile.username}`,
-    displayName: profile.name || profile.username,
-    profileUrl: `https://www.instagram.com/${profile.username}/`,
-    followers: profile.followers_count ?? 0,
-    approximate: false,
-    posts: profile.media_count ?? null,
-    professional: true,
-    bio: profile.biography || null,
-    avatarDataUrl,
-    postDataUrls,
-    fetchedAt: new Date().toISOString(),
+    status: "found",
+    profile: {
+      ...empty,
+      platform: "instagram",
+      handle: `@${profile.username}`,
+      displayName: profile.name || profile.username,
+      profileUrl: `https://www.instagram.com/${profile.username}/`,
+      followers: profile.followers_count ?? 0,
+      approximate: false,
+      posts: profile.media_count ?? null,
+      professional: true,
+      bio: profile.biography || null,
+      avatarDataUrl,
+      postDataUrls,
+      fetchedAt: new Date().toISOString(),
+    },
   };
 }
 
@@ -493,8 +509,16 @@ async function lookupInstagram(url: URL, options: LookupOptions): Promise<Profil
   const username = url.pathname.split("/").filter(Boolean)[0];
   if (!username || ["p", "reel", "reels", "stories", "explore"].includes(username)) throw new LookupError("invalid_url");
   if (!INSTAGRAM_USERNAME.test(username)) throw new LookupError("invalid_url");
-  const fromGraph = options.instagramGraph ? await instagramFromGraph(username, options.instagramGraph) : null;
-  return fromGraph ?? (await instagramFromApi(username)) ?? instagramFromPage(username);
+  const fromGraph: GraphResult = options.instagramGraph ? await instagramFromGraph(username, options.instagramGraph) : { status: "unavailable" };
+  if (fromGraph.status === "found") return fromGraph.profile;
+  try {
+    return (await instagramFromApi(username)) ?? (await instagramFromPage(username));
+  } catch (error) {
+    if (fromGraph.status === "invalid_token") throw new LookupError("instagram_token");
+    // Para quem não está logado, o Instagram responde 404 até em perfil que existe: não dá para afirmar que a conta não existe.
+    if (error instanceof LookupError && error.code === "not_found") throw new LookupError("instagram_restricted");
+    throw error;
+  }
 }
 
 // ---------------------------------------------------------------------------
