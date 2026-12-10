@@ -313,12 +313,14 @@ export function lastSpeakerOf(ticket: SupportTicket): AdminRole | null {
 
 /**
  * O chamado espera uma ação desta pessoa?
- * Lay: pendente, ou com resposta nova do Jota que ela ainda não respondeu.
+ * Lay: pendente, ou em andamento com resposta nova do Jota. Aguardando o Jota nunca conta para ela, mesmo que a
+ * última mensagem seja dele: quando ele responde, o banco devolve o chamado para pendente (bump_support_ticket).
  * Jota: aguardando ele analisar ou responder.
  */
 export function needsActionFrom(ticket: SupportTicket, role: AdminRole): boolean {
   if (ticket.status === "done") return false;
   if (role === "admin") return ticket.status === "waiting";
+  if (ticket.status === "waiting") return false;
   return ticket.status === "open" || lastSpeakerOf(ticket) === "admin";
 }
 
