@@ -25,6 +25,7 @@ const LOGIN_FIELDS = [
   { variable: "senha", label: "senha do e-mail", has: (login: DeliveryLogin) => Boolean(login.email?.password) },
   { variable: "usuario", label: "usuário do perfil", has: (login: DeliveryLogin) => Boolean(login.profile?.username) },
   { variable: "senha_perfil", label: "senha do perfil", has: (login: DeliveryLogin) => Boolean(login.profile?.password) },
+  { variable: "codigos_reserva", label: "códigos reserva", has: (login: DeliveryLogin) => Boolean(login.profile?.backupCodes.length) },
 ] as const;
 
 /** Variáveis de login que a mensagem usa e a ficha da conta ainda não tem: essas linhas saem do texto. */
@@ -98,7 +99,7 @@ interface DeliveryFormProps {
 
 function DeliveryForm({ order, login, accountKind, device, messages, titleId, onClose }: DeliveryFormProps) {
   const { options } = messages;
-  const { device_line: deviceLine } = useMessageTemplates();
+  const templates = useMessageTemplates();
   const [selected, setSelected] = useState<MessageChoice>(
     () => options.find((item) => accountKind !== null && item.accountKind === accountKind)?.choice ?? "default",
   );
@@ -113,7 +114,7 @@ function DeliveryForm({ order, login, accountKind, device, messages, titleId, on
 
   const option: MessageOption = options.find((item) => item.choice === selected) ?? options[0]!;
   const body = draft ?? oneOff ?? option.body;
-  const text = deliveryMessage(body, order, login, device, deviceLine);
+  const text = deliveryMessage(body, order, login, device, templates);
   const missing = missingLoginOf(body, login);
   const phone = order.customer.whatsapp;
 

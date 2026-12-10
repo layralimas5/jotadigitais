@@ -50,7 +50,9 @@ export class DemoProfileLoginRepository implements AdminProfileLoginRepository {
   constructor(private readonly db: DemoDatabase) {}
 
   async findByAccountId(accountId: string): Promise<ProfileLogin | null> {
-    return this.db.read().profileLogins?.[accountId] ?? null;
+    const login = this.db.read().profileLogins?.[accountId];
+    // Dados locais de antes dos códigos reserva chegam sem eles.
+    return login ? { ...login, backupCodes: login.backupCodes ?? [] } : null;
   }
 
   async save(accountId: string, login: ProfileLogin): Promise<ProfileLogin> {

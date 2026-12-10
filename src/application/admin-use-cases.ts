@@ -38,7 +38,7 @@ import type {
 } from "@/domain/whatsapp";
 import { AFTER_SALE_DAY_OPTIONS, REMINDER_MINUTE_OPTIONS } from "@/domain/whatsapp";
 import { z } from "zod";
-import type { DeliveryLogin, ProfileLogin } from "@/domain/delivery-login";
+import { hasProfileLogin, type DeliveryLogin, type ProfileLogin } from "@/domain/delivery-login";
 import { MAX_SAVED_DELIVERY_MESSAGES, type DeliveryMessage } from "@/domain/delivery-message";
 import { TooManyDeliveryMessagesError } from "@/domain/errors";
 import {
@@ -757,10 +757,10 @@ export function findProfileLogin(deps: AdminDeps, accountId: string): Promise<Pr
   return deps.profileLogins.findByAccountId(accountId);
 }
 
-/** Usuário e senha do perfil na ficha da conta. Os dois vazios apagam o que estava anotado. */
+/** Usuário, senha e códigos reserva do perfil na ficha da conta. Tudo vazio apaga o que estava anotado. */
 export async function saveProfileLogin(deps: AdminDeps, accountId: string, raw: unknown): Promise<ProfileLogin | null> {
   const login = parseOrThrow(profileLoginSchema, raw);
-  if (login.username === null && login.password === null) {
+  if (!hasProfileLogin(login)) {
     await deps.profileLogins.remove(accountId);
     return null;
   }

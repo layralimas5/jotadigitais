@@ -15,6 +15,7 @@ import {
 } from "@/domain/account";
 import { BRAZIL_STATES, OLDEST_BIRTH_DATE, ageOn, isValidDocument } from "@/domain/brazil";
 import { COUNTRY_CODE_PATTERN, DEFAULT_COUNTRY } from "@/domain/country";
+import { BACKUP_CODE_SLOTS, MAX_BACKUP_CODE_LENGTH } from "@/domain/delivery-login";
 import { EXPENSE_CATEGORIES, EXPENSE_PAYMENT_METHODS, REVENUE_CATEGORIES, toLocalIsoDate } from "@/domain/finance";
 import { LEAD_SOURCES, LEAD_STAGES } from "@/domain/lead";
 import { MAX_TEMPLATE_LENGTH } from "@/domain/message-template";
@@ -529,6 +530,10 @@ export const profileLoginSchema = z.object({
     .max(100, "Use no máximo 100 caracteres.")
     .transform((value) => value || null),
   password: emailAccountDataSchema.shape.password,
+  backupCodes: z
+    .array(z.string().trim().max(MAX_BACKUP_CODE_LENGTH, `Use no máximo ${MAX_BACKUP_CODE_LENGTH} caracteres.`))
+    .max(BACKUP_CODE_SLOTS)
+    .transform((codes) => codes.filter(Boolean)),
 });
 
 // ---------------------------------------------------------------------------
@@ -641,6 +646,7 @@ export const messageTemplatesSchema = z.object({
   account_offer: templateBody,
   community_post: templateBody,
   device_line: templateBody,
+  backup_codes_line: templateBody,
 });
 
 // ---------------------------------------------------------------------------
