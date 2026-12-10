@@ -346,7 +346,8 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
   const [sharing, setSharing] = useState(false);
   const showAccess = initialAccess !== undefined;
   // Conta já anunciada: o ajudante abre a ficha só para ver.
-  const locked = account !== null && !canEditAnnouncedAccounts(useViewAccess());
+  const canEditAnnounced = canEditAnnouncedAccounts(useViewAccess());
+  const locked = account !== null && !canEditAnnounced;
   const [accessStart] = useState(() => accessFormOf(initialAccess ?? null));
   // Conta sem usuário anotado já abre com o do link; grava no próximo Salvar.
   const [accessValues, setAccessValues] = useState<AccessFormValues>(() => ({
@@ -405,7 +406,8 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
     if (!account && draftExpenses.length > 0) {
       const logged = await logDraftExpenses.run(saved, draftExpenses);
       if (!logged) {
-        toast.show(`Conta ${saved.handle} salva, mas os gastos não entraram. Confira na ficha e lance de novo.`, "error");
+        const nextStep = canEditAnnounced ? "Confira na ficha e lance de novo." : "Avise o admin para conferir e lançar.";
+        toast.show(`Conta ${saved.handle} salva, mas nem todos os gastos entraram. ${nextStep}`, "error");
         navigate(`/admin/contas/${saved.id}`, { replace: true });
         return;
       }

@@ -27,7 +27,7 @@ export const STAFF_PERMISSION_LABEL: Record<StaffPermission, string> = {
 };
 
 export const STAFF_PERMISSION_HINT: Record<StaffPermission, string> = {
-  accounts: "Cadastrar, editar e tirar contas da vitrine, com fotos e dados.",
+  accounts: "Anunciar contas com fotos, dados e o que foi gasto em cada uma, e trocar o status. Não mostra ganho nem lucro.",
   emails: "Ver e editar os e-mails e as senhas das contas em crescimento.",
   orders: "Ver os pedidos, confirmar o Pix, entregar e mandar a mensagem para quem comprou.",
   customers: "Ver e editar a ficha de quem já comprou (sem o CPF).",
@@ -51,6 +51,10 @@ export const helperCan = (access: StaffAccess, permission: StaffPermission): boo
 /** O admin vê a área inteira; o ajudante, só o que foi liberado. Para ações dentro de uma tela da loja. */
 export const canUseStoreArea = (access: StaffAccess, permission: StaffPermission): boolean =>
   access.role === "admin" || helperCan(access, permission);
+
+/** Quem anuncia conta coloca o que foi gasto nela, mesmo sem a área Financeiro. O ganho e o lucro seguem só no Financeiro. */
+export const canLogNewAccountExpenses = (access: StaffAccess): boolean =>
+  canUseStoreArea(access, "finance") || helperCan(access, "accounts");
 
 /** Conta já anunciada só muda pelas mãos do admin: o ajudante cadastra, troca o status e mais nada. */
 export const canEditAnnouncedAccounts = (access: Pick<StaffAccess, "role"> | null): boolean =>

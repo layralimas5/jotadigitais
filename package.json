@@ -15,6 +15,7 @@
     "db:test:site-videos": "node scripts/db-test-site-videos.mjs",
     "db:test:checkout-hold": "node scripts/db-test-checkout-hold.mjs",
     "db:test:account-announcer": "node scripts/db-test-account-announcer.mjs",
+    "db:test:helper-expenses": "node scripts/db-test-helper-expenses.mjs",
     "db:test:public-praise": "node scripts/db-test-public-praise.mjs",
     "test:referral": "node scripts/referral-match-check.ts",
     "test:profile-link": "node scripts/profile-link-check.ts"
