@@ -6,10 +6,17 @@ import { Reveal, RevealItem } from "@/ui/components/Reveal";
 import { SectionHeading } from "@/ui/components/SectionHeading";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { usePublicPraise } from "@/ui/hooks/useStore";
+import { cn } from "@/ui/lib/cn";
 import { editable } from "@/ui/lib/site-preview";
 
 /** Quantos elogios aparecem antes do "Ver mais": duas linhas no computador. */
 const FIRST_BATCH = 6;
+
+/** Colunas pela quantidade: com um ou dois elogios, os cards ocupam a largura toda em vez de deixar buraco ao lado. */
+function gridColumnsFor(count: number): string {
+  if (count === 1) return "";
+  return count === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3";
+}
 
 function PraiseCard({ praise }: { praise: PublicPraise }) {
   const author = praiseAuthorOf(praise.firstName);
@@ -42,19 +49,21 @@ export function CustomerPraise() {
 
   const visible = showAll ? praise.data : praise.data.slice(0, FIRST_BATCH);
   const hiddenCount = praise.data.length - visible.length;
+  // Um elogio só: no computador ele fica ao lado do título, sem abrir outra linha.
+  const single = visible.length === 1;
 
   return (
-    <section id="elogios" aria-labelledby="elogios-title" className="relative py-14 sm:py-20 md:py-32">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <section id="elogios" aria-labelledby="elogios-title" className="relative py-6 sm:py-8 md:py-10">
+      <div className={cn("mx-auto max-w-6xl px-4 sm:px-6", single && "lg:grid lg:grid-cols-2 lg:items-center lg:gap-14")}>
+        <div className={cn("flex flex-col gap-6", !single && "lg:flex-row lg:items-end lg:justify-between")}>
           <SectionHeading id="elogios-title" editPrefix="praise" eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
-          <ButtonLink to="/ouvidoria" variant="secondary" className="self-start lg:self-auto">
+          <ButtonLink to="/ouvidoria" variant="secondary" className={cn("self-start", !single && "lg:self-auto")}>
             <Heart aria-hidden className="size-4" />
             <span {...editable("praise.button")}>{copy.button}</span>
           </ButtonLink>
         </div>
 
-        <Reveal as="ul" stagger className="mt-8 grid gap-3 sm:mt-12 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        <Reveal as="ul" stagger className={cn("mt-8 grid gap-3 sm:gap-4", single ? "lg:mt-0" : "sm:mt-12", gridColumnsFor(visible.length))}>
           {visible.map((item) => (
             <RevealItem as="li" key={item.id}>
               <PraiseCard praise={item} />
