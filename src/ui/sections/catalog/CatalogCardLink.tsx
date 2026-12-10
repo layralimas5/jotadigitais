@@ -93,7 +93,7 @@ export function UnavailableCatalogCard({ card }: { card: CatalogCard }) {
     <div className="flex h-full flex-col rounded-2xl border border-dashed border-line bg-white/[0.02] p-3.5 sm:p-4">
       <span className="flex items-start justify-between gap-2">
         <CardIcon card={card} selected={false} muted />
-        <span className="max-w-[6.5rem] rounded-xl border border-line-strong px-2 py-1 text-center text-[0.68rem] leading-tight font-medium text-mist">
+        <span className="max-w-[6.5rem] rounded-xl border border-line-strong px-1 py-1 sm:px-2 text-center text-[0.68rem] leading-tight font-medium text-mist">
           Indisponível no momento
         </span>
       </span>
