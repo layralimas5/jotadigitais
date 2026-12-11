@@ -7,7 +7,7 @@ import { ERROR_SOURCE_LABEL } from "@/domain/error-audit";
 import { buttonClasses } from "@/ui/components/Button";
 import { useAdminQuery, usePolling } from "../hooks";
 import { AUDIT_PATH } from "../navigation";
-import { FloatingCard } from "../notices/FloatingCard";
+import { FLOATING_CARD_AREA, FloatingCard } from "../notices/FloatingCard";
 import { auditAlertSince, markAuditAlertDismissed } from "./audit-seen";
 
 const CHECK_EVERY_MS = 5 * 60_000;
@@ -35,7 +35,7 @@ export function ErrorAuditAlert() {
   };
 
   return (
-    <section aria-label="Erros novos no sistema" className="pointer-events-none fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[65] flex flex-col gap-2 sm:inset-x-auto sm:left-4 sm:w-[22rem] md:bottom-6 md:left-[calc(var(--sidebar-w,15rem)+1.5rem)]">
+    <section aria-label="Erros novos no sistema" className={FLOATING_CARD_AREA}>
       <AnimatePresence initial={false}>
         {!onAuditPage && latest && (
           <FloatingCard key="audit" icon={Bug} title={fresh.length === 1 ? "1 erro novo no sistema" : `${fresh.length} erros novos no sistema`} onClose={close}>
