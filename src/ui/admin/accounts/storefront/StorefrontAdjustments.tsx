@@ -2,7 +2,7 @@ import { Megaphone } from "lucide-react";
 import { siteConfig } from "@/app/config";
 import type { SiteContent } from "@/domain/site-content";
 import { STOCK_CATEGORY_LABEL, type StockCategory } from "@/domain/stock";
-import { isStorefrontClosed, moveCategory } from "@/domain/storefront";
+import { isStorefrontClosed } from "@/domain/storefront";
 import { ToggleField } from "../../components/FormControls";
 import { CategoryOrderField } from "./CategoryOrderField";
 import { ClosedNoticeEditor } from "./ClosedNoticeEditor";
@@ -39,12 +39,7 @@ export function StorefrontAdjustments({ content, page, saving, onUpdate }: Store
           order={page.categoryOrder}
           hidden={page.hiddenCategories}
           saving={saving}
-          onMove={(category, step) =>
-            onUpdate(
-              { categoryOrder: moveCategory(page.categoryOrder, category, step) },
-              `${STOCK_CATEGORY_LABEL[category]} ${step < 0 ? "subiu" : "desceu"} na vitrine.`,
-            )
-          }
+          onSave={(categoryOrder) => onUpdate({ categoryOrder }, "Ordem da vitrine salva.")}
         />
       )}
       {!page.closed && (

@@ -6,14 +6,11 @@ import { Reveal } from "@/ui/components/Reveal";
 import { SectionHeading } from "@/ui/components/SectionHeading";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { usePublicPraise } from "@/ui/hooks/useStore";
-import { cn } from "@/ui/lib/cn";
 import { editable } from "@/ui/lib/site-preview";
 
 /** Tempo de cada card para atravessar a faixa: devagar o bastante para ler a mensagem inteira. */
 const SECONDS_PER_CARD = 18;
-/** Com menos elogios que isso, a faixa fica ao lado do título com um card por vez (e a ponta do próximo). */
-const MIN_PRAISE_FOR_WIDE_LOOP = 3;
-/** Cards em cada metade da faixa larga: precisa cobrir telas grandes sem deixar espaço vazio no loop. */
+/** Cards em cada metade da faixa: precisa cobrir telas grandes sem deixar espaço vazio no loop. */
 const MIN_CARDS_PER_LOOP = 8;
 
 function PraiseCard({ praise }: { praise: PublicPraise }) {
@@ -38,8 +35,8 @@ function PraiseCard({ praise }: { praise: PublicPraise }) {
 /**
  * Elogios da ouvidoria (chamado "Lugar de aparecer os elogios da ouvidoria no site"): só os que o Jota escolheu no
  * painel, assinados com o primeiro nome, passando devagar para a esquerda. O cliente também arrasta para ler
- * no seu ritmo, e cada card tem a altura do próprio texto (chamado "tá desproporcional demais com espaço em branco"). Sem elogio no site, ou se a leitura
- * falhar, a seção não aparece.
+ * no seu ritmo, e cada card tem a altura do próprio texto (chamado "tá desproporcional demais com espaço em branco").
+ * Título, faixa e botão, um embaixo do outro. Sem elogio no site, ou se a leitura falhar, a seção não aparece.
  */
 export function CustomerPraise() {
   const praise = usePublicPraise();
@@ -47,36 +44,35 @@ export function CustomerPraise() {
   if (praise.status !== "success" || praise.data.length === 0) return null;
 
   const count = praise.data.length;
-  const beside = count < MIN_PRAISE_FOR_WIDE_LOOP;
 
   return (
     <section id="elogios" aria-labelledby="elogios-title" className="relative py-6 sm:py-8 md:py-10">
-      <div className={cn(beside && "mx-auto max-w-6xl px-4 sm:px-6 lg:grid lg:grid-cols-2 lg:items-center lg:gap-14")}>
-        <div className={cn("flex flex-col gap-6", !beside && "mx-auto max-w-6xl px-4 sm:px-6 lg:flex-row lg:items-end lg:justify-between")}>
-          <SectionHeading id="elogios-title" editPrefix="praise" eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
-          <ButtonLink to="/ouvidoria" variant="secondary" className={cn("self-start", !beside && "lg:self-auto")}>
-            <Heart aria-hidden className="size-4" />
-            <span {...editable("praise.button")}>{copy.button}</span>
-          </ButtonLink>
-        </div>
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <SectionHeading id="elogios-title" editPrefix="praise" eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
+      </div>
 
-        <Reveal className={cn("mt-8 min-w-0", beside ? "lg:mt-0" : "sm:mt-12")}>
-          <DraggableMarquee
-            label="Elogios de clientes"
-            durationSeconds={count * SECONDS_PER_CARD}
-            repeat={beside ? 2 : Math.ceil(MIN_CARDS_PER_LOOP / count)}
-            gapClassName={cn("gap-4 pr-4", beside ? "items-center" : "items-start")}
-            className="@container"
-          >
-            {() =>
-              praise.data.map((item) => (
-                <div key={item.id} className={cn("shrink-0", beside ? "w-[88cqw]" : "w-[82cqw] sm:w-96")}>
-                  <PraiseCard praise={item} />
-                </div>
-              ))
-            }
-          </DraggableMarquee>
-        </Reveal>
+      <Reveal className="mt-8 sm:mt-10">
+        <DraggableMarquee
+          label="Elogios de clientes"
+          durationSeconds={count * SECONDS_PER_CARD}
+          repeat={Math.ceil(MIN_CARDS_PER_LOOP / count)}
+          gapClassName="items-start gap-4 pr-4"
+        >
+          {() =>
+            praise.data.map((item) => (
+              <div key={item.id} className="w-[82vw] shrink-0 sm:w-96">
+                <PraiseCard praise={item} />
+              </div>
+            ))
+          }
+        </DraggableMarquee>
+      </Reveal>
+
+      <div className="mx-auto mt-8 max-w-6xl px-4 sm:px-6">
+        <ButtonLink to="/ouvidoria" variant="secondary">
+          <Heart aria-hidden className="size-4" />
+          <span {...editable("praise.button")}>{copy.button}</span>
+        </ButtonLink>
       </div>
     </section>
   );
