@@ -68,7 +68,7 @@ export function CustomerPraise() {
         </DraggableMarquee>
       </Reveal>
 
-      <div className="mx-auto mt-8 max-w-6xl px-4 sm:px-6">
+      <div className="mx-auto mt-8 flex max-w-6xl justify-center px-4 sm:px-6">
         <ButtonLink to="/ouvidoria" variant="secondary">
           <Heart aria-hidden className="size-4" />
           <span {...editable("praise.button")}>{copy.button}</span>
