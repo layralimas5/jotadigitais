@@ -10,6 +10,10 @@ interface FloatingCardProps {
   children: ReactNode;
 }
 
+/** Onde os cards ficam: no meio da tela, sem travar o resto (só o card recebe clique). */
+export const FLOATING_CARD_AREA =
+  "pointer-events-none fixed inset-0 z-[65] flex flex-col items-center justify-center gap-2 px-3 [&>*]:w-full [&>*]:max-w-[24rem]";
+
 /** Card de aviso que sobe no canto da tela e fica até a pessoa fechar. */
 export function FloatingCard({ icon: Icon, title, onClose, closeLabel = "Fechar aviso", children }: FloatingCardProps) {
   const reduceMotion = useReducedMotion();

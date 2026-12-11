@@ -3,6 +3,7 @@ import { useState } from "react";
 import { findWeekRestockAnnouncement } from "@/application/weekly-notice-use-cases";
 import { brazilDayOf, maintenanceNoticeOf, restockPromptDue } from "@/domain/weekly-notices";
 import { useAdminQuery } from "../hooks";
+import { FLOATING_CARD_AREA } from "./FloatingCard";
 import { MaintenanceNoticeCard } from "./MaintenanceNoticeCard";
 import { RestockPromptCard } from "./RestockPromptCard";
 import { useDailyDismissal } from "./use-daily-dismissal";
@@ -11,7 +12,7 @@ import { useDailyDismissal } from "./use-daily-dismissal";
  * Cards do Jota no canto da tela (pedido da Layra em 11/12): aviso de atualização no fim de semana e na segunda,
  * e a pergunta da remessa de segunda a sexta até ele responder. Cada um aparece uma vez por dia neste aparelho,
  * e um de cada vez: na segunda, a pergunta da remessa vem depois que ele fecha o aviso de atualização.
- * No computador ficam à esquerda, longe dos balões do suporte; no celular, acima da barra de navegação.
+ * Ficam no meio da tela, no computador e no celular.
  */
 export function WeeklyNotices() {
   const [day] = useState(() => brazilDayOf(new Date()));
@@ -27,7 +28,7 @@ export function WeeklyNotices() {
   return (
     <section
       aria-label="Avisos da semana"
-      className="pointer-events-none fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[65] flex flex-col gap-2 sm:inset-x-auto sm:left-4 sm:w-[22rem] md:bottom-6 md:left-[calc(var(--sidebar-w,15rem)+1.5rem)]"
+      className={FLOATING_CARD_AREA}
     >
       <AnimatePresence initial={false}>
         {showMaintenance && <MaintenanceNoticeCard key="maintenance" notice={maintenance} onClose={maintenanceSeen.dismiss} />}
