@@ -15,7 +15,7 @@ import type { Lead, LeadData, LeadStage } from "@/domain/lead";
 import type { AccountKind } from "@/domain/account-kind";
 import type { StockCategory } from "@/domain/stock";
 import type { StockAlert, StockAlertData } from "@/domain/stock-alert";
-import type { FeedbackStatus, PublicPraise, SiteFeedback, SiteFeedbackData } from "@/domain/site-feedback";
+import type { DeveloperShelf, FeedbackStatus, PublicPraise, SiteFeedback, SiteFeedbackData } from "@/domain/site-feedback";
 import type { AccountPricingRule, AccountPricingRuleData } from "@/domain/account-pricing";
 import type { MessageTemplates } from "@/domain/message-template";
 import type {
@@ -180,6 +180,8 @@ export interface AdminSiteFeedbackRepository {
   /** Liga a mensagem ao chamado que a desenvolvedora abriu. A situação na caixa do Jota (nova, lida, arquivada) não muda. */
   linkTicket(id: string, ticketId: string): Promise<void>;
   remove(id: string): Promise<void>;
+  /** Arquiva, exclui ou devolve a mensagem só na Ouvidoria da desenvolvedora. */
+  setDeveloperShelf(id: string, shelf: DeveloperShelf): Promise<void>;
 }
 
 /** Tabela de preços das contas (aba Contas > Tabela de preços). Só o painel lê e grava. */

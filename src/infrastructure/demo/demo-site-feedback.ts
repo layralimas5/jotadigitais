@@ -3,6 +3,7 @@ import {
   FEEDBACK_KIND_LABEL,
   canPublishFeedback,
   publicFirstNameOf,
+  type DeveloperShelf,
   type FeedbackStatus,
   type PublicPraise,
   type SiteFeedback,
@@ -18,7 +19,7 @@ export class DemoSiteFeedbackService implements SiteFeedbackService {
   async submit(data: SiteFeedbackData): Promise<void> {
     const createdAt = new Date().toISOString();
     this.db.write((state) => {
-      (state.siteFeedback ??= []).push({ ...data, id: newId("fbk"), status: "new", ticketId: null, forwardedAt: null, publishedAt: null, createdAt });
+      (state.siteFeedback ??= []).push({ ...data, id: newId("fbk"), status: "new", ticketId: null, forwardedAt: null, publishedAt: null, developerShelf: "inbox", createdAt });
       state.notifications = [
         {
           id: newId("ntf"),
@@ -48,7 +49,7 @@ export class DemoSiteFeedbackRepository implements AdminSiteFeedbackRepository {
   async listAll(): Promise<SiteFeedback[]> {
     // Mensagens gravadas antes dos campos novos vêm sem eles.
     return (this.db.read().siteFeedback ?? [])
-      .map((item) => ({ ...item, forwardedAt: item.forwardedAt ?? null, publishedAt: item.publishedAt ?? null }))
+      .map((item) => ({ ...item, forwardedAt: item.forwardedAt ?? null, publishedAt: item.publishedAt ?? null, developerShelf: item.developerShelf ?? "inbox" }))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
@@ -71,6 +72,10 @@ export class DemoSiteFeedbackRepository implements AdminSiteFeedbackRepository {
 
   async linkTicket(id: string, ticketId: string): Promise<void> {
     this.update(id, (item) => ({ ...item, ticketId }));
+  }
+
+  async setDeveloperShelf(id: string, shelf: DeveloperShelf): Promise<void> {
+    this.update(id, (item) => ({ ...item, developerShelf: shelf }));
   }
 
   async remove(id: string): Promise<void> {

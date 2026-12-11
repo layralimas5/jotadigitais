@@ -24,6 +24,13 @@ export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
 
 export const FEEDBACK_STATUS_LABEL: Record<FeedbackStatus, string> = { new: "Nova", read: "Lida", archived: "Arquivada" };
 
+/**
+ * Onde a mensagem fica na Ouvidoria da desenvolvedora (pedido da Layra em 11/12). Só vale para ela: a caixa do Jota
+ * não muda. Excluída some da lista dela; arquivada vai para o filtro Arquivadas e pode voltar.
+ */
+export const DEVELOPER_SHELVES = ["inbox", "archived", "deleted"] as const;
+export type DeveloperShelf = (typeof DEVELOPER_SHELVES)[number];
+
 export interface SiteFeedbackData {
   kind: FeedbackKind;
   message: string;
@@ -42,6 +49,8 @@ export interface SiteFeedback extends SiteFeedbackData {
   forwardedAt: string | null;
   /** Quando o Jota pôs o elogio no site; nulo = só no painel. */
   publishedAt: string | null;
+  /** Onde a mensagem fica na Ouvidoria da desenvolvedora. */
+  developerShelf: DeveloperShelf;
   createdAt: string;
 }
 
@@ -97,8 +106,8 @@ export interface FeedbackTicketDraft {
 }
 
 /** Encaminhada pelo Jota e ainda sem chamado: é o que espera a desenvolvedora no painel dela. */
-export const awaitsDeveloper = (feedback: Pick<SiteFeedback, "forwardedAt" | "ticketId">): boolean =>
-  feedback.forwardedAt !== null && feedback.ticketId === null;
+export const awaitsDeveloper = (feedback: Pick<SiteFeedback, "forwardedAt" | "ticketId" | "developerShelf">): boolean =>
+  feedback.forwardedAt !== null && feedback.ticketId === null && feedback.developerShelf === "inbox";
 
 /**
  * Rascunho do chamado que a desenvolvedora abre a partir de uma mensagem da ouvidoria. Leva só a mensagem: nome e

@@ -2,10 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { AdminSiteFeedbackRepository, SiteFeedbackService } from "@/application/ports";
 import { TooManyAttemptsError } from "@/domain/errors";
-import { FEEDBACK_KINDS, FEEDBACK_STATUSES, type FeedbackStatus, type PublicPraise, type SiteFeedback, type SiteFeedbackData } from "@/domain/site-feedback";
+import { DEVELOPER_SHELVES, FEEDBACK_KINDS, FEEDBACK_STATUSES, type DeveloperShelf, type FeedbackStatus, type PublicPraise, type SiteFeedback, type SiteFeedbackData } from "@/domain/site-feedback";
 import { fail, failFromRpc } from "./supabase-repositories";
 
-const COLUMNS = "id, kind, message, name, whatsapp, status, ticket_id, forwarded_at, published_at, created_at";
+const COLUMNS = "id, kind, message, name, whatsapp, status, ticket_id, forwarded_at, published_at, developer_shelf, created_at";
 
 const rowSchema = z.object({
   id: z.string(),
@@ -17,6 +17,7 @@ const rowSchema = z.object({
   ticket_id: z.string().nullable(),
   forwarded_at: z.string().nullable(),
   published_at: z.string().nullable(),
+  developer_shelf: z.enum(DEVELOPER_SHELVES),
   created_at: z.string(),
 });
 
@@ -34,6 +35,7 @@ function toSiteFeedback(raw: unknown): SiteFeedback {
     ticketId: row.ticket_id,
     forwardedAt: row.forwarded_at,
     publishedAt: row.published_at,
+    developerShelf: row.developer_shelf,
     createdAt: row.created_at,
   };
 }
@@ -98,4 +100,9 @@ export class SupabaseSiteFeedbackRepository implements AdminSiteFeedbackReposito
     const { error } = await this.client.from("site_feedback").delete().eq("id", id);
     if (error) fail(error);
   }
+  async setDeveloperShelf(id: string, shelf: DeveloperShelf): Promise<void> {
+    const { error } = await this.client.rpc("set_developer_feedback_shelf", { p_id: id, p_shelf: shelf });
+    if (error) failFromRpc(error);
+  }
+
 }

@@ -36,10 +36,23 @@ const STATUS_OPTIONS: readonly FilterOption<StatusFilter>[] = [
   { value: "all", label: "Todas" },
 ];
 
+/** A desenvolvedora filtra pela Ouvidoria dela (arquivar dela), não pela caixa do Jota. */
+const DEVELOPER_STATUS_OPTIONS: readonly FilterOption<StatusFilter>[] = [
+  { value: "inbox", label: "Caixa de entrada" },
+  { value: "archived", label: "Arquivadas" },
+  { value: "all", label: "Todas" },
+];
+
 const KIND_OPTIONS: readonly FilterOption<KindFilter>[] = [
   { value: "all", label: "Todos os assuntos" },
   ...FEEDBACK_KINDS.map((kind) => ({ value: kind, label: FEEDBACK_KIND_LABEL[kind] })),
 ];
+
+function matchesDeveloperShelf(feedback: SiteFeedback, filter: StatusFilter): boolean {
+  if (filter === "inbox") return feedback.developerShelf === "inbox";
+  if (filter === "archived") return feedback.developerShelf === "archived";
+  return true;
+}
 
 function matchesStatus(feedback: SiteFeedback, filter: StatusFilter): boolean {
   if (filter === "inbox") return feedback.status !== "archived";
@@ -71,12 +84,18 @@ export default function FeedbackInboxPage() {
   const [query, setQuery] = useState("");
   const all = useMemo(() => {
     if (inbox.status !== "success") return NO_FEEDBACK;
-    return viewOnly ? inbox.data.map(withoutContact) : inbox.data;
+    return viewOnly ? inbox.data.filter((feedback) => feedback.developerShelf !== "deleted").map(withoutContact) : inbox.data;
   }, [inbox, viewOnly]);
 
   const visible = useMemo(
-    () => all.filter((feedback) => matchesStatus(feedback, status) && (kind === "all" || feedback.kind === kind) && matchesQuery(feedback, query)),
-    [all, status, kind, query],
+    () =>
+      all.filter(
+        (feedback) =>
+          (viewOnly ? matchesDeveloperShelf(feedback, status) : matchesStatus(feedback, status)) &&
+          (kind === "all" || feedback.kind === kind) &&
+          matchesQuery(feedback, query),
+      ),
+    [all, status, kind, query, viewOnly],
   );
   const pagination = usePagination(visible, { list: "site-feedback", resetKey: `${status}|${kind}|${query}` });
 
@@ -94,7 +113,7 @@ export default function FeedbackInboxPage() {
         title="Ouvidoria"
         description={
           viewOnly
-            ? "O que os visitantes mandam pela página Ouvidoria do site. O que o Jota encaminha para você fica no topo, pronto para virar chamado. Abra qualquer mensagem para ler inteira e, se fizer sentido, abrir um chamado. A caixa e o contato do cliente são dele."
+            ? "O que os visitantes mandam pela página Ouvidoria do site. O que o Jota encaminha para você fica no topo, pronto para virar chamado. Abra qualquer mensagem para ler inteira, abrir um chamado, arquivar ou excluir. Arquivar e excluir valem só aqui: a caixa e o contato do cliente são do Jota."
             : "Ideias, problemas, elogios e reclamações que chegam pela página Ouvidoria do site. O que fizer sentido, encaminhe para a desenvolvedora; o resto, arquive. Elogio bom você põe na home com “Mostrar no site”."
         }
       />
@@ -119,7 +138,14 @@ export default function FeedbackInboxPage() {
             <div ref={waitingPagination.anchorRef} className="mt-4 scroll-mt-24 space-y-6">
               <ul className="grid grid-cols-1 gap-2.5">
                 {waitingPagination.pageItems.map((feedback) => (
-                  <DeveloperFeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} quickTicket canOpenSupport={canOpenSupport} />
+                  <DeveloperFeedbackRow
+                    key={feedback.id}
+                    feedback={feedback}
+                    readOnly={previewing}
+                    quickTicket
+                    canOpenSupport={canOpenSupport}
+                    onChanged={inbox.reload}
+                  />
                 ))}
               </ul>
               <Pagination pagination={waitingPagination} noun={MESSAGE_NOUN} />
@@ -141,7 +167,7 @@ export default function FeedbackInboxPage() {
               <SearchInput label="Buscar na ouvidoria" placeholder={viewOnly ? "Buscar na mensagem ou no nome" : "Buscar na mensagem, nome ou WhatsApp"} value={query} onChange={setQuery} />
             </div>
             <div className="grid grid-cols-2 gap-3 sm:flex sm:shrink-0">
-              <FilterSelect label="Situação" value={status} options={STATUS_OPTIONS} onChange={setStatus} />
+              <FilterSelect label="Situação" value={status} options={viewOnly ? DEVELOPER_STATUS_OPTIONS : STATUS_OPTIONS} onChange={setStatus} />
               <FilterSelect label="Assunto" value={kind} options={KIND_OPTIONS} onChange={setKind} />
             </div>
           </div>
@@ -152,7 +178,7 @@ export default function FeedbackInboxPage() {
               <ul className="grid grid-cols-1 gap-2.5">
                 {pagination.pageItems.map((feedback) =>
                   viewOnly ? (
-                    <DeveloperFeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} canOpenSupport={canOpenSupport} />
+                    <DeveloperFeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} canOpenSupport={canOpenSupport} onChanged={inbox.reload} />
                   ) : (
                     <InboxFeedbackRow key={feedback.id} feedback={feedback} readOnly={previewing} canOpenSupport={canOpenSupport} onChanged={inbox.reload} />
                   ),
