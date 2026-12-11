@@ -1,5 +1,6 @@
 import type { CourseAdminRepository } from "./course-ports";
 import type { AffiliateAdminRepository } from "./affiliate-ports";
+import type { RestockAnnouncementRepository } from "./weekly-notice-use-cases";
 import type { WhatsAppFlow, WhatsAppFlowDraft } from "@/domain/whatsapp-flow";
 import type { Account } from "@/domain/account";
 import { isAccountDevice, type AccountDevice } from "@/domain/account-device";
@@ -189,6 +190,8 @@ export interface AdminDeps {
   course: CourseAdminRepository;
   /** Um leitor por banco conectado: a aba Armazenamento soma todos. */
   storage: readonly StorageUsageReader[];
+  /** Card da segunda no painel do Jota: próxima remessa e abertura do carrinho dos alunos. */
+  restock: RestockAnnouncementRepository;
 }
 
 export function signIn(deps: AdminDeps, raw: unknown): Promise<AuthState> {

@@ -59,6 +59,7 @@ const PartnersPage = lazy(() => import("@/ui/admin/pages/PartnersPage"));
 const CouponsPage = lazy(() => import("@/ui/admin/pages/CouponsPage"));
 const StockAlertsPage = lazy(() => import("@/ui/admin/pages/StockAlertsPage"));
 const FeedbackInboxPage = lazy(() => import("@/ui/admin/pages/FeedbackInboxPage"));
+const WeeklyNoticesPage = lazy(() => import("@/ui/admin/pages/WeeklyNoticesPage"));
 const CouponEditorPage = lazy(() => import("@/ui/admin/pages/CouponEditorPage"));
 const PartnerEditorPage = lazy(() => import("@/ui/admin/pages/PartnerEditorPage"));
 const AffiliateDetailPage = lazy(() => import("@/ui/admin/pages/AffiliateDetailPage"));
@@ -229,6 +230,7 @@ export const router = createBrowserRouter([
           { path: "usuarios/novo", element: <UserEditorPage /> },
           { path: "usuarios/:id", element: <UserAccessPage /> },
           { path: "armazenamento", element: <StoragePage /> },
+          { path: "avisos", element: <WeeklyNoticesPage /> },
           { path: "acessos", element: <AccessPage /> },
           { path: "acessos/novo", element: <UserEditorPage backPath="/admin/acessos" /> },
           { path: "acessos/:id", element: <AccessUserPage /> },
