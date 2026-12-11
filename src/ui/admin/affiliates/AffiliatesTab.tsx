@@ -11,6 +11,7 @@ import {
   type AffiliateStatus,
 } from "@/domain/affiliate";
 import { formatBRL } from "@/domain/money";
+import type { Partner } from "@/domain/partner";
 import { AffiliateStatusBadge } from "@/ui/components/affiliate/AffiliateBadges";
 import { Button } from "@/ui/components/Button";
 import { EmptyState } from "@/ui/components/StateViews";
@@ -171,11 +172,13 @@ function AffiliateCard({ summary }: { summary: AffiliateSummary }) {
 
 interface AffiliatesTabProps {
   board: AffiliatesBoard;
+  /** Parceiros do programa antigo de pontos que podem virar afiliados. */
+  oldPartners: readonly Partner[];
   onReload: () => void;
   onOpenProgram: () => void;
 }
 
-export function AffiliatesTab({ board, onReload, onOpenProgram }: AffiliatesTabProps) {
+export function AffiliatesTab({ board, oldPartners, onReload, onOpenProgram }: AffiliatesTabProps) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const pending = board.summaries.filter((summary) => summary.affiliate.status === "pending");
@@ -209,7 +212,11 @@ export function AffiliatesTab({ board, onReload, onOpenProgram }: AffiliatesTabP
 
       {pending.length > 0 && <PendingApprovals pending={pending} onDone={onReload} />}
 
-      <AffiliateInvitesSection texts={board.program.texts} />
+      <AffiliateInvitesSection
+        texts={board.program.texts}
+        oldPartners={oldPartners}
+        affiliates={board.summaries.map((summary) => summary.affiliate)}
+      />
 
       {board.summaries.length === 0 ? (
         <EmptyState

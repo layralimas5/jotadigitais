@@ -53,7 +53,7 @@ function DashboardContent({ dashboard, period, chartViews, linked, supportPendin
   return (
     <motion.div variants={reduceMotion ? undefined : staggerContainer} initial="hidden" animate="show" className="space-y-8">
       <motion.div variants={fadeUp}>
-        <PendingStrip dashboard={dashboard} scope={scope} linked={linked} supportPending={supportPending} />
+        <PendingStrip dashboard={dashboard} scope={scope} linked={linked} supportPending={supportPending} referralPoints={features.supplierPartners} />
       </motion.div>
 
       <Block id="bloco-financeiro" title={`Financeiro ${scope.of}`} link={linkTo("/admin/financeiro", "Abrir Financeiro")}>

@@ -5,7 +5,7 @@ import { loadAffiliatesBoard } from "@/application/affiliate-use-cases";
 import { deletePartners, listPartnerSummaries } from "@/application/admin-use-cases";
 import { loadReferralMatches } from "@/application/referral-match-use-cases";
 import { formatBRL } from "@/domain/money";
-import type { PartnerSummary } from "@/domain/partner";
+import type { Partner, PartnerSummary } from "@/domain/partner";
 import { REFERRAL_PAYOUT_POINTS } from "@/domain/referral";
 import { ButtonLink } from "@/ui/components/Button";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
@@ -39,7 +39,6 @@ const DELETE_CONSEQUENCE =
 /** Parceiros fornecedores desligados: o parceiro só indica clientes. */
 const REFERRAL_DELETE_CONSEQUENCE = "Os clientes que ele indicou continuam cadastrados, mas deixam de somar pontos para ele. Não dá para desfazer.";
 
-const REFERRAL_PARTNERS_DESCRIPTION = `Quem indica clientes para a loja. Cada compra paga de um cliente indicado vale ponto; a cada ${REFERRAL_PAYOUT_POINTS} pontos, um pagamento.`;
 
 /** Estoque, vendas e comissão de fornecedor na lista. Vale para a tabela, os cards e o nome de cada parceiro. */
 const SupplierColumns = createContext(false);
@@ -291,23 +290,33 @@ function PartnersListTab({ storeFeatures }: { storeFeatures: StoreFeaturesState 
         onClose={trash.cancel}
         consequence={supplier || trash.pending.some((summary) => summary.accounts.length > 0) ? DELETE_CONSEQUENCE : REFERRAL_DELETE_CONSEQUENCE}
       />
-      {selection.selectedIds.length === 0 && <Fab to="/admin/parceiros/novo" label="Novo parceiro" />}
+      {selection.selectedIds.length === 0 && <Fab to="/admin/parceiros/novo" label="Novo fornecedor" />}
     </div>
   );
 }
 
 const TAB_DESCRIPTION: Record<PartnersTab, string> = {
-  parceiros: "Quem fornece contas ou indica clientes. A comissão é calculada sobre as vendas finalizadas das contas de cada um.",
-  afiliados: "Quem divulga as contas com link ou cupom próprio. A comissão nasce na venda paga e libera quando a garantia acaba.",
-  indicacoes: "Clientes que escreveram o nome de um afiliado em “Quem indicou?” no checkout. Confira e aprove a comissão de uma vez.",
+  parceiros: "Quem fornece contas para a loja. A comissão é calculada sobre as vendas finalizadas das contas de cada um.",
+  afiliados: "Quem divulga as contas com link, cupom ou pelo nome no “Quem indicou?”. A comissão nasce na venda paga e libera quando a garantia acaba.",
+  indicacoes: "Vendas em que o cliente escreveu o nome de um afiliado em “Quem indicou?” no checkout. Confira e aprove a comissão de uma vez.",
   pagamentos: "Comissão liberada (garantia acabou) já pode ser paga, sem esperar juntar vendas. Faça o Pix e marque \"Paguei\": o afiliado vê no painel na hora.",
   brindes: "Brindes para os afiliados. Eles tocam em Receber no painel e o pedido aparece aqui para você entregar.",
   programa: "Regras do programa de afiliados: comissão padrão, regras por tipo de conta, prazo do link, textos e os termos que o afiliado aceita.",
   mural: "Recados que aparecem no painel de todo afiliado aprovado.",
 };
 
+/** Parceiros do programa antigo de pontos, para convidar como afiliados. Com fornecedores ligados, eles ficam na aba deles. */
+function useOldReferralPartners(enabled: boolean): Partner[] {
+  const partners = useAdminQuery(listPartnerSummaries, "admin-partners");
+  if (!enabled || partners.status !== "success") return [];
+  return partners.data.map((summary) => summary.partner);
+}
+
 export default function PartnersPage() {
-  const [tab, setTab] = usePartnersTab();
+  const storeFeatures = useStoreFeatures();
+  const supplier = storeFeatures.features.supplierPartners;
+  const [tab, setTab] = usePartnersTab(supplier || !storeFeatures.ready);
+  const oldPartners = useOldReferralPartners(storeFeatures.ready && !supplier);
   const board = useAdminQuery(loadAffiliatesBoard, "admin-affiliates");
   const referrals = useAdminQuery(loadReferralMatches, "admin-referral-matches");
   const summaries = board.status === "success" ? board.data.summaries : [];
@@ -317,23 +326,21 @@ export default function PartnersPage() {
     pagamentos: summaries.filter((summary) => summary.payout.readyAmount > 0).length,
   };
   const affiliateTab = tab === "afiliados" || tab === "programa" || tab === "pagamentos";
-  const storeFeatures = useStoreFeatures();
-  const supplier = storeFeatures.features.supplierPartners;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Parceiros"
-        description={tab === "parceiros" && !supplier ? REFERRAL_PARTNERS_DESCRIPTION : TAB_DESCRIPTION[tab]}
+        title="Afiliados"
+        description={TAB_DESCRIPTION[tab]}
         action={
           tab === "parceiros" ? (
             <ButtonLink to="/admin/parceiros/novo" className="max-md:hidden">
-              <Plus aria-hidden className="size-4" /> Novo parceiro
+              <Plus aria-hidden className="size-4" /> Novo fornecedor
             </ButtonLink>
           ) : undefined
         }
       />
-      <PartnersTabBar tab={tab} onChange={setTab} badges={badges} />
+      <PartnersTabBar tab={tab} onChange={setTab} badges={badges} suppliers={supplier} />
       {tab === "parceiros" && (
         <SupplierColumns.Provider value={supplier}>
           <PartnersListTab storeFeatures={storeFeatures} />
@@ -343,7 +350,7 @@ export default function PartnersPage() {
       {affiliateTab && board.status === "loading" && <LoadingBlock />}
       {affiliateTab && board.status === "error" && <ErrorState message={board.error.message} onRetry={board.reload} />}
       {tab === "afiliados" && board.status === "success" && (
-        <AffiliatesTab board={board.data} onReload={board.reload} onOpenProgram={() => setTab("programa")} />
+        <AffiliatesTab board={board.data} oldPartners={oldPartners} onReload={board.reload} onOpenProgram={() => setTab("programa")} />
       )}
       {tab === "indicacoes" && referrals.status === "loading" && <LoadingBlock label="Carregando indicações" />}
       {tab === "indicacoes" && referrals.status === "error" && <ErrorState message={referrals.error.message} onRetry={referrals.reload} />}
