@@ -7,7 +7,7 @@ import { TikTokGlyph } from "@/ui/components/TikTokGlyph";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { cn } from "@/ui/lib/cn";
 import { editable } from "@/ui/lib/site-preview";
-import { CATALOG_CARD_ICON, CATALOG_CARD_LABEL } from "./category-view";
+import { CATALOG_CARD_ICON } from "./category-view";
 
 /** Disponíveis agora; "loading" enquanto o estoque carrega e "unknown" se ele não carregou. */
 export type Availability = number | "loading" | "unknown";
@@ -42,6 +42,7 @@ function CardIcon({ card, selected, muted }: { card: CatalogCard; selected: bool
 
 /** Quantas tem agora. Mesma altura nos três estados: a contagem chega depois sem empurrar nada. */
 function AvailabilityStat({ id, available }: { id: string; available: Availability }) {
+  const soldOut = useSiteContent().catalogPage.soldOutBadge;
   if (available === "loading") {
     return (
       <span id={id} className="flex flex-col items-end gap-1.5 pt-0.5">
@@ -54,8 +55,8 @@ function AvailabilityStat({ id, available }: { id: string; available: Availabili
   if (available === "unknown") return <span id={id} />;
   if (available === 0) {
     return (
-      <span id={id} className="rounded-full border border-line-strong px-2 py-0.5 text-[0.68rem] font-medium text-mist">
-        Esgotado
+      <span id={id} {...editable("catalogPage.soldOutBadge")} className="rounded-full border border-line-strong px-2 py-0.5 text-[0.68rem] font-medium text-mist">
+        {soldOut}
       </span>
     );
   }
@@ -69,11 +70,12 @@ function AvailabilityStat({ id, available }: { id: string; available: Availabili
 
 /** Nome e frase do tipo, iguais no card que abre a lista e no indisponível. */
 function CardCopy({ card, id, muted }: { card: CatalogCard; id: string; muted: boolean }) {
-  const text = useSiteContent().catalogPage.cardTexts[card];
+  const { cardTexts, cardNames } = useSiteContent().catalogPage;
+  const text = cardTexts[card];
   return (
     <>
-      <span id={`${id}-nome`} className={cn("mt-3 font-display text-[0.92rem] leading-tight font-semibold lg:text-base", muted ? "text-fog" : "text-white")}>
-        {CATALOG_CARD_LABEL[card]}
+      <span id={`${id}-nome`} {...editable(`catalogPage.cardNames.${card}`)} className={cn("mt-3 font-display text-[0.92rem] leading-tight font-semibold lg:text-base", muted ? "text-fog" : "text-white")}>
+        {cardNames[card]}
       </span>
       <span
         id={`${id}-texto`}
@@ -89,12 +91,16 @@ function CardCopy({ card, id, muted }: { card: CatalogCard; id: string; muted: b
 /** Tipo que o Jota tirou da vitrine: o cliente sabe que a loja vende, mas não há lista para abrir. */
 export function UnavailableCatalogCard({ card }: { card: CatalogCard }) {
   const id = useId();
+  const badge = useSiteContent().catalogPage.unavailableBadge;
   return (
     <div className="flex h-full flex-col rounded-2xl border border-dashed border-line bg-white/[0.02] p-3.5 sm:p-4">
       <span className="flex items-start justify-between gap-2">
         <CardIcon card={card} selected={false} muted />
-        <span className="max-w-[6.5rem] rounded-xl border border-line-strong px-1 py-1 sm:px-2 text-center text-[0.68rem] leading-tight font-medium text-mist">
-          Indisponível no momento
+        <span
+          {...editable("catalogPage.unavailableBadge")}
+          className="max-w-[6.5rem] rounded-xl border border-line-strong px-1 py-1 sm:px-2 text-center text-[0.68rem] leading-tight font-medium text-mist"
+        >
+          {badge}
         </span>
       </span>
       <CardCopy card={card} id={id} muted />

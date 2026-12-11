@@ -18,6 +18,7 @@ import { CatalogIntro } from "@/ui/sections/catalog/CatalogIntro";
 import { CategoryPicker } from "@/ui/sections/catalog/CategoryPicker";
 import { ResultsHeader } from "@/ui/sections/catalog/ResultsHeader";
 import { listTitleOf } from "@/ui/sections/catalog/category-view";
+import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { FOLLOWER_RANGES, selectedCardOf, useCatalogParams } from "@/ui/sections/catalog/useCatalogParams";
 
 /** No TikTok a pessoa escolhe entre Shop, monetizada e sem Shop; nas outras redes o tipo já vem marcado. */
@@ -55,6 +56,7 @@ export default function CatalogPage() {
   );
   const { platform, country, range, sort, kind, category, otherNetworksFirst, update, reset, searchFor } = useCatalogParams();
   const closed = useStorefrontClosed();
+  const catalogCopy = useSiteContent().catalogPage;
   const resultsRef = useRef<HTMLDivElement>(null);
 
   const filter = useMemo<AccountFilter>(
@@ -112,7 +114,7 @@ export default function CatalogPage() {
 
               <ResultsHeader
                 ref={resultsRef}
-                title={listTitleOf({ card: selectedCard, platform, kind })}
+                title={listTitleOf({ card: selectedCard, platform, kind }, catalogCopy.cardNames)}
                 availableCount={availableCount}
                 clearSearch={selectedCard === "all" ? null : searchFor("all")}
               />
@@ -128,8 +130,8 @@ export default function CatalogPage() {
                 {accounts.status === "error" && <ErrorState message={accounts.error.message} onRetry={accounts.retry} />}
                 {accounts.status === "success" && accounts.data.length === 0 && (
                   <EmptyState
-                    title="Nenhuma conta com esses filtros"
-                    description="Tente outra rede social, outro país ou outra faixa de seguidores. Entram contas novas toda semana."
+                    title={catalogCopy.emptyTitle}
+                    description={catalogCopy.emptyText}
                     action={
                       <div className="flex flex-wrap justify-center gap-3">
                         <StockAlertButton variant="primary" initial={alertPreset} />

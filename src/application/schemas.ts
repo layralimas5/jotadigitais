@@ -47,7 +47,7 @@ import {
   SUPPORT_PRIORITIES,
   SUPPORT_STATUSES,
 } from "@/domain/support-ticket";
-import { CATALOG_CARD_TEXT_MAX, CATALOG_CARDS, FAQ_TOPICS, isPageButtonUrl, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PAGE_BUTTONS, MAX_PARTNER_STEPS, MAX_PROOF_POINTS, PAGE_BUTTON_ACTIONS, PROOF_ICONS, type CatalogCard } from "@/domain/site-content";
+import { CATALOG_CARD_NAME_MAX, CATALOG_CARD_TEXT_MAX, CATALOG_CARDS, FAQ_TOPICS, isPageButtonUrl, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PAGE_BUTTONS, MAX_PARTNER_STEPS, MAX_PROOF_POINTS, PAGE_BUTTON_ACTIONS, PROOF_ICONS, type CatalogCard } from "@/domain/site-content";
 import { isSiteVideoUrl, NO_SITE_VIDEO } from "@/domain/site-video";
 import { HEX_COLOR_PATTERN, MAX_TAG_KEY_LENGTH, TAG_KEY_PATTERN } from "@/domain/tag-color";
 import { STOCK_ALERT_CATEGORIES } from "@/domain/stock-alert";
@@ -931,6 +931,7 @@ const titleBlock = { eyebrow: copy(40), title: copy(90), description: copy(240) 
 
 /** Frase curta de cada card da vitrine (todas as contas e cada tipo de estoque). */
 const catalogCardTexts = z.object(Object.fromEntries(CATALOG_CARDS.map((card) => [card, copy(CATALOG_CARD_TEXT_MAX)])) as Record<CatalogCard, ReturnType<typeof copy>>);
+const catalogCardNames = z.object(Object.fromEntries(CATALOG_CARDS.map((card) => [card, copy(CATALOG_CARD_NAME_MAX)])) as Record<CatalogCard, ReturnType<typeof copy>>);
 
 /** Prova salva antes de existir a escolha de ícone era só o texto: vira texto com ícone automático. */
 const proofPoint = z.preprocess(
@@ -1012,6 +1013,11 @@ export const siteContentSchema = z.object({
     categoriesTitle: copy(60),
     categoriesHint: copy(160),
     cardTexts: catalogCardTexts,
+    cardNames: catalogCardNames,
+    soldOutBadge: copy(20),
+    unavailableBadge: copy(30),
+    emptyTitle: copy(80),
+    emptyText: copy(240),
     alertButton: copy(60),
     soldOutButton: copy(60),
     soldOutOneButton: copy(60),

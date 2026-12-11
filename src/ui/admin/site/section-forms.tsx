@@ -9,7 +9,7 @@ import {
 import { CHECKOUT_SOURCE_ORDER, LEAD_SOURCE_LABEL, orderCheckoutSources, type LeadSource } from "@/domain/lead";
 import { PAYMENT_PLANS, PAYMENT_PLAN_LABEL } from "@/domain/payment";
 import { PLATFORMS, PLATFORM_LABEL } from "@/domain/platform";
-import { CATALOG_CARD_TEXT_MAX, CATALOG_CARDS, FAQ_TOPIC_LABEL, FAQ_TOPICS, isFaqTopic, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PARTNER_STEPS, type CatalogCard, type PlatformCard, type SiteContent, type SiteSectionKey, type TextCard } from "@/domain/site-content";
+import { CATALOG_CARD_NAME_MAX, CATALOG_CARD_TEXT_MAX, CATALOG_CARDS, FAQ_TOPIC_LABEL, FAQ_TOPICS, isFaqTopic, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PARTNER_STEPS, type CatalogCard, type PlatformCard, type SiteContent, type SiteSectionKey, type TextCard } from "@/domain/site-content";
 import { hasSiteVideo } from "@/domain/site-video";
 import { ABOUT_PATH, CATALOG_PATH, PARTNER_PATH, PREVIEW_ACCOUNT_PATH, PREVIEW_CHECKOUT_PATH, PREVIEW_ORDER_PATH } from "@/ui/lib/site-preview";
 import { CATALOG_CARD_LABEL } from "@/ui/sections/catalog/category-view";
@@ -268,6 +268,7 @@ const CatalogPageForm: Form<"catalogPage"> = (props) => {
   const copy = copyFieldsFor("catalogPage", props);
   const { value, onChange, errors } = props;
   const updateCardText = (card: CatalogCard, text: string) => onChange({ ...value, cardTexts: { ...value.cardTexts, [card]: text } });
+  const updateCardName = (card: CatalogCard, name: string) => onChange({ ...value, cardNames: { ...value.cardNames, [card]: name } });
   return (
     <>
       {copy("eyebrow", "Selo acima do título", 40)}
@@ -282,11 +283,29 @@ const CatalogPageForm: Form<"catalogPage"> = (props) => {
 
       <GroupTitle>Tipos de conta</GroupTitle>
       <p className="text-xs leading-relaxed text-mist">
-        Um card por tipo, com quantas contas tem agora e “Esgotado” quando acaba. Tocar no card mostra só as contas dele. Tipo tirado da vitrine na aba
+        Um card por tipo, com quantas contas tem agora e o selo de esgotado quando acaba. Tocar no card mostra só as contas dele. Tipo tirado da vitrine na aba
         Contas some daqui; o Facebook só aparece quando tem conta disponível.
       </p>
       {copy("categoriesTitle", "Título", 60)}
       {copy("categoriesHint", "Texto de apoio", 160, { multiline: true })}
+      <fieldset className="space-y-3 rounded-2xl border border-line-strong bg-ink/60 p-3.5">
+        <legend className="sr-only">Nome de cada card</legend>
+        <p aria-hidden className="text-xs font-semibold text-mist">
+          Nome de cada card
+        </p>
+        <p className="text-xs text-mist">Também vira o título da lista quando o cliente toca no card.</p>
+        {CATALOG_CARDS.map((card) => (
+          <CopyField
+            key={card}
+            label={CATALOG_CARD_LABEL[card]}
+            path={`catalogPage.cardNames.${card}`}
+            value={value.cardNames[card]}
+            max={CATALOG_CARD_NAME_MAX}
+            errors={errors}
+            onChange={(name) => updateCardName(card, name)}
+          />
+        ))}
+      </fieldset>
       <fieldset className="space-y-3 rounded-2xl border border-line-strong bg-ink/60 p-3.5">
         <legend className="sr-only">Frase de cada card</legend>
         <p aria-hidden className="text-xs font-semibold text-mist">
@@ -305,6 +324,13 @@ const CatalogPageForm: Form<"catalogPage"> = (props) => {
           />
         ))}
       </fieldset>
+
+      {copy("soldOutBadge", "Selo do tipo sem conta", 20)}
+      {copy("unavailableBadge", "Selo do tipo tirado da vitrine", 30, { hint: "Tipo desligado em Contas > Ajustar vitrine." })}
+
+      <GroupTitle>Lista vazia</GroupTitle>
+      {copy("emptyTitle", "Título", 80, { hint: "Aparece quando o filtro escolhido não acha nenhuma conta." })}
+      {copy("emptyText", "Texto", 240, { multiline: true })}
 
       <GroupTitle>Card “O que é cada tipo de TikTok”</GroupTitle>
       {copy("guideButton", "Botão que abre o card", 50, { hint: "Fica ao lado dos tipos de conta. O card também abre sozinho na primeira visita à vitrine." })}
