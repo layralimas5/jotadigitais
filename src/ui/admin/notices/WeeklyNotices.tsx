@@ -9,7 +9,8 @@ import { useDailyDismissal } from "./use-daily-dismissal";
 
 /**
  * Cards do Jota no canto da tela (pedido da Layra em 11/12): aviso de atualização no fim de semana e na segunda,
- * e a pergunta da remessa de segunda a sexta até ele responder. Cada um aparece uma vez por dia neste aparelho.
+ * e a pergunta da remessa de segunda a sexta até ele responder. Cada um aparece uma vez por dia neste aparelho,
+ * e um de cada vez: na segunda, a pergunta da remessa vem depois que ele fecha o aviso de atualização.
  * No computador ficam à esquerda, longe dos balões do suporte; no celular, acima da barra de navegação.
  */
 export function WeeklyNotices() {
@@ -30,7 +31,7 @@ export function WeeklyNotices() {
     >
       <AnimatePresence initial={false}>
         {showMaintenance && <MaintenanceNoticeCard key="maintenance" notice={maintenance} onClose={maintenanceSeen.dismiss} />}
-        {showRestock && <RestockPromptCard key="restock" onLater={restockSeen.dismiss} onAnswered={() => setAnswered(true)} />}
+        {showRestock && !showMaintenance && <RestockPromptCard key="restock" onLater={restockSeen.dismiss} onAnswered={() => setAnswered(true)} />}
       </AnimatePresence>
     </section>
   );

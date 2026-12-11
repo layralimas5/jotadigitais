@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from "react";
 import { answerRestockPrompt } from "@/application/weekly-notice-use-cases";
 import { RESTOCK_NOTE_MAX } from "@/domain/weekly-notices";
 import { Button } from "@/ui/components/Button";
+import type { AdminDeps } from "@/application/admin-use-cases";
 import { useMutation } from "../hooks";
 import { useToast } from "../toast";
 import { FloatingCard } from "./FloatingCard";
@@ -22,6 +23,12 @@ function DateInput({ label, value, onChange }: { label: string; value: string; o
   );
 }
 
+/** `useMutation` devolve `undefined` quando falha: a gravação devolve `true` para dar para saber que deu certo. */
+async function sendAnswer(deps: AdminDeps, raw: unknown): Promise<true> {
+  await answerRestockPrompt(deps, raw);
+  return true;
+}
+
 interface RestockPromptCardProps {
   /** Fecha por hoje: amanhã o card volta enquanto a semana não tiver resposta. */
   onLater: () => void;
@@ -34,13 +41,12 @@ export function RestockPromptCard({ onLater, onAnswered }: RestockPromptCardProp
   const [cartOpensOn, setCartOpensOn] = useState("");
   const [note, setNote] = useState("");
   const noteId = useId();
-  const send = useMutation(answerRestockPrompt);
+  const send = useMutation(sendAnswer);
   const toast = useToast();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const done = await send.run({ nextBatchOn, cartOpensOn, note });
-    if (done === undefined) return;
+    if (!(await send.run({ nextBatchOn, cartOpensOn, note }))) return;
     toast.show("Enviado para a Layra. Obrigada!");
     onAnswered();
   };
