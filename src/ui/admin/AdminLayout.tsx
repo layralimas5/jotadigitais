@@ -25,6 +25,7 @@ import { usePanelApp } from "./pwa/usePanelApp";
 import { AdminSessionProvider, useAdminSession } from "./session";
 import { ToastProvider } from "./toast";
 import { FocusLayoutProvider } from "./focus-layout";
+import { WeeklyNotices } from "./notices/WeeklyNotices";
 import { useSidebarCollapsed } from "@/ui/components/panel-shell/useSidebarCollapsed";
 
 /** Cadastros com a própria barra fixa de salvar no celular: ali a navegação de baixo sai do caminho. */
@@ -287,6 +288,7 @@ export function AdminProtected() {
         </main>
       </div>
       {!editing && <BottomNav access={access} />}
+      {access.role === "admin" && <WeeklyNotices />}
     </>
   );
   // O ajudante não usa o suporte: nada de consultar os chamados para ele. No modo visualização o contador é o do Jota.

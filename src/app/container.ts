@@ -87,6 +87,8 @@ import { SupabaseAccountPricingRepository } from "@/infrastructure/supabase/supa
 import { DemoAccountPricingRepository } from "@/infrastructure/demo/demo-account-pricing";
 import { SupabaseStoreFeatureRepository } from "@/infrastructure/supabase/supabase-store-features";
 import { DemoStoreFeatureRepository } from "@/infrastructure/demo/demo-store-features";
+import { SupabaseRestockAnnouncementRepository } from "@/infrastructure/supabase/supabase-weekly-notices";
+import { DemoRestockAnnouncementRepository } from "@/infrastructure/demo/demo-weekly-notices";
 import { backendConfig, defaultStoreSettings } from "./config";
 
 export type BackendMode = "supabase" | "demo";
@@ -187,6 +189,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       course: new SupabaseCourseAdminRepository(client),
       // Banco novo: acrescente aqui o leitor dele e a aba Armazenamento passa a mostrar os dois.
       storage: [new SupabaseStorageUsageReader(client, backendConfig.supabasePlan)],
+      restock: new SupabaseRestockAnnouncementRepository(client),
     },
     affiliates: {
       portal: new SupabaseAffiliatePortalService(affiliateClient),
@@ -245,6 +248,7 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     access: new DemoAccessRepository(db, users, auth),
     course: new DemoCourseAdminRepository(db),
     storage: [new DemoStorageUsageReader()],
+    restock: new DemoRestockAnnouncementRepository(db),
   };
   return { store, admin, releases };
 }
