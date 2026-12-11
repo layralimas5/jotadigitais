@@ -10,6 +10,7 @@
 // Segredos (npx supabase secrets set ...): INFINITEPAY_HANDLE (InfiniteTag sem o $), SITE_URL (ex.: https://jotadigitais.com.br)
 // Deploy: npx supabase functions deploy infinitepay --no-verify-jwt   (o webhook da InfinitePay não manda token do Supabase)
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
+import { logServerError } from "../_shared/error-log.ts";
 
 const API = "https://api.checkout.infinitepay.io";
 
@@ -114,13 +115,16 @@ async function createCheckout(service: SupabaseClient, body: Record<string, unkn
     }),
   });
   if (!response.ok) {
-    console.error("InfinitePay recusou o link", response.status, await response.text());
+    const reply = await response.text();
+    console.error("InfinitePay recusou o link", response.status, reply);
+    await logServerError(service, "infinitepay", `InfinitePay recusou o link (${response.status})`, `Pedido ${order.code}: ${reply}`);
     return failWith("gateway");
   }
   const created = (await response.json()) as Record<string, unknown>;
   const url = text(created.url, 500) ?? text(created.link, 500) ?? text(created.checkout_url, 500);
   if (!url?.startsWith("https://")) {
     console.error("Resposta da InfinitePay sem link", Object.keys(created));
+    await logServerError(service, "infinitepay", "Resposta da InfinitePay sem link", `Pedido ${order.code}. Campos: ${Object.keys(created).join(", ")}`);
     return failWith("gateway");
   }
 
@@ -152,6 +156,7 @@ async function verifyAndSettle(service: SupabaseClient, check: PaymentCheck): Pr
   });
   if (!response.ok) {
     console.error("payment_check falhou", response.status);
+    await logServerError(service, "infinitepay", `Conferência do pagamento na InfinitePay falhou (${response.status})`, `Parte ${check.paymentId}`);
     return "gateway";
   }
   const result = (await response.json()) as { success?: boolean; paid?: boolean; paid_amount?: number; installments?: number };
@@ -214,6 +219,7 @@ Deno.serve(async (request) => {
     return failWith("invalid");
   } catch (error) {
     console.error(error);
+    await logServerError(service, "infinitepay", error, `Ação: ${String(action)}`);
     return action === "webhook" ? json({ retry: true }, 400) : failWith("server");
   }
 });

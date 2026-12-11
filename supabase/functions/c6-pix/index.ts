@@ -14,6 +14,7 @@
 //           C6_RECONCILE_SECRET (o mesmo valor de c6_reconcile_secret no Vault, usado pelo pg_cron).
 // Deploy: npx supabase functions deploy c6-pix --no-verify-jwt   (o webhook do C6 não manda token do Supabase)
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
+import { logServerError } from "../_shared/error-log.ts";
 
 const API = Deno.env.get("C6_ENV") === "sandbox" ? "https://baas-api-sandbox.c6bank.info" : "https://baas-api.c6bank.info";
 
@@ -274,6 +275,7 @@ async function reconcile(service: SupabaseClient): Promise<Response> {
       if (await settle(service, part.id, part.pix_txid)) confirmed.push(part.orders.code);
     } catch (reason) {
       console.error(`Conferência do Pix ${part.orders.code} falhou`, reason);
+      await logServerError(service, "c6-pix", reason, `Conferência automática do pedido ${part.orders.code}`);
     }
   }
   if (confirmed.length > 0) console.log(`Pix confirmado pela conferência do servidor: ${confirmed.join(", ")}`);
@@ -312,6 +314,7 @@ Deno.serve(async (request) => {
     return failWith("invalid");
   } catch (error) {
     console.error(error);
+    await logServerError(service, "c6-pix", error, `Ação: ${String(action)}`);
     if (action === "webhook") return json({ retry: true }, 500);
     // Sem certificado ou com o C6 fora do ar, o site volta para o QR Code estático da chave.
     const gatewayDown = error instanceof GatewayError || (error instanceof Error && error.message.startsWith("Segredo"));
