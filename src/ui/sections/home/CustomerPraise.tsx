@@ -16,9 +16,9 @@ const MIN_CARDS_PER_LOOP = 8;
 function PraiseCard({ praise }: { praise: PublicPraise }) {
   const author = praiseAuthorOf(praise.firstName);
   return (
-    <figure className="hover-pulse flex flex-col rounded-2xl border border-line bg-surface/70 p-5 sm:rounded-3xl sm:p-6">
+    <figure className="hover-pulse flex h-full flex-col rounded-2xl border border-line bg-surface/70 p-5 sm:rounded-3xl sm:p-6">
       <Quote aria-hidden className="size-5 shrink-0 text-electric" />
-      <blockquote className="mt-3 text-[0.95rem] leading-relaxed break-words whitespace-pre-line text-fog">{praise.message}</blockquote>
+      <blockquote className="mt-3 flex-1 text-[0.95rem] leading-relaxed break-words whitespace-pre-line text-fog">{praise.message}</blockquote>
       <figcaption className="mt-5 flex items-center gap-3 border-t border-line pt-4">
         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 bg-ink font-display text-sm font-semibold text-electric">
           {author.charAt(0).toUpperCase()}
@@ -35,7 +35,8 @@ function PraiseCard({ praise }: { praise: PublicPraise }) {
 /**
  * Elogios da ouvidoria (chamado "Lugar de aparecer os elogios da ouvidoria no site"): só os que o Jota escolheu no
  * painel, assinados com o primeiro nome, passando devagar para a esquerda. O cliente também arrasta para ler
- * no seu ritmo, e cada card tem a altura do próprio texto (chamado "tá desproporcional demais com espaço em branco").
+ * no seu ritmo. Todos os cards têm o mesmo tamanho, o do maior texto, igual aos passos do "Como funciona", com o
+ * texto inteiro e o nome sempre no pé (chamado "tá desproporcional demais com espaço em branco").
  * Título, faixa e botão, um embaixo do outro. Sem elogio no site, ou se a leitura falhar, a seção não aparece.
  */
 export function CustomerPraise() {
@@ -56,11 +57,11 @@ export function CustomerPraise() {
           label="Elogios de clientes"
           durationSeconds={count * SECONDS_PER_CARD}
           repeat={Math.ceil(MIN_CARDS_PER_LOOP / count)}
-          gapClassName="items-start gap-4 pr-4"
+          gapClassName="items-stretch gap-4 pr-4"
         >
           {() =>
             praise.data.map((item) => (
-              <div key={item.id} className="w-[82vw] shrink-0 sm:w-96">
+              <div key={item.id} className="flex w-[82vw] shrink-0 sm:w-96">
                 <PraiseCard praise={item} />
               </div>
             ))
