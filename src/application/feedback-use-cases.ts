@@ -1,5 +1,5 @@
 import type { AdminRole } from "@/domain/admin-user";
-import type { FeedbackStatus, SiteFeedback } from "@/domain/site-feedback";
+import type { DeveloperShelf, FeedbackStatus, SiteFeedback } from "@/domain/site-feedback";
 import type { SupportUpload } from "@/domain/support-ticket";
 import type { AdminDeps } from "./admin-use-cases";
 import { openSupportTicket, type SupportNotifyOption } from "./support-use-cases";
@@ -20,6 +20,10 @@ export function setSiteFeedbackForwarded(deps: AdminDeps, id: string, forwarded:
 
 export function setSiteFeedbackPublished(deps: AdminDeps, id: string, published: boolean): Promise<void> {
   return deps.siteFeedback.setPublished(id, published);
+}
+
+export function setDeveloperFeedbackShelf(deps: AdminDeps, id: string, shelf: DeveloperShelf): Promise<void> {
+  return deps.siteFeedback.setDeveloperShelf(id, shelf);
 }
 
 export function removeSiteFeedback(deps: AdminDeps, id: string): Promise<void> {
