@@ -1,4 +1,4 @@
-import { CheckCircle2, MessageCircle, Settings2, UserPlus, X } from "lucide-react";
+import { CheckCircle2, History, MessageCircle, Settings2, UserPlus, X } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import {
   affiliateInviteSchema,
@@ -17,6 +17,8 @@ import {
   type CommissionKind,
 } from "@/domain/affiliate";
 import { commissionRuleSummary, type CommissionRuleData } from "@/domain/affiliate-commission-rules";
+import { partnersToInvite, type AffiliateIdentity } from "@/domain/legacy-referral-partners";
+import type { Partner } from "@/domain/partner";
 import { affiliateInviteLink, affiliateInviteMessage, affiliateInviteWhatsAppUrl, type AffiliateInvite } from "@/domain/affiliate-invite";
 import { formatBRL, parseMoneyToCents } from "@/domain/money";
 import { LinkBox } from "@/ui/affiliate/components/AffiliateUi";
@@ -76,10 +78,21 @@ function InviteShare({ invite, texts }: { invite: AffiliateInvite; texts: Affili
   );
 }
 
+/** Quem o convite já traz preenchido (parceiro do programa antigo). */
+type InvitePrefill = Pick<InviteFormValues, "name" | "whatsapp">;
+
+interface NewInviteDialogProps {
+  open: boolean;
+  texts: AffiliateProgramTexts;
+  prefill: InvitePrefill | null;
+  onClose: () => void;
+  onCreated: () => void;
+}
+
 /** "Novo afiliado": convite com a comissão já combinada. A pessoa aceita os termos e valida o CPF ela mesma. */
-function NewInviteDialog({ open, texts, onClose, onCreated }: { open: boolean; texts: AffiliateProgramTexts; onClose: () => void; onCreated: () => void }) {
+function NewInviteDialog({ open, texts, prefill, onClose, onCreated }: NewInviteDialogProps) {
   const formId = useId();
-  const [values, setValues] = useState<InviteFormValues>(EMPTY_INVITE);
+  const [values, setValues] = useState<InviteFormValues>(() => ({ ...EMPTY_INVITE, ...prefill }));
   const [rules, setRules] = useState<CommissionRuleData[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<AffiliateInvite | null>(null);
@@ -240,11 +253,45 @@ function InviteCard({ item, texts, onRules, onRevoke }: { item: InviteBoardItem;
   );
 }
 
-/** Botão "Novo afiliado" e os convites esperando a pessoa aceitar (aba Afiliados). */
-export function AffiliateInvitesSection({ texts }: { texts: AffiliateProgramTexts }) {
+/** Quem indicava clientes no programa antigo de pontos e ainda não virou afiliado: um toque abre o convite preenchido. */
+function OldPartnersToInvite({ partners, onInvite }: { partners: readonly Partner[]; onInvite: (partner: Partner) => void }) {
+  if (partners.length === 0) return null;
+  return (
+    <div className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.05] p-4">
+      <p className="flex gap-2 text-sm text-fog">
+        <History aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-200" />
+        <span>
+          <strong className="text-white">Ainda no programa antigo de pontos.</strong> Convide como afiliado para a comissão entrar aqui, com pagamento
+          pela aba Pagamentos. Combine a comissão de cada um no convite.
+        </span>
+      </p>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {partners.map((partner) => (
+          <li key={partner.id} className="flex items-center gap-3 rounded-xl border border-line bg-surface/70 px-3 py-2">
+            <PersonAvatar name={partner.name} />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{partner.name}</span>
+            <Button variant="secondary" onClick={() => onInvite(partner)} aria-label={`Convidar ${partner.name} como afiliado`}>
+              <UserPlus aria-hidden className="size-4" /> Convidar
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+interface AffiliateInvitesSectionProps {
+  texts: AffiliateProgramTexts;
+  /** Parceiros do programa antigo de pontos (vazio quando o recurso de fornecedores está ligado). */
+  oldPartners: readonly Partner[];
+  affiliates: readonly AffiliateIdentity[];
+}
+
+/** Botão "Novo afiliado", quem falta migrar do programa antigo e os convites esperando a pessoa aceitar (aba Afiliados). */
+export function AffiliateInvitesSection({ texts, oldPartners, affiliates }: AffiliateInvitesSectionProps) {
   const toast = useToast();
   const invites = useAdminQuery(loadPendingInvites, "admin-affiliate-invites");
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<{ prefill: InvitePrefill | null } | null>(null);
   const [editingRules, setEditingRules] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<AffiliateInvite | null>(null);
   const revoke = useMutation(async (deps, id: string) => {
@@ -253,6 +300,7 @@ export function AffiliateInvitesSection({ texts }: { texts: AffiliateProgramText
   });
   const items = invites.status === "success" ? invites.data : [];
   const rulesItem = items.find((item) => item.invite.id === editingRules) ?? null;
+  const toInvite = invites.status === "success" ? partnersToInvite(oldPartners, [...affiliates, ...items.map((item) => item.invite)]) : [];
 
   const confirmRevoke = async () => {
     if (!revoking) return;
@@ -272,10 +320,11 @@ export function AffiliateInvitesSection({ texts }: { texts: AffiliateProgramText
           </h2>
           <p className="text-sm text-mist">Cadastre um afiliado com a comissão já combinada. Ele aceita os termos e valida o CPF pelo link.</p>
         </div>
-        <Button onClick={() => setCreating(true)} className="shrink-0">
+        <Button onClick={() => setCreating({ prefill: null })} className="shrink-0">
           <UserPlus aria-hidden className="size-4" /> Novo afiliado
         </Button>
       </div>
+      <OldPartnersToInvite partners={toInvite} onInvite={(partner) => setCreating({ prefill: { name: partner.name, whatsapp: partner.whatsapp ?? "" } })} />
       {invites.status === "loading" && <LoadingBlock label="Carregando convites" />}
       {invites.status === "error" && <ErrorState message={invites.error.message} onRetry={invites.reload} />}
       {items.length > 0 && (
@@ -286,7 +335,14 @@ export function AffiliateInvitesSection({ texts }: { texts: AffiliateProgramText
         </ul>
       )}
       {revoke.error && <InlineError message={revoke.error.message} />}
-      <NewInviteDialog open={creating} texts={texts} onClose={() => setCreating(false)} onCreated={invites.reload} />
+      <NewInviteDialog
+        key={creating?.prefill?.name ?? "new"}
+        open={creating !== null}
+        texts={texts}
+        prefill={creating?.prefill ?? null}
+        onClose={() => setCreating(null)}
+        onCreated={invites.reload}
+      />
       <Modal open={rulesItem !== null} title={rulesItem ? `Regras do convite de ${rulesItem.invite.name}` : "Regras"} onClose={() => setEditingRules(null)} placement="center">
         {rulesItem && (
           <CommissionRulesEditor

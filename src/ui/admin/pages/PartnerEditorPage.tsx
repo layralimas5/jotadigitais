@@ -21,6 +21,7 @@ import { formatDate } from "../lib/dates";
 import { formatPercent, parsePercent } from "../lib/percent";
 import { firstNameOf, whatsappChatUrl } from "../lib/whatsapp";
 import { useToast } from "../toast";
+import { partnersTabPath } from "../affiliates/PartnersTabs";
 
 interface PartnerFormValues {
   name: string;
@@ -261,7 +262,7 @@ function PartnerEditor({ summary, supplierPartners, onPaid }: PartnerEditorProps
       return;
     }
     toast.show(`Parceiro salvo: ${firstNameOf(saved.name)}.`);
-    navigate("/admin/parceiros");
+    navigate(partnersTabPath("parceiros"));
   };
 
   const onDelete = async () => {
@@ -269,12 +270,12 @@ function PartnerEditor({ summary, supplierPartners, onPaid }: PartnerEditorProps
     const removed = await remove.run(partner.id);
     if (!removed) return;
     toast.show(hasSupplierAccounts ? "Parceiro apagado. As contas dele continuam no estoque, como da loja." : "Parceiro apagado.");
-    navigate("/admin/parceiros");
+    navigate(partnersTabPath("parceiros"));
   };
 
   return (
     <>
-      <Link to="/admin/parceiros" className="inline-flex items-center gap-2 text-sm text-mist hover:text-white">
+      <Link to={partnersTabPath("parceiros")} className="inline-flex items-center gap-2 text-sm text-mist hover:text-white">
         <ArrowLeft aria-hidden className="size-4" /> Voltar
       </Link>
       <div className="mt-4">
@@ -401,7 +402,7 @@ function PartnerEditor({ summary, supplierPartners, onPaid }: PartnerEditorProps
           submitLabel={partner ? "Salvar alterações" : "Cadastrar parceiro"}
           mobileSubmitLabel={partner ? "Salvar" : "Cadastrar parceiro"}
           pending={save.pending}
-          onCancel={() => navigate("/admin/parceiros")}
+          onCancel={() => navigate(partnersTabPath("parceiros"))}
           onDelete={partner ? () => setConfirmOpen(true) : undefined}
           deleteLabel="Apagar parceiro"
           errors={[Object.keys(errors).length > 0 ? "Revise os campos marcados em vermelho." : null, save.error?.message, remove.error?.message]}
@@ -438,7 +439,7 @@ export default function PartnerEditorPage() {
         title="Parceiro não encontrado"
         description="Ele pode ter sido apagado."
         action={
-          <Link to="/admin/parceiros" className="text-sm text-electric-soft underline-offset-4 hover:underline">
+          <Link to={partnersTabPath("parceiros")} className="text-sm text-electric-soft underline-offset-4 hover:underline">
             Voltar para os parceiros
           </Link>
         }

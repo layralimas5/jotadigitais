@@ -19,7 +19,7 @@ interface Pending {
 
 const choose = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
-function pendingOf(dashboard: Dashboard, scope: PeriodScope, supportPending: number): Pending[] {
+function pendingOf(dashboard: Dashboard, scope: PeriodScope, supportPending: number, referralPoints: boolean): Pending[] {
   const { awaitingPayment, awaitingDelivery, followUpsDue, commissionInPeriod, partnersToPay, lowStock, stockAlertsReady } = dashboard;
   const items: (Pending & { show: boolean })[] = [
     {
@@ -47,7 +47,7 @@ function pendingOf(dashboard: Dashboard, scope: PeriodScope, supportPending: num
       label: choose(awaitingDelivery, "pedido pago para entregar", "pedidos pagos para entregar"),
     },
     {
-      show: partnersToPay > 0,
+      show: referralPoints && partnersToPay > 0,
       to: "/admin/parceiros",
       icon: Gift,
       tone: "emerald",
@@ -110,11 +110,16 @@ interface PendingStripProps {
   linked?: boolean;
   /** Chamados do Suporte aguardando o Jota (a mesma bolinha do menu). */
   supportPending?: number;
+  /**
+   * Aviso de pontos por indicação do programa antigo. Sem fornecedores ele virou Afiliados, que paga pela aba
+   * Pagamentos: o aviso some para o Jota não pagar a mesma venda duas vezes.
+   */
+  referralPoints?: boolean;
 }
 
 /** `linked` falso: a desenvolvedora vê os avisos como o Jota vê, sem entrar nas telas da loja. */
-export function PendingStrip({ dashboard, scope, linked = true, supportPending = 0 }: PendingStripProps) {
-  const pending = pendingOf(dashboard, scope, supportPending);
+export function PendingStrip({ dashboard, scope, linked = true, supportPending = 0, referralPoints = false }: PendingStripProps) {
+  const pending = pendingOf(dashboard, scope, supportPending, referralPoints);
   if (pending.length === 0) {
     return (
       <p className="flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.05] px-4 py-3 text-sm text-fog">
