@@ -2,8 +2,9 @@ import { Megaphone } from "lucide-react";
 import { siteConfig } from "@/app/config";
 import type { SiteContent } from "@/domain/site-content";
 import { STOCK_CATEGORY_LABEL, type StockCategory } from "@/domain/stock";
-import { isStorefrontClosed } from "@/domain/storefront";
+import { isStorefrontClosed, moveCategory } from "@/domain/storefront";
 import { ToggleField } from "../../components/FormControls";
+import { CategoryOrderField } from "./CategoryOrderField";
 import { ClosedNoticeEditor } from "./ClosedNoticeEditor";
 import { HiddenCategoriesField } from "./HiddenCategoriesField";
 import type { CatalogPage } from "./useStorefrontSettings";
@@ -27,15 +28,29 @@ interface StorefrontAdjustmentsProps {
   onUpdate: (patch: Partial<CatalogPage>, successMessage: string) => void;
 }
 
-/** O que fica atrás de "Ajustar vitrine": tipos no site, aviso de fora de estoque, lista de espera e aviso à comunidade. */
+/** O que fica atrás de "Ajustar vitrine": ordem e tipos no site, aviso de fora de estoque, lista de espera e aviso à comunidade. */
 export function StorefrontAdjustments({ content, page, saving, onUpdate }: StorefrontAdjustmentsProps) {
   const closed = isStorefrontClosed(page);
   return (
     <div className="space-y-3 border-t border-line pt-3">
       <p className="text-xs text-mist">Desligue “Mostrar as contas no site” quando acabar o estoque ou antes de lançar uma remessa nova.</p>
       {!page.closed && (
+        <CategoryOrderField
+          order={page.categoryOrder}
+          hidden={page.hiddenCategories}
+          saving={saving}
+          onMove={(category, step) =>
+            onUpdate(
+              { categoryOrder: moveCategory(page.categoryOrder, category, step) },
+              `${STOCK_CATEGORY_LABEL[category]} ${step < 0 ? "subiu" : "desceu"} na vitrine.`,
+            )
+          }
+        />
+      )}
+      {!page.closed && (
         <HiddenCategoriesField
           hidden={page.hiddenCategories}
+          order={page.categoryOrder}
           saving={saving}
           onToggle={(category, shown) =>
             onUpdate(

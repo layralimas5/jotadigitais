@@ -1025,6 +1025,10 @@ export const siteContentSchema = z.object({
     guideClose: copy(30),
     closed: z.boolean(),
     hiddenCategories: z.array(z.enum(STOCK_CATEGORIES)),
+    categoryOrder: z
+      .array(z.enum(STOCK_CATEGORIES))
+      .max(STOCK_CATEGORIES.length)
+      .refine((order) => new Set(order).size === order.length, "Tipo repetido."),
     waitlist: z.boolean(),
     closedTitle: copy(90),
     closedMessage: copy(400),

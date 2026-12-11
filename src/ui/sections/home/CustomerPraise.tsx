@@ -1,7 +1,7 @@
 import { Heart, Quote } from "lucide-react";
 import { praiseAuthorOf, type PublicPraise } from "@/domain/site-feedback";
 import { ButtonLink } from "@/ui/components/Button";
-import { Marquee } from "@/ui/components/Marquee";
+import { DraggableMarquee } from "@/ui/components/DraggableMarquee";
 import { Reveal } from "@/ui/components/Reveal";
 import { SectionHeading } from "@/ui/components/SectionHeading";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
@@ -11,7 +11,7 @@ import { editable } from "@/ui/lib/site-preview";
 
 /** Tempo de cada card para atravessar a faixa: devagar o bastante para ler a mensagem inteira. */
 const SECONDS_PER_CARD = 18;
-/** Com menos elogios que isso, a faixa fica ao lado do título e mostra um card por vez, sem repetir o mesmo lado a lado. */
+/** Com menos elogios que isso, a faixa fica ao lado do título com um card por vez (e a ponta do próximo). */
 const MIN_PRAISE_FOR_WIDE_LOOP = 3;
 /** Cards em cada metade da faixa larga: precisa cobrir telas grandes sem deixar espaço vazio no loop. */
 const MIN_CARDS_PER_LOOP = 8;
@@ -19,9 +19,9 @@ const MIN_CARDS_PER_LOOP = 8;
 function PraiseCard({ praise }: { praise: PublicPraise }) {
   const author = praiseAuthorOf(praise.firstName);
   return (
-    <figure className="hover-pulse flex h-full flex-col rounded-2xl border border-line bg-surface/70 p-5 sm:rounded-3xl sm:p-6">
+    <figure className="hover-pulse flex flex-col rounded-2xl border border-line bg-surface/70 p-5 sm:rounded-3xl sm:p-6">
       <Quote aria-hidden className="size-5 shrink-0 text-electric" />
-      <blockquote className="mt-3 grow text-[0.95rem] leading-relaxed break-words whitespace-pre-line text-fog">{praise.message}</blockquote>
+      <blockquote className="mt-3 text-[0.95rem] leading-relaxed break-words whitespace-pre-line text-fog">{praise.message}</blockquote>
       <figcaption className="mt-5 flex items-center gap-3 border-t border-line pt-4">
         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 bg-ink font-display text-sm font-semibold text-electric">
           {author.charAt(0).toUpperCase()}
@@ -37,7 +37,8 @@ function PraiseCard({ praise }: { praise: PublicPraise }) {
 
 /**
  * Elogios da ouvidoria (chamado "Lugar de aparecer os elogios da ouvidoria no site"): só os que o Jota escolheu no
- * painel, assinados com o primeiro nome, passando devagar para a esquerda. Sem elogio no site, ou se a leitura
+ * painel, assinados com o primeiro nome, passando devagar para a esquerda. O cliente também arrasta para ler
+ * no seu ritmo, e cada card tem a altura do próprio texto (chamado "tá desproporcional demais com espaço em branco"). Sem elogio no site, ou se a leitura
  * falhar, a seção não aparece.
  */
 export function CustomerPraise() {
@@ -60,18 +61,21 @@ export function CustomerPraise() {
         </div>
 
         <Reveal className={cn("mt-8 min-w-0", beside ? "lg:mt-0" : "sm:mt-12")}>
-          <Marquee
+          <DraggableMarquee
             label="Elogios de clientes"
             durationSeconds={count * SECONDS_PER_CARD}
-            repeat={beside ? 1 : Math.ceil(MIN_CARDS_PER_LOOP / count)}
+            repeat={beside ? 2 : Math.ceil(MIN_CARDS_PER_LOOP / count)}
+            gapClassName={cn("gap-4 pr-4", beside ? "items-center" : "items-start")}
             className="@container"
           >
-            {praise.data.map((item) => (
-              <li key={item.id} className={cn("shrink-0", beside ? "w-[100cqw]" : "w-[82cqw] sm:w-96")}>
-                <PraiseCard praise={item} />
-              </li>
-            ))}
-          </Marquee>
+            {() =>
+              praise.data.map((item) => (
+                <div key={item.id} className={cn("shrink-0", beside ? "w-[88cqw]" : "w-[82cqw] sm:w-96")}>
+                  <PraiseCard praise={item} />
+                </div>
+              ))
+            }
+          </DraggableMarquee>
         </Reveal>
       </div>
     </section>

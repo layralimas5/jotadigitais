@@ -8,6 +8,8 @@ import {
 
 /** Arrasto menor que isso conta como clique no botão, não como arrasto da faixa. */
 const DRAG_THRESHOLD_PX = 6;
+/** Depois de arrastar, tocar ou rolar, a faixa espera um pouco antes de voltar a andar: dá tempo de ler. */
+const RESUME_DELAY_MS = 3000;
 
 interface DragState {
   pointerId: number;
@@ -19,7 +21,7 @@ interface DragState {
 /**
  * Loop contínuo para a esquerda que também aceita arrasto (mouse e dedo) e rolagem lateral do trackpad.
  * A faixa tem duas metades iguais: quando o deslocamento passa de uma metade, volta ao início sem salto visível.
- * Pausa enquanto o mouse está em cima ou algum botão tem foco pelo teclado.
+ * Pausa enquanto o mouse está em cima ou algum botão tem foco pelo teclado, e por alguns segundos depois de mexer.
  */
 export function useDraggableMarquee(secondsPerHalf: number) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -28,6 +30,10 @@ export function useDraggableMarquee(secondsPerHalf: number) {
   const drag = useRef<DragState | null>(null);
   const hovered = useRef(false);
   const suppressClick = useRef(false);
+  const resumeAt = useRef(0);
+  const holdForReading = () => {
+    resumeAt.current = performance.now() + RESUME_DELAY_MS;
+  };
 
   const halfWidth = () => (trackRef.current?.scrollWidth ?? 0) / 2;
 
@@ -45,7 +51,7 @@ export function useDraggableMarquee(secondsPerHalf: number) {
       last = now;
       const focused = viewportRef.current?.matches(":has(:focus-visible)") ?? false;
       const half = halfWidth();
-      if (!drag.current && !hovered.current && !focused && half > 0) {
+      if (!drag.current && !hovered.current && !focused && now >= resumeAt.current && half > 0) {
         offset.current -= (half / secondsPerHalf) * elapsed;
         apply();
       }
@@ -79,6 +85,7 @@ export function useDraggableMarquee(secondsPerHalf: number) {
     if (!state || state.pointerId !== event.pointerId) return;
     suppressClick.current = state.moved;
     drag.current = null;
+    holdForReading();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
 
@@ -94,6 +101,7 @@ export function useDraggableMarquee(secondsPerHalf: number) {
     if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
     offset.current -= event.deltaX;
     apply();
+    holdForReading();
   };
 
   return {

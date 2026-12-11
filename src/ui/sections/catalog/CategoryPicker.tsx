@@ -3,7 +3,7 @@ import type { Account } from "@/domain/account";
 import type { CatalogCard } from "@/domain/site-content";
 import { countAvailableByCategory, platformOfStockCategory, type StockCategory } from "@/domain/stock";
 import { STOCK_ALERT_CATEGORY_LABEL, isStockAlertCategory, type StockAlertCategory } from "@/domain/stock-alert";
-import { storefrontCategories, unavailableCategories } from "@/domain/storefront";
+import { orderedCategories, storefrontCategories, unavailableCategories } from "@/domain/storefront";
 import { AccountKindsGuide } from "@/ui/components/account/AccountKindsGuide";
 import { ReadyCheckoutLink } from "@/ui/components/ReadyCheckoutLink";
 import { Reveal, RevealItem } from "@/ui/components/Reveal";
@@ -92,10 +92,11 @@ interface CategoryPickerProps {
 export function CategoryPicker({ stock, selected, searchFor, onPick, alertPreset, className }: CategoryPickerProps) {
   const copy = useSiteContent().catalogPage;
   const available = useMemo(() => (stock.status === "success" ? countAvailableByCategory(stock.data) : null), [stock]);
-  const categories = storefrontCategories(copy.hiddenCategories, available);
-  const cards: CatalogCard[] = ["all", ...categories];
-  const unavailable = unavailableCategories(copy.hiddenCategories);
-  const layout = gridLayoutFor(cards.length + unavailable.length);
+  const categories = storefrontCategories(copy.hiddenCategories, available, copy.categoryOrder);
+  const unavailable = unavailableCategories(copy.hiddenCategories, copy.categoryOrder);
+  // Desligado ou não, cada tipo fica no lugar que o Jota escolheu.
+  const typeCards = orderedCategories(copy.categoryOrder).filter((category) => categories.includes(category) || unavailable.includes(category));
+  const layout = gridLayoutFor(1 + typeCards.length);
   const showsTikTokTypes = categories.some((category) => platformOfStockCategory(category) === "tiktok");
   const availabilityOf = (card: CatalogCard): Availability => {
     if (card === "all") return totalOf(stock);
@@ -118,14 +119,13 @@ export function CategoryPicker({ stock, selected, searchFor, onPick, alertPreset
       </div>
 
       <Reveal as="ul" stagger trigger="mount" className={cn("mt-5 grid grid-cols-2 gap-2.5 sm:gap-3", layout.columns)}>
-        {cards.map((card) => (
+        {(["all", ...typeCards] as const).map((card) => (
           <RevealItem as="li" key={card} className={card === "all" ? layout.wideAll : undefined}>
-            <CatalogCardLink card={card} available={availabilityOf(card)} selected={selected === card} search={searchFor(card)} onPick={onPick} />
-          </RevealItem>
-        ))}
-        {unavailable.map((card) => (
-          <RevealItem as="li" key={card}>
-            <UnavailableCatalogCard card={card} />
+            {card !== "all" && unavailable.includes(card) ? (
+              <UnavailableCatalogCard card={card} />
+            ) : (
+              <CatalogCardLink card={card} available={availabilityOf(card)} selected={selected === card} search={searchFor(card)} onPick={onPick} />
+            )}
           </RevealItem>
         ))}
       </Reveal>

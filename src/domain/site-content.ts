@@ -214,6 +214,8 @@ export interface SiteContent {
     closed: boolean;
     /** Tipos de estoque fora da vitrine (ex.: só TikTok), com o resto aparecendo normal. */
     hiddenCategories: StockCategory[];
+    /** Ordem dos cards de tipo na vitrine, escolhida em Contas > Ajustar vitrine. */
+    categoryOrder: StockCategory[];
     /** "Me avise quando chegar": desligado, os botões da lista de espera somem do site. */
     waitlist: boolean;
     closedTitle: string;
@@ -542,6 +544,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     guideClose: "Entendi",
     closed: false,
     hiddenCategories: [],
+    categoryOrder: [...STOCK_CATEGORIES],
     waitlist: false,
     closedTitle: "Estoque esgotado por enquanto",
     closedMessage:
