@@ -8,12 +8,17 @@ import { ButtonLink } from "@/ui/components/Button";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
 import { Fab, LoadingBlock, PageHeader } from "../components/AdminUi";
 import { FilterChips, type FilterChipOption } from "../components/FilterChips";
+import { Pagination } from "../components/Pagination";
 import { SearchInput } from "../components/SearchInput";
 import { CopyButton } from "../emails/CopyButton";
 import { DeviceIcon } from "../emails/DeviceField";
 import { useCopy } from "../emails/use-copy";
 import { useAdminQuery, useMutation } from "../hooks";
+import { usePagination } from "../lib/use-pagination";
+import type { Noun } from "../lib/use-bulk-delete";
 import { useToast } from "../toast";
+
+const EMAIL_NOUN: Noun = { one: "e-mail", many: "e-mails", feminine: false };
 
 const emailPath = (item: EmailAccountListItem) => `/admin/emails/${item.id}`;
 
@@ -90,6 +95,7 @@ export default function EmailAccountsPage() {
     () => (data ? data.filter((item) => matchesDevice(item, device) && matchesEmailAccount(item, query)) : []),
     [data, device, query],
   );
+  const pagination = usePagination(visible, { list: "email-accounts", resetKey: `${device}|${query}` });
   const deviceOptions = useMemo((): FilterChipOption<string>[] => {
     const items = data ?? [];
     const withoutDevice = items.filter((item) => matchesDevice(item, NO_DEVICE)).length;
@@ -155,11 +161,14 @@ export default function EmailAccountsPage() {
           {visible.length === 0 ? (
             <EmptyState title="Nada encontrado" description="Confira o que foi digitado na busca ou troque o aparelho." />
           ) : (
-            <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-              {visible.map((item) => (
-                <EmailRow key={item.id} item={item} account={item.accountId ? accountById.get(item.accountId) : undefined} />
-              ))}
-            </ul>
+            <div ref={pagination.anchorRef} className="scroll-mt-24 space-y-6">
+              <ul className="flex flex-col gap-2.5">
+                {pagination.pageItems.map((item) => (
+                  <EmailRow key={item.id} item={item} account={item.accountId ? accountById.get(item.accountId) : undefined} />
+                ))}
+              </ul>
+              <Pagination pagination={pagination} noun={EMAIL_NOUN} />
+            </div>
           )}
         </>
       )}
