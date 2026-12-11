@@ -119,6 +119,8 @@ export type CatalogCard = (typeof CATALOG_CARDS)[number];
 
 /** Frase dos cards da vitrine: com mais que isso o card cresce demais no celular. */
 export const CATALOG_CARD_TEXT_MAX = 50;
+/** Nome do card: curto para caber em uma linha no celular. */
+export const CATALOG_CARD_NAME_MAX = 30;
 
 /** Mais botões que isso viram uma fila no celular. O primeiro é o destaque; os outros, secundários. */
 export const MAX_PAGE_BUTTONS = 3;
@@ -195,6 +197,15 @@ export interface SiteContent {
     categoriesHint: string;
     /** Frase curta de cada card, abaixo do nome do tipo (até CATALOG_CARD_TEXT_MAX caracteres). */
     cardTexts: Record<CatalogCard, string>;
+    /** Nome de cada card (até CATALOG_CARD_NAME_MAX caracteres). Também vira o título da lista quando o card é escolhido. */
+    cardNames: Record<CatalogCard, string>;
+    /** Selo do card sem conta disponível. */
+    soldOutBadge: string;
+    /** Selo do tipo tirado da vitrine na aba Contas. */
+    unavailableBadge: string;
+    /** Lista vazia: nenhuma conta com os filtros escolhidos. */
+    emptyTitle: string;
+    emptyText: string;
     /** Botão quando nenhum tipo está esgotado. */
     alertButton: string;
     /** Botão com mais de um tipo esgotado. */
@@ -531,6 +542,20 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       youtube: "Canais com inscritos e vídeos no ar",
       facebook: "Páginas e perfis com seguidores",
     },
+    cardNames: {
+      all: "Todas as contas",
+      shop_full: "TikTok Shop ativo",
+      shop_pilot: "TikTok Shop piloto",
+      tiktok_monetized: "TikTok monetizado",
+      tiktok: "TikTok sem Shop",
+      instagram: "Instagram",
+      youtube: "YouTube",
+      facebook: "Facebook",
+    },
+    soldOutBadge: "Esgotado",
+    unavailableBadge: "Indisponível no momento",
+    emptyTitle: "Nenhuma conta com esses filtros",
+    emptyText: "Tente outra rede social, outro país ou outra faixa de seguidores. Entram contas novas toda semana.",
     alertButton: "Me avise quando chegar conta",
     soldOutButton: "Me avise quando chegar o que está esgotado",
     soldOutOneButton: "Me avise quando chegar {tipo}",
