@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { fallbackCountryName, type Country } from "@/domain/country";
 import { PLATFORMS, PLATFORM_LABEL } from "@/domain/platform";
-import { ChipMarquee } from "@/ui/components/ChipMarquee";
+import { DraggableMarquee } from "@/ui/components/DraggableMarquee";
 import { PlatformGlyph } from "@/ui/components/PlatformGlyph";
 import { useStockCountries } from "@/ui/hooks/useStore";
 import { cn } from "@/ui/lib/cn";
@@ -63,7 +63,7 @@ export function CatalogFilters({ platform, country, range, sort, update }: Catal
           <FilterChip active={!platform} onClick={() => update(PLATFORM_PARAM, undefined)}>
             Todas as redes
           </FilterChip>
-          <ChipMarquee label="Redes sociais" className="min-w-0 flex-1">
+          <DraggableMarquee label="Redes sociais" className="min-w-0 flex-1">
             {(repeated) =>
               PLATFORMS.map((option) => (
                 <FilterChip key={option} active={platform === option} repeated={repeated} onClick={() => update(PLATFORM_PARAM, option)}>
@@ -72,7 +72,7 @@ export function CatalogFilters({ platform, country, range, sort, update }: Catal
                 </FilterChip>
               ))
             }
-          </ChipMarquee>
+          </DraggableMarquee>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-3 sm:flex">
           {showCountryFilter && (
