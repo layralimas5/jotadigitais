@@ -25,6 +25,7 @@ import {
   GraduationCap,
   MessagesSquare,
   Megaphone,
+  Bug,
 } from "lucide-react";
 import { matchPath } from "react-router-dom";
 import { helperCan, type AdminRole, type StaffAccess, type StaffPermission } from "@/domain/admin-user";
@@ -79,6 +80,8 @@ export const STOCK_ALERTS_PATH = "/admin/lista-de-espera";
 export const FEEDBACK_PATH = "/admin/ouvidoria";
 /** Respostas do Jota ao card da segunda (remessa de contas e carrinho dos alunos). Só a desenvolvedora. */
 export const WEEKLY_NOTICES_PATH = "/admin/avisos";
+/** Erros do site, do painel e do servidor. Só a desenvolvedora. */
+export const AUDIT_PATH = "/admin/auditoria";
 export const NEW_SUPPORT_TICKET_PATH = `${SUPPORT_PATH}/novo`;
 
 export const NAV_GROUPS: readonly NavGroup[] = [
@@ -123,6 +126,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: SUPPORT_PATH, label: "Suporte", icon: LifeBuoy, inBottomNav: false, description: "Chamados de ajustes no sistema e no site", roles: EVERYONE },
       { to: CHAT_PATH, label: "Chat", icon: MessagesSquare, inBottomNav: false, description: "Conversa direta entre a Layra e o Jota", roles: EVERYONE },
       { to: WEEKLY_NOTICES_PATH, label: "Avisos", icon: Megaphone, inBottomNav: false, description: "Respostas do Jota sobre remessa e carrinho", roles: DEVELOPER },
+      { to: AUDIT_PATH, label: "Auditoria", icon: Bug, inBottomNav: false, description: "Onde o sistema está dando erro", roles: DEVELOPER },
       { to: ACCESS_PATH, label: "Acessos", icon: KeyRound, inBottomNav: false, description: "TI: e-mail, senha e sessões de cada usuário", roles: DEVELOPER },
       { to: SETTINGS_PATH, label: "Configurações", icon: Settings, inBottomNav: false, description: "Perfil, senha e backup", roles: ALL_STAFF },
     ],

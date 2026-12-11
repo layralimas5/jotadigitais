@@ -89,6 +89,9 @@ import { SupabaseStoreFeatureRepository } from "@/infrastructure/supabase/supaba
 import { DemoStoreFeatureRepository } from "@/infrastructure/demo/demo-store-features";
 import { SupabaseRestockAnnouncementRepository } from "@/infrastructure/supabase/supabase-weekly-notices";
 import { DemoRestockAnnouncementRepository } from "@/infrastructure/demo/demo-weekly-notices";
+import { SupabaseErrorAuditRepository, SupabaseErrorReporter } from "@/infrastructure/supabase/supabase-error-audit";
+import { DemoErrorAuditRepository, DemoErrorReporter } from "@/infrastructure/demo/demo-error-audit";
+import type { ErrorReporter } from "@/application/error-reporting";
 import { backendConfig, defaultStoreSettings } from "./config";
 
 export type BackendMode = "supabase" | "demo";
@@ -101,6 +104,8 @@ interface Container {
   affiliates: Omit<AffiliateDeps, "admin">;
   /** Área do aluno (login próprio). O painel usa `admin.course`. */
   students: StudentPortalService;
+  /** Para onde vão os erros do navegador (aba Auditoria). */
+  errors: ErrorReporter;
 }
 
 function supabaseContainer(url: string, anonKey: string): Container {
@@ -190,12 +195,14 @@ function supabaseContainer(url: string, anonKey: string): Container {
       // Banco novo: acrescente aqui o leitor dele e a aba Armazenamento passa a mostrar os dois.
       storage: [new SupabaseStorageUsageReader(client, backendConfig.supabasePlan)],
       restock: new SupabaseRestockAnnouncementRepository(client),
+      errorAudit: new SupabaseErrorAuditRepository(client),
     },
     affiliates: {
       portal: new SupabaseAffiliatePortalService(affiliateClient),
       tracking: new SupabaseAffiliateTrackingService(client),
     },
     students: new SupabaseStudentPortalService(studentClient),
+    errors: new SupabaseErrorReporter(client),
   };
 }
 
@@ -249,6 +256,7 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     course: new DemoCourseAdminRepository(db),
     storage: [new DemoStorageUsageReader()],
     restock: new DemoRestockAnnouncementRepository(db),
+    errorAudit: new DemoErrorAuditRepository(db),
   };
   return { store, admin, releases };
 }
@@ -272,6 +280,7 @@ function demoContainer(): Container {
     admin,
     affiliates: { portal: new DemoAffiliatePortalService(db), tracking: new DemoAffiliateTrackingService(db) },
     students: new DemoStudentPortalService(db),
+    errors: new DemoErrorReporter(db),
   };
 }
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { reportIfUnexpected } from "@/application/error-reporting";
 
 export type AsyncState<T> =
   | { status: "loading" }
@@ -37,6 +38,7 @@ export function useAsync<T>(
       (reason: unknown) => {
         if (cancelled) return;
         console.error(reason);
+        reportIfUnexpected(reason);
         // Recarga em segundo plano que falha (rede caiu ao voltar do app do banco) não tira da tela o que já estava certo.
         setState((previous) => (keepPrevious && previous.status === "success" ? previous : { status: "error", error: toError(reason) }));
         setSettledKey(key);

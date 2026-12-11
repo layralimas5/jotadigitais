@@ -1,5 +1,6 @@
 import type { DemoAffiliateState } from "./demo-affiliates";
 import type { RestockAnnouncement } from "@/domain/weekly-notices";
+import type { ErrorEvent } from "@/domain/error-audit";
 import type { DemoCheckoutHold } from "./demo-checkout-holds";
 import type { DemoCourseState } from "./demo-course";
 import type { Country } from "@/domain/country";
@@ -90,6 +91,7 @@ export interface DemoState {
   /** Ouvidoria do site. */
   siteFeedback?: SiteFeedback[];
   restockAnnouncements?: RestockAnnouncement[];
+  errorEvents?: ErrorEvent[];
   /** Tabela de preços das contas. Sem nada salvo, valem as faixas de exemplo. */
   pricingRules?: AccountPricingRule[];
   /** Sem a lista guardada, valem os países de fábrica. */

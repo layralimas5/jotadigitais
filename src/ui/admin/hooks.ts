@@ -3,6 +3,7 @@ import { getDefaultAccountDevice, getMessageTemplates, type AdminDeps } from "@/
 import type { AccountDevice } from "@/domain/account-device";
 import { DEFAULT_MESSAGE_TEMPLATES, type MessageTemplates } from "@/domain/message-template";
 import { useAsync } from "@/ui/hooks/useAsync";
+import { reportIfUnexpected } from "@/application/error-reporting";
 import { useAdminView } from "./admin-view";
 
 /** Leitura do painel. `reload` busca de novo sem apagar o que já está na tela. */
@@ -76,6 +77,7 @@ export function useMutation<A extends unknown[], R>(action: (deps: AdminDeps, ..
       return result;
     } catch (reason) {
       console.error(reason);
+      reportIfUnexpected(reason);
       if (mounted.current) setState({ status: "error", error: toError(reason) });
       return undefined;
     }

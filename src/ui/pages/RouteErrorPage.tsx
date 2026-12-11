@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouteError } from "react-router-dom";
 import { isOutdatedBuildError, reloadForNewVersion } from "@/app/new-version";
+import { reportError } from "@/application/error-reporting";
 import { Button } from "@/ui/components/Button";
 
 /** Erro numa tela (site ou painel): versão nova recarrega sozinha; o resto vira uma mensagem com como seguir. */
@@ -12,6 +13,7 @@ export default function RouteErrorPage() {
 
   useEffect(() => {
     console.error(error);
+    if (!outdated) reportError(error);
     if (outdated && reloadForNewVersion()) setReloading(true);
   }, [error, outdated]);
 

@@ -1,4 +1,5 @@
 import { FunctionsHttpError, type PostgrestError, type SupabaseClient } from "@supabase/supabase-js";
+import { reportError } from "@/application/error-reporting";
 import { z } from "zod";
 import { matchesFilter, sortAccounts } from "@/application/catalog";
 import { PASSWORD_RULE_HINT } from "@/application/schemas";
@@ -112,6 +113,7 @@ export class BackendError extends Error {
  */
 export function logBackendError(error: PostgrestError): void {
   console.error("Erro do banco", { code: error.code, message: error.message, hint: error.hint });
+  reportError(`Banco ${error.code || "sem código"}: ${error.message}`, { detail: error.hint || null });
 }
 
 export function fail(error: PostgrestError): never {

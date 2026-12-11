@@ -1,6 +1,7 @@
 import type { CourseAdminRepository } from "./course-ports";
 import type { AffiliateAdminRepository } from "./affiliate-ports";
 import type { RestockAnnouncementRepository } from "./weekly-notice-use-cases";
+import type { ErrorAuditRepository } from "./error-reporting";
 import type { WhatsAppFlow, WhatsAppFlowDraft } from "@/domain/whatsapp-flow";
 import type { Account } from "@/domain/account";
 import { isAccountDevice, type AccountDevice } from "@/domain/account-device";
@@ -192,6 +193,8 @@ export interface AdminDeps {
   storage: readonly StorageUsageReader[];
   /** Card da segunda no painel do Jota: próxima remessa e abertura do carrinho dos alunos. */
   restock: RestockAnnouncementRepository;
+  /** Aba Auditoria: erros do site, do painel e do servidor. Só a desenvolvedora lê. */
+  errorAudit: ErrorAuditRepository;
 }
 
 export function signIn(deps: AdminDeps, raw: unknown): Promise<AuthState> {
