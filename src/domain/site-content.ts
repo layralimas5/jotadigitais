@@ -306,6 +306,8 @@ export interface SiteContent {
     perkDelivery: TextCard;
     perkGuarantee: PlatformCard;
     perkSupport: PlatformCard;
+    /** Aviso da caixa de compra só nas contas do Instagram: o que não pode mudar durante a garantia. Aceita {dias}. Vazio esconde. */
+    instagramWarranty: string;
     aboutTitle: string;
     /**
      * Texto de "Sobre esta conta" por tipo de conta, para conta sem texto próprio. Vazio: o site monta o texto
@@ -683,6 +685,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       tiktok: "Ajudamos a trocar nome, @, foto e a fazer a primeira afiliação.",
       other: "Ajudamos a trocar nome, @, foto e a deixar a conta com a sua cara.",
     },
+    instagramWarranty:
+      "Conta do Instagram: durante os {dias} dias de garantia, não altere nada na conta (e-mail, senha, foto, nome ou @). Depois disso, pode mudar tudo.",
     aboutTitle: "Sobre esta conta",
     descriptionTemplates: EMPTY_DESCRIPTION_TEMPLATES,
     nicheNote: "O nicho é só o conteúdo de hoje. Você pode mudar o tipo de publicação e o público que quer atingir.",

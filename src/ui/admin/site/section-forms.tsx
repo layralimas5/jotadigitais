@@ -635,6 +635,10 @@ const AccountPageForm: Form<"accountPage"> = (props) => {
       <PlatformCardField path="accountPage.perkGuarantee" label="Card de garantia" card={value.perkGuarantee} errors={errors} onChange={(perkGuarantee) => onChange({ ...value, perkGuarantee })} />
       <PlatformCardField path="accountPage.perkSupport" label="Card de suporte" card={value.perkSupport} errors={errors} onChange={(perkSupport) => onChange({ ...value, perkSupport })} />
       <p className="text-xs text-mist">{TOKEN_HINT}</p>
+      {copy("instagramWarranty", "Aviso nas contas do Instagram", 300, {
+        multiline: true,
+        hint: "Aparece só na página das contas do Instagram, acima do botão de comprar. Use {dias} para o prazo de garantia. Vazio esconde o aviso.",
+      })}
 
       <GroupTitle>Sobre e ficha técnica</GroupTitle>
       {copy("aboutTitle", "Título de “Sobre esta conta”", 60)}

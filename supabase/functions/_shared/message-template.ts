@@ -8,6 +8,7 @@ export const MESSAGE_TEMPLATE_KEYS = [
   "community_post",
   "device_line",
   "backup_codes_line",
+  "instagram_warranty_line",
 ] as const;
 
 export type MessageTemplateKey = (typeof MESSAGE_TEMPLATE_KEYS)[number];
@@ -29,6 +30,7 @@ export const TEMPLATE_VARIABLES = [
   "senha_perfil",
   "dispositivo",
   "codigos_reserva",
+  "dias",
 ] as const;
 
 export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
@@ -49,7 +51,7 @@ export const MESSAGE_TEMPLATE_INFO: Record<MessageTemplateKey, { title: string; 
   order_delivered: {
     title: "Conta entregue",
     when: "Pedido pago ou entregue: leva o e-mail e o login do perfil",
-    variables: ["nome", "pedido", "conta", "rede", "email", "senha", "usuario", "senha_perfil", "codigos_reserva", "dispositivo", "loja"],
+    variables: ["nome", "pedido", "conta", "rede", "email", "senha", "usuario", "senha_perfil", "codigos_reserva", "dispositivo", "dias", "loja"],
   },
   crm_follow_up: {
     title: "Retorno do CRM",
@@ -80,6 +82,11 @@ export const MESSAGE_TEMPLATE_INFO: Record<MessageTemplateKey, { title: string; 
     title: "Códigos reserva do Instagram",
     when: "Vai no fim do \"Conta entregue\" quando a conta tem códigos reserva na ficha. A explicação também aparece na ficha",
     variables: ["codigos_reserva"],
+  },
+  instagram_warranty_line: {
+    title: "Garantia do Instagram",
+    when: "Vai no fim do \"Conta entregue\" quando a conta é do Instagram: o que não pode mudar durante a garantia",
+    variables: ["dias"],
   },
 };
 
@@ -128,6 +135,10 @@ export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
     "*Códigos reserva:* {codigos_reserva}",
     "Servem para entrar no Instagram quando ele pede o código de segurança e você não consegue receber. Cada código funciona uma vez só.",
   ].join("\n"),
+  instagram_warranty_line: [
+    "*Atenção, conta do Instagram:* durante os {dias} dias de garantia, deixe a conta parada. Não altere nada: e-mail, senha, foto, nome ou @.",
+    "Depois dos {dias} dias, pode mudar tudo.",
+  ].join("\n"),
 };
 
 export const MAX_TEMPLATE_LENGTH = 1000;
@@ -153,6 +164,7 @@ export const VARIABLE_LABEL: Record<TemplateVariable, string> = {
   senha_perfil: "Senha do perfil",
   dispositivo: "Aparelho da conta (iPhone ou Android)",
   codigos_reserva: "Códigos reserva do Instagram",
+  dias: "Dias de garantia",
 };
 
 const LOGIN_VARIABLES = ["email", "senha", "usuario", "senha_perfil"] as const;
@@ -169,7 +181,10 @@ export interface DeliveryLoginValues {
 }
 
 /** Frases que entram sozinhas no fim da entrega; o Jota edita em WhatsApp > Mensagens. */
-export type DeliveryLines = Pick<MessageTemplates, "device_line" | "backup_codes_line">;
+export type DeliveryLines = Pick<MessageTemplates, "device_line" | "backup_codes_line" | "instagram_warranty_line">;
+
+/** A frase da garantia do Instagram só vai na entrega de conta dessa rede. */
+const needsInstagramWarranty = (platform: string | null) => platform === "instagram";
 
 /** Como os códigos aparecem na mensagem: "1234 5678 e 8765 4321". */
 export const formatBackupCodes = (codes: readonly string[]): string => codes.join(" e ");
@@ -178,13 +193,15 @@ export const formatBackupCodes = (codes: readonly string[]): string => codes.joi
  * Modelo de entrega com o login da conta. Linha com variável de login ou aparelho sem valor (e-mail, senha, usuário,
  * senha do perfil ou aparelho não anotados) sai da mensagem, para não chegar "{senha}" ao cliente. Modelo antigo, sem
  * nenhuma variável de login, ganha o e-mail e a senha no final; sem `{codigos_reserva}` ou `{dispositivo}`, ganha a
- * frase de cada um que a conta tiver (`lines`).
+ * frase de cada um que a conta tiver (`lines`). Conta do Instagram (`platform`) ganha também a frase da garantia, que
+ * usa `{dias}`.
  */
 export function fillDeliveryTemplate(
   body: string,
   values: TemplateValues,
   login: DeliveryLoginValues,
   lines: DeliveryLines = DEFAULT_MESSAGE_TEMPLATES,
+  platform: string | null = null,
 ): string {
   const optionalValues: Record<OptionalVariable, string | undefined> = {
     email: login.email?.email,
@@ -197,6 +214,7 @@ export function fillDeliveryTemplate(
   const extras = [
     optionalValues.codigos_reserva && !usesVariable(body, "codigos_reserva") ? lines.backup_codes_line : null,
     optionalValues.dispositivo && !usesVariable(body, "dispositivo") ? lines.device_line : null,
+    needsInstagramWarranty(platform) ? lines.instagram_warranty_line : null,
   ].filter((line) => line !== null);
   const kept = [body, ...extras].join("\n\n").split("\n").filter((line) => OPTIONAL_VARIABLES.every((name) => !usesVariable(line, name) || optionalValues[name] !== undefined));
   const filled = fillTemplate(kept.join("\n"), { ...values, ...optionalValues }).replace(/\n{3,}/g, "\n\n").trim();

@@ -10,7 +10,7 @@ import { Button, buttonClasses } from "@/ui/components/Button";
 import { ErrorState } from "@/ui/components/StateViews";
 import { cn } from "@/ui/lib/cn";
 import { InlineError } from "../components/AdminUi";
-import { useAdminQuery, useDefaultAccountDevice, useMessageTemplates } from "../hooks";
+import { useAdminQuery, useDefaultAccountDevice, useGuaranteeDays, useMessageTemplates } from "../hooks";
 import { deliveryMessage } from "../lib/messages";
 import { firstNameOf, whatsappChatUrl } from "../lib/whatsapp";
 import { MessageCards } from "./MessageCards";
@@ -100,6 +100,7 @@ interface DeliveryFormProps {
 function DeliveryForm({ order, login, accountKind, device, messages, titleId, onClose }: DeliveryFormProps) {
   const { options } = messages;
   const templates = useMessageTemplates();
+  const guaranteeDays = useGuaranteeDays();
   const [selected, setSelected] = useState<MessageChoice>(
     () => options.find((item) => accountKind !== null && item.accountKind === accountKind)?.choice ?? "default",
   );
@@ -114,7 +115,7 @@ function DeliveryForm({ order, login, accountKind, device, messages, titleId, on
 
   const option: MessageOption = options.find((item) => item.choice === selected) ?? options[0]!;
   const body = draft ?? oneOff ?? option.body;
-  const text = deliveryMessage(body, order, login, device, templates);
+  const text = deliveryMessage(body, order, login, { guaranteeDays, device, lines: templates });
   const missing = missingLoginOf(body, login);
   const phone = order.customer.whatsapp;
 
