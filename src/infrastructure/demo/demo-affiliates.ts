@@ -953,7 +953,7 @@ export class DemoAffiliatePortalService implements AffiliatePortalService {
         name: input.name,
         email: input.email,
         whatsapp: input.whatsapp,
-        pixKey: null,
+        pixKey: input.pixKey,
         status: approved ? "approved" : "pending",
         statusNote: null,
         partnerId: null,

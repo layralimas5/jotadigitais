@@ -5,7 +5,7 @@
 // convite é a register_affiliate.
 // Se a gravação falhar, o login recém-criado é apagado para não sobrar usuário sem afiliado.
 // Deploy: npx supabase functions deploy affiliate-signup --no-verify-jwt
-import { createClient } from "npm:@supabase/supabase-js@2.117.3";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -48,9 +48,13 @@ interface SignupInput {
   password: string;
   whatsapp: string | null;
   document: string;
+  pixKey: string | null;
   termsSha256: string;
   inviteToken: string | null;
 }
+
+/** Mesmo limite da coluna affiliates.pix_key. */
+const MAX_PIX_KEY_LENGTH = 140;
 
 const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,64}$/;
 
@@ -63,6 +67,7 @@ function parse(body: Record<string, unknown>): SignupInput | null {
   const document = text(body.document).replace(/\D/g, "");
   const termsSha256 = text(body.termsSha256);
   const inviteToken = text(body.inviteToken);
+  const pixKey = text(body.pixKey);
   if (name.length < 2 || name.length > 80) return null;
   if (!EMAIL_PATTERN.test(email) || email.length > 254) return null;
   if (!isStrongPassword(password)) return null;
@@ -70,7 +75,17 @@ function parse(body: Record<string, unknown>): SignupInput | null {
   if (!/^\d{11}$/.test(document)) return null;
   if (!/^[0-9a-f]{64}$/.test(termsSha256)) return null;
   if (inviteToken && !INVITE_TOKEN_PATTERN.test(inviteToken)) return null;
-  return { name, email, password, whatsapp: whatsapp || null, document, termsSha256, inviteToken: inviteToken || null };
+  if (pixKey.length > MAX_PIX_KEY_LENGTH) return null;
+  return { name, email, password, whatsapp: whatsapp || null, document, pixKey: pixKey || null, termsSha256, inviteToken: inviteToken || null };
+}
+
+/**
+ * A chave Pix entra depois do cadastro (register_affiliate não recebe). Se não gravar, o cadastro segue valendo: o
+ * afiliado põe a chave no painel, então a falha só vai para o log.
+ */
+async function savePixKey(service: SupabaseClient, affiliateId: string, pixKey: string): Promise<void> {
+  const { error } = await service.from("affiliates").update({ pix_key: pixKey }).eq("id", affiliateId);
+  if (error) console.error("pix_key", error);
 }
 
 function clientIp(request: Request): string | null {
@@ -135,5 +150,6 @@ Deno.serve(async (request) => {
     return failWith("server");
   }
 
+  if (input.pixKey) await savePixKey(service, (registered as { id: string }).id, input.pixKey);
   return json(registered);
 });

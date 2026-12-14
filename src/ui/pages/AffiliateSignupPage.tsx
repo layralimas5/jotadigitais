@@ -25,12 +25,13 @@ interface SignupValues {
   email: string;
   whatsapp: string;
   document: string;
+  pixKey: string;
   password: string;
   acceptedTerms: boolean;
 }
 
-const EMPTY: SignupValues = { name: "", email: "", whatsapp: "", document: "", password: "", acceptedTerms: false };
-const FIELD_ORDER = ["name", "email", "whatsapp", "document", "password", "acceptedTerms"] as const;
+const EMPTY: SignupValues = { name: "", email: "", whatsapp: "", document: "", pixKey: "", password: "", acceptedTerms: false };
+const FIELD_ORDER = ["name", "email", "whatsapp", "document", "pixKey", "password", "acceptedTerms"] as const;
 
 function Steps({ program }: { program: AffiliateProgram }) {
   const steps = [
@@ -198,6 +199,19 @@ function SignupForm({ program, invite }: { program: AffiliateProgram; invite: In
           hint="Para pagar as comissões no seu nome."
         />
       </div>
+      <TextField
+        label="Chave Pix (opcional)"
+        name="pixKey"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        maxLength={140}
+        placeholder="CPF, e-mail, celular ou chave aleatória"
+        value={values.pixKey}
+        onChange={(event) => update({ pixKey: event.target.value })}
+        error={errors.pixKey}
+        hint="Para receber as comissões. Se preferir, coloque ou troque depois no painel do afiliado."
+      />
       <PasswordField
         label="Crie uma senha"
         name="password"
