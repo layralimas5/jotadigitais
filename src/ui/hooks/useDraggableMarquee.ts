@@ -21,9 +21,10 @@ interface DragState {
 /**
  * Loop contínuo para a esquerda que também aceita arrasto (mouse e dedo) e rolagem lateral do trackpad.
  * A faixa tem duas metades iguais: quando o deslocamento passa de uma metade, volta ao início sem salto visível.
- * Pausa enquanto o mouse está em cima ou algum botão tem foco pelo teclado, e por alguns segundos depois de mexer.
+ * Pausa enquanto o mouse está em cima, algum botão tem foco pelo teclado ou `paused` é verdadeiro (ex.: elogio aberto
+ * para leitura), e por alguns segundos depois de mexer.
  */
-export function useDraggableMarquee(secondsPerHalf: number) {
+export function useDraggableMarquee(secondsPerHalf: number, paused = false) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const offset = useRef(0);
@@ -31,6 +32,10 @@ export function useDraggableMarquee(secondsPerHalf: number) {
   const hovered = useRef(false);
   const suppressClick = useRef(false);
   const resumeAt = useRef(0);
+  const pausedRef = useRef(paused);
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
   const holdForReading = () => {
     resumeAt.current = performance.now() + RESUME_DELAY_MS;
   };
@@ -51,7 +56,7 @@ export function useDraggableMarquee(secondsPerHalf: number) {
       last = now;
       const focused = viewportRef.current?.matches(":has(:focus-visible)") ?? false;
       const half = halfWidth();
-      if (!drag.current && !hovered.current && !focused && now >= resumeAt.current && half > 0) {
+      if (!drag.current && !hovered.current && !focused && !pausedRef.current && now >= resumeAt.current && half > 0) {
         offset.current -= (half / secondsPerHalf) * elapsed;
         apply();
       }
