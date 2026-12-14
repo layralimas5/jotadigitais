@@ -38,6 +38,7 @@ const SAMPLE_VALUES: TemplateValues = {
   senha_perfil: "Perfil#2026",
   dispositivo: "iPhone",
   codigos_reserva: "1234 5678 e 8765 4321",
+  email_conferencia: "conta.vinculada@gmail.com",
 };
 
 interface TemplateCardProps {

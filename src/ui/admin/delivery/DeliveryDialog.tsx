@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { findAccount, findDeliveryLogin } from "@/application/admin-use-cases";
 import { DESCRIPTION_KIND_LABEL, descriptionKindOf, type DescriptionKind } from "@/domain/account-description";
 import { EMPTY_DELIVERY_LOGIN, type DeliveryLogin } from "@/domain/delivery-login";
+import { referenceEmailToDeliver } from "@/domain/message-template";
 import type { Order } from "@/domain/order";
 import { Button, buttonClasses } from "@/ui/components/Button";
 import { ErrorState } from "@/ui/components/StateViews";
@@ -26,6 +27,7 @@ const LOGIN_FIELDS = [
   { variable: "usuario", label: "usuário do perfil", has: (login: DeliveryLogin) => Boolean(login.profile?.username) },
   { variable: "senha_perfil", label: "senha do perfil", has: (login: DeliveryLogin) => Boolean(login.profile?.password) },
   { variable: "codigos_reserva", label: "códigos reserva", has: (login: DeliveryLogin) => Boolean(login.profile?.backupCodes.length) },
+  { variable: "email_conferencia", label: "e-mail de conferência", has: (login: DeliveryLogin) => referenceEmailToDeliver(login) !== undefined },
 ] as const;
 
 /** Variáveis de login que a mensagem usa e a ficha da conta ainda não tem: essas linhas saem do texto. */

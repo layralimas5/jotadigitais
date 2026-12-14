@@ -535,6 +535,7 @@ export const profileLoginSchema = z.object({
     .array(z.string().trim().max(MAX_BACKUP_CODE_LENGTH, `Use no máximo ${MAX_BACKUP_CODE_LENGTH} caracteres.`))
     .max(BACKUP_CODE_SLOTS)
     .transform((codes) => codes.filter(Boolean)),
+  referenceEmail: optionalEmail,
 });
 
 // ---------------------------------------------------------------------------
@@ -648,6 +649,7 @@ export const messageTemplatesSchema = z.object({
   community_post: templateBody,
   device_line: templateBody,
   backup_codes_line: templateBody,
+  reference_email_line: templateBody,
   instagram_warranty_line: templateBody,
   loyalty_credit: templateBody,
 });

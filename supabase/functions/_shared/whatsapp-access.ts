@@ -29,6 +29,8 @@ export interface DeliveryItem {
   email_password: string | null;
   profile_username: string | null;
   profile_password: string | null;
+  /** E-mail de conferência da ficha. Opcional: a função do banco de antes da migration não devolve. */
+  reference_email?: string | null;
 }
 
 /**
@@ -54,7 +56,7 @@ export interface DeliveryTemplate {
   guaranteeDays: number;
 }
 
-const DELIVERY_TEMPLATE_KEYS = ["order_delivered", "device_line", "backup_codes_line", "instagram_warranty_line"] as const satisfies readonly MessageTemplateKey[];
+const DELIVERY_TEMPLATE_KEYS = ["order_delivered", "device_line", "backup_codes_line", "reference_email_line", "instagram_warranty_line"] as const satisfies readonly MessageTemplateKey[];
 
 /** Modelos salvos na aba Mensagens (ou os padrão) e a garantia da aba Site. */
 export async function deliveryTemplate(admin: SupabaseClient): Promise<DeliveryTemplate> {
@@ -71,6 +73,7 @@ export async function deliveryTemplate(admin: SupabaseClient): Promise<DeliveryT
     lines: {
       device_line: bodyOf("device_line"),
       backup_codes_line: bodyOf("backup_codes_line"),
+      reference_email_line: bodyOf("reference_email_line"),
       instagram_warranty_line: bodyOf("instagram_warranty_line"),
     },
     guaranteeDays: (store.data as { guarantee_days: number }).guarantee_days,
@@ -91,7 +94,9 @@ function loginOf(item: DeliveryItem, masked: boolean): DeliveryLoginValues {
   return {
     email: item.email ? { email: item.email, password: secret(item.email_password) } : null,
     profile:
-      item.profile_username || item.profile_password ? { username: item.profile_username, password: secret(item.profile_password) } : null,
+      item.profile_username || item.profile_password || item.reference_email
+        ? { username: item.profile_username, password: secret(item.profile_password), referenceEmail: item.reference_email ?? null }
+        : null,
   };
 }
 

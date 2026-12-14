@@ -8,6 +8,7 @@ export const MESSAGE_TEMPLATE_KEYS = [
   "community_post",
   "device_line",
   "backup_codes_line",
+  "reference_email_line",
   "instagram_warranty_line",
   "loyalty_credit",
 ] as const;
@@ -31,6 +32,7 @@ export const TEMPLATE_VARIABLES = [
   "senha_perfil",
   "dispositivo",
   "codigos_reserva",
+  "email_conferencia",
   "dias",
   "saldo",
   "validade",
@@ -54,7 +56,7 @@ export const MESSAGE_TEMPLATE_INFO: Record<MessageTemplateKey, { title: string; 
   order_delivered: {
     title: "Conta entregue",
     when: "Pedido pago ou entregue: leva o e-mail e o login do perfil",
-    variables: ["nome", "pedido", "conta", "rede", "email", "senha", "usuario", "senha_perfil", "codigos_reserva", "dispositivo", "dias", "loja"],
+    variables: ["nome", "pedido", "conta", "rede", "email", "senha", "usuario", "senha_perfil", "codigos_reserva", "email_conferencia", "dispositivo", "dias", "loja"],
   },
   crm_follow_up: {
     title: "Retorno do CRM",
@@ -85,6 +87,11 @@ export const MESSAGE_TEMPLATE_INFO: Record<MessageTemplateKey, { title: string; 
     title: "Códigos reserva do Instagram",
     when: "Vai no fim do \"Conta entregue\" quando a conta tem códigos reserva na ficha. A explicação também aparece na ficha",
     variables: ["codigos_reserva"],
+  },
+  reference_email_line: {
+    title: "E-mail de conferência",
+    when: "Vai no fim do \"Conta entregue\" quando a conta tem e-mail de conferência na ficha (e ele não é o e-mail de login entregue)",
+    variables: ["email_conferencia"],
   },
   instagram_warranty_line: {
     title: "Garantia do Instagram",
@@ -143,6 +150,10 @@ export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
     "*Códigos reserva:* {codigos_reserva}",
     "Servem para entrar no Instagram quando ele pede o código de segurança e você não consegue receber. Cada código funciona uma vez só.",
   ].join("\n"),
+  reference_email_line: [
+    "*E-mail vinculado à conta:* {email_conferencia}",
+    "É só para conferência: não precisa entrar nesse e-mail.",
+  ].join("\n"),
   instagram_warranty_line: [
     "*Atenção, conta do Instagram:* durante os {dias} dias de garantia, deixe a conta parada. Não altere nada: e-mail, senha, foto, nome ou @.",
     "Depois dos {dias} dias, pode mudar tudo.",
@@ -174,6 +185,7 @@ export const VARIABLE_LABEL: Record<TemplateVariable, string> = {
   senha_perfil: "Senha do perfil",
   dispositivo: "Aparelho da conta (iPhone ou Android)",
   codigos_reserva: "Códigos reserva do Instagram",
+  email_conferencia: "E-mail vinculado à conta, só para conferência",
   dias: "Dias de garantia",
   saldo: "Saldo de cashback disponível",
   validade: "Data em que o saldo vence",
@@ -182,18 +194,18 @@ export const VARIABLE_LABEL: Record<TemplateVariable, string> = {
 const LOGIN_VARIABLES = ["email", "senha", "usuario", "senha_perfil"] as const;
 
 /** Variáveis que podem faltar: a linha que usa uma delas sem valor sai da mensagem. */
-const OPTIONAL_VARIABLES = [...LOGIN_VARIABLES, "dispositivo", "codigos_reserva"] as const;
+const OPTIONAL_VARIABLES = [...LOGIN_VARIABLES, "dispositivo", "codigos_reserva", "email_conferencia"] as const;
 type OptionalVariable = (typeof OPTIONAL_VARIABLES)[number];
 
 const usesVariable = (text: string, name: OptionalVariable) => text.includes(`{${name}}`);
 
 export interface DeliveryLoginValues {
   email: { email: string; password: string | null } | null;
-  profile: { username: string | null; password: string | null; backupCodes?: readonly string[] } | null;
+  profile: { username: string | null; password: string | null; backupCodes?: readonly string[]; referenceEmail?: string | null } | null;
 }
 
 /** Frases que entram sozinhas no fim da entrega; o Jota edita em WhatsApp > Mensagens. */
-export type DeliveryLines = Pick<MessageTemplates, "device_line" | "backup_codes_line" | "instagram_warranty_line">;
+export type DeliveryLines = Pick<MessageTemplates, "device_line" | "backup_codes_line" | "reference_email_line" | "instagram_warranty_line">;
 
 /** A frase da garantia do Instagram só vai na entrega de conta dessa rede. */
 const needsInstagramWarranty = (platform: string | null) => platform === "instagram";
@@ -202,10 +214,20 @@ const needsInstagramWarranty = (platform: string | null) => platform === "instag
 export const formatBackupCodes = (codes: readonly string[]): string => codes.join(" e ");
 
 /**
+ * E-mail de conferência que vai na entrega. Igual ao e-mail de login entregue, sai: esse o comprador usa para entrar,
+ * e o aviso "não precisa entrar nele" ia contradizer o login.
+ */
+export function referenceEmailToDeliver(login: DeliveryLoginValues): string | undefined {
+  const reference = login.profile?.referenceEmail?.trim();
+  if (!reference) return undefined;
+  return reference.toLowerCase() === login.email?.email.trim().toLowerCase() ? undefined : reference;
+}
+
+/**
  * Modelo de entrega com o login da conta. Linha com variável de login ou aparelho sem valor (e-mail, senha, usuário,
  * senha do perfil ou aparelho não anotados) sai da mensagem, para não chegar "{senha}" ao cliente. Modelo antigo, sem
- * nenhuma variável de login, ganha o e-mail e a senha no final; sem `{codigos_reserva}` ou `{dispositivo}`, ganha a
- * frase de cada um que a conta tiver (`lines`). Conta do Instagram (`platform`) ganha também a frase da garantia, que
+ * nenhuma variável de login, ganha o e-mail e a senha no final; sem `{codigos_reserva}`, `{email_conferencia}` ou
+ * `{dispositivo}`, ganha a frase de cada um que a conta tiver (`lines`). Conta do Instagram (`platform`) ganha também a frase da garantia, que
  * usa `{dias}`.
  */
 export function fillDeliveryTemplate(
@@ -222,9 +244,11 @@ export function fillDeliveryTemplate(
     senha_perfil: login.profile?.password ?? undefined,
     dispositivo: values.dispositivo,
     codigos_reserva: login.profile?.backupCodes?.length ? formatBackupCodes(login.profile.backupCodes) : undefined,
+    email_conferencia: referenceEmailToDeliver(login),
   };
   const extras = [
     optionalValues.codigos_reserva && !usesVariable(body, "codigos_reserva") ? lines.backup_codes_line : null,
+    optionalValues.email_conferencia && !usesVariable(body, "email_conferencia") ? lines.reference_email_line : null,
     optionalValues.dispositivo && !usesVariable(body, "dispositivo") ? lines.device_line : null,
     needsInstagramWarranty(platform) ? lines.instagram_warranty_line : null,
   ].filter((line) => line !== null);
