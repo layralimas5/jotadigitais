@@ -21,14 +21,18 @@ Migration `supabase/migrations/20270109120000_student_area.sql` e Edge Function 
 
 **Área do aluno (`/aluno`):** login, "esqueci a senha" (`/aluno/nova-senha`), boas-vindas, progresso geral e por
 módulo, "continuar de onde parou", busca, destaque de aula nova (7 dias), mural, aula com player, materiais,
-marcar como assistida, anterior e próxima, perfil com troca de senha, e aulas grátis em `/aluno/amostras`.
+marcar como assistida, anterior e próxima, Configurações com troca de senha (`/aluno/configuracoes`; o antigo
+`/aluno/perfil` redireciona), e aulas grátis em `/aluno/amostras` (página pública, sem a casca do aluno).
+Mesma casca do painel da loja e do afiliado: menu lateral em grupos (Início; Conta › Configurações) que encolhe,
+rodapé com "Falar com a loja" e "Ver a loja", topo com onde você está e o ícone da conta (nome, e-mail, prazo do
+acesso, Configurações e Sair; no "Ver como aluno", Sair vira "Voltar aos alunos"), e no celular a barra de baixo.
 Instala no celular como aplicativo (manifesto próprio, abre direto em `/aluno`).
 
 ### Como o acesso chega no aluno
 
 Liberar cria o login com uma **senha provisória** (a Edge Function usa a chave de serviço). O painel mostra o
 e-mail e a senha uma vez só, com o botão **Enviar pelo WhatsApp** (mensagem pronta com o link de login). O aluno
-troca a senha em Perfil. "Senha nova" gera outra provisória para reenviar. Se o e-mail já tem login no site (um
+troca a senha em Configurações. "Senha nova" gera outra provisória para reenviar. Se o e-mail já tem login no site (um
 afiliado, por exemplo), ele entra com a senha que já usa. E-mail da equipe da loja não vira aluno.
 
 ### Regras de segurança (iguais no banco)
@@ -46,7 +50,7 @@ afiliado, por exemplo), ele entra com a senha que já usa. E-mail da equipe da l
 Em **Alunos**, a janela de cada aluno tem o botão **Ver como aluno** (`/admin/ver-aluno/:userId`), visível só no
 painel da desenvolvedora (o do Jota não muda, nem quando ela está "vendo como o Jota"). Abre a área do aluno como ele
 vê: boas-vindas, módulos e aulas com a mesma liberação (data, dias depois da liberação dele, escondidas, acesso
-vencido ou bloqueado), o progresso dele, a aula com vídeo e materiais e o perfil. Faixa no topo "Vendo como … — só
+vencido ou bloqueado), o progresso dele, a aula com vídeo e materiais e as Configurações. Faixa no topo "Vendo como … — só
 leitura" com a volta para Alunos.
 
 - **Só leitura:** nada grava em nome do aluno. Marcar aula, trocar senha e sair ficam no lugar de um aviso; abrir

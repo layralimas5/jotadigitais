@@ -95,12 +95,12 @@ export const useStudentPreview = (): StudentPreview | null => useStudentSession(
 
 export interface StudentPaths {
   home: string;
-  profile: string;
+  settings: string;
   lesson: (id: string) => string;
 }
 
 /** Endereços das telas do aluno, dentro da área do aluno ou da visualização. */
 export function useStudentPaths(): StudentPaths {
   const { basePath } = useStudentSession();
-  return useMemo(() => ({ home: basePath, profile: `${basePath}/perfil`, lesson: (id: string) => `${basePath}/aula/${id}` }), [basePath]);
+  return useMemo(() => ({ home: basePath, settings: `${basePath}/configuracoes`, lesson: (id: string) => `${basePath}/aula/${id}` }), [basePath]);
 }

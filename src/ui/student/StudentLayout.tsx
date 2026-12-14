@@ -1,15 +1,14 @@
-import { ArrowLeft, Eye, GraduationCap, House, LogOut, MessageCircle, ShieldAlert, TimerOff, UserRound } from "lucide-react";
+import { MessageCircle, ShieldAlert, TimerOff } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
-import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import type { StudentAccess } from "@/domain/course";
 import { Button } from "@/ui/components/Button";
-import { Logo } from "@/ui/components/Logo";
 import { StoreSettingsProvider, useStoreSettings } from "@/ui/hooks/useStoreSettings";
-import { cn } from "@/ui/lib/cn";
+import { PreviewBar, StudentShell } from "./components/StudentShell";
 import { CenteredCard, StudentSpinner } from "./components/StudentUi";
 import { formatDay } from "./format";
-import { useCourseSettings, useStudentAppHead } from "./hooks";
-import { STUDENT_LOGIN_PATH, StudentSessionProvider, useStudentPaths, useStudentSession, type StudentPreview } from "./session";
+import { useStudentAppHead } from "./hooks";
+import { STUDENT_LOGIN_PATH, StudentSessionProvider, useStudentSession, type StudentPreview } from "./session";
 
 /** Raiz de /aluno: sessão própria do aluno, separada do painel da loja e do painel do afiliado. Vira app no celular. */
 export function StudentRoot() {
@@ -66,69 +65,6 @@ function AccessProblem({ access, accessUntil, onSignOut }: { access: Exclude<Stu
   );
 }
 
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-electric sm:px-3",
-    isActive ? "bg-white/[0.08] text-white" : "text-mist hover:text-white",
-  );
-
-function StudentHeader({ onSignOut }: { onSignOut?: () => void }) {
-  const settings = useCourseSettings();
-  const paths = useStudentPaths();
-  return (
-    <header className="sticky top-0 z-40 border-b border-line bg-black/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
-        <Link to={paths.home} aria-label={`${settings.title}, início`} className="flex min-w-0 items-center gap-2.5 rounded-md">
-          <Logo />
-          <span className="flex min-w-0 items-center gap-1.5 font-display text-[0.68rem] font-semibold tracking-[0.12em] text-mist uppercase max-[340px]:hidden">
-            <GraduationCap aria-hidden className="size-3.5 shrink-0 text-electric" />
-            <span className="truncate">{settings.title}</span>
-          </span>
-        </Link>
-        <nav aria-label="Área do aluno" className="flex shrink-0 items-center gap-0.5">
-          <NavLink to={paths.home} end className={navLinkClass}>
-            <House aria-hidden className="size-4" /> <span className="max-sm:sr-only">Início</span>
-          </NavLink>
-          <NavLink to={paths.profile} className={navLinkClass}>
-            <UserRound aria-hidden className="size-4" /> <span className="max-sm:sr-only">Perfil</span>
-          </NavLink>
-          {onSignOut && (
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-mist sm:px-3 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-electric"
-            >
-              <LogOut aria-hidden className="size-4" /> <span className="max-sm:sr-only">Sair</span>
-            </button>
-          )}
-        </nav>
-      </div>
-    </header>
-  );
-}
-
-/** Faixa da visualização pela desenvolvedora: de quem é a área, que nada é salvo e o caminho de volta. */
-function PreviewBar({ name, backPath }: { name: string | null; backPath: string }) {
-  return (
-    <div role="status" className="bg-violet text-white">
-      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm sm:px-6">
-        <span className="flex min-w-0 items-center gap-2">
-          <Eye aria-hidden className="size-4 shrink-0" />
-          <span className="min-w-0">
-            Vendo como <strong>{name ?? "aluno"}</strong> — só leitura, dados pessoais mascarados.
-          </span>
-        </span>
-        <Link
-          to={backPath}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-medium hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
-          <ArrowLeft aria-hidden className="size-4" /> Voltar aos alunos
-        </Link>
-      </div>
-    </div>
-  );
-}
-
 /** Na visualização, a faixa fica em cima de qualquer tela (inclusive a de acesso vencido ou bloqueado). */
 function WithPreviewBar({ preview, name, children }: { preview: StudentPreview | null; name: string | null; children: ReactNode }) {
   if (!preview) return children;
@@ -143,9 +79,11 @@ function WithPreviewBar({ preview, name, children }: { preview: StudentPreview |
 /** Telas do aluno logado e com acesso valendo. Os outros casos ganham uma tela clara do que fazer. */
 export function StudentProtected() {
   const { state, preview } = useStudentSession();
-  const name = state.status === "signed-in" ? (state.me?.name ?? null) : null;
+  const me = state.status === "signed-in" ? state.me : null;
+  // Com acesso valendo, a própria casca mostra a faixa da visualização acima do topo.
+  if (me?.access === "active") return <StudentGate />;
   return (
-    <WithPreviewBar preview={preview} name={name}>
+    <WithPreviewBar preview={preview} name={me?.name ?? null}>
       <StudentGate />
     </WithPreviewBar>
   );
@@ -194,13 +132,10 @@ function StudentGate() {
   if (state.me.access !== "active") return <AccessProblem access={state.me.access} accessUntil={state.me.accessUntil} onSignOut={leave} />;
 
   return (
-    <div className="min-h-screen bg-ink">
-      <StudentHeader onSignOut={leave} />
-      <main id="conteudo" className="mx-auto max-w-4xl px-4 pt-5 pb-20 sm:px-6 sm:pt-8">
-        <Suspense fallback={<StudentSpinner />}>
-          <Outlet />
-        </Suspense>
-      </main>
-    </div>
+    <StudentShell me={state.me}>
+      <Suspense fallback={<StudentSpinner />}>
+        <Outlet />
+      </Suspense>
+    </StudentShell>
   );
 }
