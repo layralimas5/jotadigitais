@@ -1,7 +1,7 @@
 import { ArrowRight, Megaphone, Pin, TicketPercent, Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { AffiliateHome } from "@/application/affiliate-use-cases";
-import { affiliateLink, commissionRuleLabel } from "@/domain/affiliate";
+import { OWN_COUPON_RULE, affiliateLink, commissionRuleLabel } from "@/domain/affiliate";
 import { earningExamples, earningSentence } from "@/domain/affiliate-rewards";
 import { formatBRL } from "@/domain/money";
 import { CommissionList } from "@/ui/components/affiliate/CommissionList";
@@ -76,6 +76,7 @@ function QuickShare({ home }: { home: AffiliateHome }) {
             <span>
               Seu cupom <strong className="font-mono text-white">{me.coupon.code}</strong> dá{" "}
               {me.coupon.kind === "percent" ? `${me.coupon.value}%` : formatBRL(me.coupon.value)} de desconto e a venda é sua.
+              <span className="mt-1 block text-xs text-mist">{OWN_COUPON_RULE}</span>
             </span>
           </p>
           <CopyButton text={me.coupon.code} label="Copiar cupom" />

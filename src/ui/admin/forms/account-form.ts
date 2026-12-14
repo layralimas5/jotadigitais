@@ -92,7 +92,8 @@ export function emptyAccountForm(): AccountFormValues {
     videos: "",
     watchHours: "",
     monetized: false,
-    shop: "pilot",
+    // Nasce sem Shop: o tipo (e o preço da tabela) segue a tag que o Jota marcar, inclusive só "Monetizada".
+    shop: "none",
     instagramShop: false,
     facebookKind: "page",
     partnerId: "",

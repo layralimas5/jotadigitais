@@ -11,7 +11,7 @@ O afiliado divulga as contas à venda na loja com um link ou cupom próprio e re
 Para participar, você precisa ter 18 anos ou mais, informar dados verdadeiros (nome, e-mail, WhatsApp e CPF) e aceitar estes termos. A loja pode aprovar, recusar, suspender ou bloquear cadastros a qualquer momento, sempre que houver descumprimento destes termos ou suspeita de fraude.
 
 3. Como a venda é contada
-A venda conta para você quando o cliente compra pelo seu link em até [preencher: dias] dias depois do clique, ou quando usa o seu cupom. Se o cliente usar o cupom de outro afiliado, a venda é de quem tem o cupom. Compras feitas por você mesmo, com o seu CPF, não geram comissão.
+A venda conta para você quando o cliente compra pelo seu link em até [preencher: dias] dias depois do clique, ou quando usa o seu cupom. Se o cliente usar o cupom de outro afiliado, a venda é de quem tem o cupom. O seu cupom é para os seus clientes: ele não vale em compras suas (com o seu CPF ou o seu WhatsApp), e compras feitas por você mesmo não geram comissão.
 
 4. Comissão
 A comissão é de nível único: você só ganha sobre as vendas que fizer. Não existe ganho por indicar ou recrutar outros afiliados. O valor de cada conta aparece no seu painel antes de você divulgar.
