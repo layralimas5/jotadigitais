@@ -202,6 +202,7 @@ export const affiliateSignupSchema = z.object({
   password: newPassword,
   whatsapp: optionalWhatsapp,
   document: cpfField,
+  pixKey: pixKeyField,
   termsSha256: z.string().regex(/^[0-9a-f]{64}$/, "Recarregue a página e aceite os termos de novo."),
   acceptedTerms: z.literal(true, { message: "Para participar, aceite os termos do programa." }),
   inviteToken: z

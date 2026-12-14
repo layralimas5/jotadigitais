@@ -362,6 +362,8 @@ export interface AffiliateSignup {
   password: string;
   whatsapp: string | null;
   document: string;
+  /** Chave Pix para receber as comissões. Opcional: dá para pôr ou trocar depois no painel. */
+  pixKey: string | null;
   termsSha256: string;
   /** Código do convite (link /seja-afiliado?convite=...). Nulo no cadastro aberto. */
   inviteToken: string | null;
