@@ -1,4 +1,4 @@
-import { FunctionsHttpError, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { FunctionsHttpError, type PostgrestError, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type {
   AffiliateAdminRepository,
@@ -11,12 +11,17 @@ import type {
   TrackedClick,
 } from "@/application/affiliate-ports";
 import {
+  AFFILIATE_CODE_ERRORS,
+  AFFILIATE_CODE_MESSAGE,
   AFFILIATE_SIGNUP_MESSAGE,
   AFFILIATE_STATUSES,
   COMMISSION_CANCEL_REASONS,
   COMMISSION_KINDS,
   COMMISSION_VIAS,
+  MY_COUPON_ERRORS,
+  MY_COUPON_MESSAGE,
   affiliateSignupErrorOf,
+  knownErrorOf,
   type AccountAffiliateRule,
   type AccountCommissions,
   type Affiliate,
@@ -88,11 +93,12 @@ const programRowSchema = z.object({
   payout_info_text: z.string().nullable(),
   balance_notice_text: z.string().nullable(),
   invite_message: z.string().nullable(),
+  whatsapp_message: z.string().nullable(),
   updated_at: z.string(),
 });
 
 const PROGRAM_COLUMNS =
-  "enabled, auto_approve, commission_kind, commission_value, link_days, min_withdrawal_cents, daily_auto_limit_cents, manual_approval_above_cents, terms, welcome_text, payout_batch_size, banner_title, banner_text, incentive_text, earn_rule_text, payout_info_text, balance_notice_text, invite_message, updated_at";
+  "enabled, auto_approve, commission_kind, commission_value, link_days, min_withdrawal_cents, daily_auto_limit_cents, manual_approval_above_cents, terms, welcome_text, payout_batch_size, banner_title, banner_text, incentive_text, earn_rule_text, payout_info_text, balance_notice_text, invite_message, whatsapp_message, updated_at";
 
 function toProgram(raw: unknown): AffiliateProgram {
   const row = programRowSchema.parse(raw);
@@ -117,6 +123,7 @@ function toProgram(raw: unknown): AffiliateProgram {
       balanceNotice: row.balance_notice_text,
       inviteMessage: row.invite_message,
     },
+    whatsappMessage: row.whatsapp_message,
     updatedAt: row.updated_at,
   };
 }
@@ -140,6 +147,7 @@ const toProgramRow = (data: AffiliateProgramData) => ({
   payout_info_text: data.texts.payoutInfo,
   balance_notice_text: data.texts.balanceNotice,
   invite_message: data.texts.inviteMessage,
+  whatsapp_message: data.whatsappMessage,
 });
 
 async function readProgram(client: SupabaseClient): Promise<AffiliateProgram> {
@@ -170,11 +178,12 @@ const affiliateRowSchema = z.object({
   created_at: z.string(),
 });
 
-function toAffiliate(raw: unknown): Affiliate {
+function toAffiliate(raw: unknown, previousCodes: readonly string[] = []): Affiliate {
   const row = affiliateRowSchema.parse(raw);
   return {
     id: row.id,
     code: row.code,
+    previousCodes,
     name: row.name,
     email: row.email,
     whatsapp: row.whatsapp,
@@ -189,6 +198,27 @@ function toAffiliate(raw: unknown): Affiliate {
     approvedAt: row.approved_at,
     createdAt: row.created_at,
   };
+}
+
+const aliasRowSchema = z.object({ code: z.string(), affiliate_id: z.string() });
+
+/** Códigos antigos por afiliado (o Jota lê todos; o afiliado, só os dele). */
+async function readPreviousCodes(client: SupabaseClient, affiliateId: string | null = null): Promise<ReadonlyMap<string, string[]>> {
+  let query = client.from("affiliate_code_aliases").select("code, affiliate_id").order("created_at");
+  if (affiliateId) query = query.eq("affiliate_id", affiliateId);
+  const { data, error } = await query;
+  if (error) fail(error);
+  const byAffiliate = new Map<string, string[]>();
+  for (const row of data.map((raw) => aliasRowSchema.parse(raw))) {
+    byAffiliate.set(row.affiliate_id, [...(byAffiliate.get(row.affiliate_id) ?? []), row.code]);
+  }
+  return byAffiliate;
+}
+
+function codeErrorOf(error: PostgrestError): never {
+  const known = knownErrorOf(AFFILIATE_CODE_ERRORS, error.message);
+  if (known) throw new Error(AFFILIATE_CODE_MESSAGE[known]);
+  fail(error);
 }
 
 const COMMISSION_COLUMNS =
@@ -498,15 +528,30 @@ export class SupabaseAffiliateAdminRepository implements AffiliateAdminRepositor
   }
 
   async listAffiliates(): Promise<Affiliate[]> {
-    const { data, error } = await this.client.from("affiliates").select(AFFILIATE_COLUMNS).order("created_at", { ascending: false });
+    const [{ data, error }, previous] = await Promise.all([
+      this.client.from("affiliates").select(AFFILIATE_COLUMNS).order("created_at", { ascending: false }),
+      readPreviousCodes(this.client),
+    ]);
     if (error) fail(error);
-    return data.map(toAffiliate);
+    return data.map((raw) => {
+      const affiliate = toAffiliate(raw);
+      return { ...affiliate, previousCodes: previous.get(affiliate.id) ?? [] };
+    });
   }
 
   async findAffiliate(id: string): Promise<Affiliate | null> {
-    const { data, error } = await this.client.from("affiliates").select(AFFILIATE_COLUMNS).eq("id", id).maybeSingle();
+    const [{ data, error }, previous] = await Promise.all([
+      this.client.from("affiliates").select(AFFILIATE_COLUMNS).eq("id", id).maybeSingle(),
+      readPreviousCodes(this.client, id),
+    ]);
     if (error) fail(error);
-    return data ? toAffiliate(data) : null;
+    return data ? toAffiliate(data, previous.get(id) ?? []) : null;
+  }
+
+  async changeCode(id: string, code: string): Promise<string> {
+    const { data, error } = await this.client.rpc("admin_set_affiliate_code", { p_affiliate_id: id, p_code: code });
+    if (error) codeErrorOf(error);
+    return z.string().parse(data);
   }
 
   async documentOf(id: string): Promise<string | null> {
@@ -871,7 +916,11 @@ export class SupabaseAffiliatePortalService implements AffiliatePortalService {
     if (error) fail(error);
     if (!data) return null;
     const affiliate = toAffiliate(data);
-    const coupon = affiliate.status === "approved" ? await this.myCoupon() : null;
+    const [coupon, previous] = await Promise.all([
+      affiliate.status === "approved" ? this.myCoupon() : Promise.resolve(null),
+      readPreviousCodes(this.client, affiliate.id),
+    ]);
+    affiliate.previousCodes = previous.get(affiliate.id) ?? [];
     return { ...affiliate, coupon };
   }
 
@@ -1024,6 +1073,25 @@ export class SupabaseAffiliatePortalService implements AffiliatePortalService {
     const known = balanceCouponErrorOf(error.message);
     if (known) throw new Error(BALANCE_COUPON_MESSAGE[known]);
     fail(error);
+  }
+
+  async changeMyCode(code: string): Promise<string> {
+    const { data, error } = await this.client.rpc("set_my_affiliate_code", { p_code: code });
+    if (error) codeErrorOf(error);
+    return z.string().parse(data);
+  }
+
+  async createMyCoupon(code: string): Promise<AffiliateCoupon> {
+    const { data, error } = await this.client.rpc("create_my_affiliate_coupon", { p_code: code });
+    if (error) {
+      const known = knownErrorOf(MY_COUPON_ERRORS, error.message);
+      if (known === "coupon_code_taken") throw new CouponCodeTakenError(code);
+      if (known) throw new Error(MY_COUPON_MESSAGE[known]);
+      fail(error);
+    }
+    const [first] = z.array(couponRowSchema).min(1).parse(data);
+    if (!first) throw new Error(MY_COUPON_MESSAGE.forbidden);
+    return first;
   }
 }
 

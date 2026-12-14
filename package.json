@@ -22,6 +22,7 @@
     "db:test:loyalty": "node scripts/db-test-loyalty.mjs",
     "db:test:tag-messages": "node scripts/db-test-tag-messages.mjs",
     "db:test:own-coupon": "node scripts/db-test-own-coupon.mjs",
+    "db:test:affiliate-code": "node scripts/db-test-affiliate-code.mjs",
     "test:referral": "node scripts/referral-match-check.ts",
     "test:profile-link": "node scripts/profile-link-check.ts"
   },

@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { deleteCoupon, findCoupon, saveCoupon } from "@/application/admin-use-cases";
-import { couponDataSchema, fieldErrorsOf } from "@/application/schemas";
+import { couponDataSchemaFor, fieldErrorsOf } from "@/application/schemas";
 import {
   COUPON_KIND_LABEL,
   COUPON_KINDS,
@@ -79,8 +79,9 @@ const toRaw = (values: CouponFormValues) => ({
   notes: values.notes,
 });
 
-function validate(values: CouponFormValues) {
-  const result = couponDataSchema.safeParse(toRaw(values));
+/** `affiliateCoupon`: cupom de afiliado aceita 0% (cupom de indicação, sem desconto). */
+function validate(values: CouponFormValues, affiliateCoupon: boolean) {
+  const result = couponDataSchemaFor(affiliateCoupon).safeParse(toRaw(values));
   return result.success ? { data: result.data, errors: {} } : { data: null, errors: fieldErrorsOf(result.error) };
 }
 
@@ -104,7 +105,8 @@ function CouponEditor({ coupon }: { coupon: Coupon | null }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const save = useMutation((deps, raw: unknown) => saveCoupon(deps, coupon?.id ?? null, raw));
+  const affiliateCoupon = coupon?.affiliateId != null;
+  const save = useMutation((deps, raw: unknown) => saveCoupon(deps, coupon?.id ?? null, raw, affiliateCoupon));
   const remove = useMutation(async (deps, id: string) => {
     await deleteCoupon(deps, id);
     return true;
@@ -113,14 +115,14 @@ function CouponEditor({ coupon }: { coupon: Coupon | null }) {
   const update = (patch: Partial<CouponFormValues>) => {
     const next = { ...values, ...patch };
     setValues(next);
-    if (submitted) setErrors(validate(next).errors);
+    if (submitted) setErrors(validate(next, affiliateCoupon).errors);
   };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitted(true);
     const formElement = event.currentTarget;
-    const result = validate(values);
+    const result = validate(values, affiliateCoupon);
     setErrors(result.errors);
     if (!result.data) {
       const first = FIELD_ORDER.find((field) => result.errors[field]);
@@ -200,7 +202,9 @@ function CouponEditor({ coupon }: { coupon: Coupon | null }) {
               error={errors.value}
               hint={
                 percent
-                  ? `De 1% a ${MAX_COUPON_PERCENT}%.`
+                  ? affiliateCoupon
+                    ? `De 0% a ${MAX_COUPON_PERCENT}%. Cupom de afiliado com 0% não dá desconto: só faz a venda contar para ele.`
+                    : `De 1% a ${MAX_COUPON_PERCENT}%.`
                   : "Valor tirado do preço. A conta nunca sai por menos de R$ 5,00."
               }
             />

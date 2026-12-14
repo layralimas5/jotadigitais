@@ -117,7 +117,7 @@ import {
   deliveryMessageSchema,
   profileLoginSchema,
   accountDataSchema,
-  couponDataSchema,
+  couponDataSchemaFor,
   changePasswordSchema,
   passwordResetSchema,
   customerRecordSchema,
@@ -748,8 +748,9 @@ export function findCoupon(deps: AdminDeps, id: string): Promise<Coupon | null> 
   return deps.coupons.findById(id);
 }
 
-export function saveCoupon(deps: AdminDeps, id: string | null, raw: unknown): Promise<Coupon> {
-  const data = parseOrThrow(couponDataSchema, raw);
+/** `affiliateCoupon`: cupom de afiliado, que aceita 0% (o banco confere de novo). */
+export function saveCoupon(deps: AdminDeps, id: string | null, raw: unknown, affiliateCoupon = false): Promise<Coupon> {
+  const data = parseOrThrow(couponDataSchemaFor(affiliateCoupon), raw);
   return id ? deps.coupons.update(id, data) : deps.coupons.create(data);
 }
 

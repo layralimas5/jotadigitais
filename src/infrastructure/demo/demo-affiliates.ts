@@ -10,7 +10,9 @@ import type {
 } from "@/application/affiliate-ports";
 import { sha256Hex } from "@/application/affiliate-use-cases";
 import {
+  AFFILIATE_CODE_MESSAGE,
   AFFILIATE_SIGNUP_MESSAGE,
+  MY_COUPON_MESSAGE,
   DEFAULT_ACCOUNT_AFFILIATE_RULE,
   DEFAULT_AFFILIATE_PROGRAM,
   affiliateAmountFor,
@@ -66,7 +68,9 @@ import { newId, simulateLatency, type DemoDatabase, type DemoState } from "./dem
 import { missingReferralSampleOrders } from "./demo-referral-samples";
 
 /** Afiliado no navegador: a senha fica guardada aberta porque é só demonstração. */
-interface DemoAffiliate extends Affiliate {
+interface DemoAffiliate extends Omit<Affiliate, "previousCodes"> {
+  /** Salvo antes do código escolhido não tem a lista. */
+  previousCodes?: string[];
   password: string;
   document: string | null;
 }
@@ -307,6 +311,7 @@ function stateOf(state: DemoState): DemoAffiliateState {
 
 const publicAffiliate = ({ password: _password, document: _document, ...affiliate }: DemoAffiliate): Affiliate => ({
   ...affiliate,
+  previousCodes: affiliate.previousCodes ?? [],
   commission: affiliate.commission ?? null,
   notificationsSeenAt: affiliate.notificationsSeenAt ?? null,
   payoutRequestedAt: affiliate.payoutRequestedAt ?? null,
@@ -487,6 +492,23 @@ function rankingOf(state: DemoState, meId: string | null): RankingEntry[] {
     }));
 }
 
+/** Afiliado aprovado dono do código, atual ou antigo (como `approved_affiliate_by_code`). */
+const approvedByCode = (affiliates: DemoAffiliateState, code: string): DemoAffiliate | undefined =>
+  affiliates.affiliates.find((item) => item.status === "approved" && (item.code === code || (item.previousCodes ?? []).includes(code)));
+
+/** Como `apply_affiliate_code`: o código de agora vira antigo e continua valendo; nenhum código se repete. */
+function applyDemoCode(state: DemoState, affiliateId: string, code: string): string {
+  const affiliates = stateOf(state);
+  const target = affiliates.affiliates.find((item) => item.id === affiliateId);
+  if (!target) throw new Error(AFFILIATE_CODE_MESSAGE.affiliate_not_found);
+  if (target.code === code) return code;
+  const taken = affiliates.affiliates.some((item) => item.id !== affiliateId && (item.code === code || (item.previousCodes ?? []).includes(code)));
+  if (taken) throw new Error(AFFILIATE_CODE_MESSAGE.affiliate_code_taken);
+  target.previousCodes = [...(target.previousCodes ?? []).filter((item) => item !== code), target.code];
+  target.code = code;
+  return code;
+}
+
 function assertApproved(affiliates: DemoAffiliateState, affiliateId: string): void {
   if (!affiliates.affiliates.some((item) => item.id === affiliateId && item.status === "approved")) {
     throw new Error(ASSIGN_ORDER_MESSAGE.affiliate_not_approved);
@@ -566,6 +588,11 @@ export class DemoAffiliateAdminRepository implements AffiliateAdminRepository {
 
   async documentOf(id: string): Promise<string | null> {
     return stateOf(this.db.read()).affiliates.find((item) => item.id === id)?.document ?? null;
+  }
+
+  async changeCode(id: string, code: string): Promise<string> {
+    await simulateLatency();
+    return this.db.write((state) => applyDemoCode(state, id, code));
   }
 
   async changeStatus(id: string, change: AffiliateStatusChange): Promise<void> {
@@ -1208,6 +1235,34 @@ export class DemoAffiliatePortalService implements AffiliatePortalService {
       }
     });
   }
+
+  async changeMyCode(code: string): Promise<string> {
+    await simulateLatency();
+    return this.db.write((state) => {
+      const me = this.approvedMe(state);
+      if (!me) throw new Error(AFFILIATE_CODE_MESSAGE.forbidden);
+      return applyDemoCode(state, me.id, code);
+    });
+  }
+
+  async createMyCoupon(code: string): Promise<AffiliateCoupon> {
+    await simulateLatency();
+    return this.db.write((state) => {
+      const me = this.approvedMe(state);
+      if (!me) throw new Error(MY_COUPON_MESSAGE.forbidden);
+      const owners = stateOf(state).couponOwners;
+      const all = state.coupons ?? [];
+      if (all.some((item) => owners[item.code] === me.id && item.active)) throw new Error(MY_COUPON_MESSAGE.coupon_exists);
+      if (all.some((item) => item.code === code)) throw new CouponCodeTakenError(code);
+      const coupon: AffiliateCoupon = { code, kind: "percent", value: 0 };
+      state.coupons = [
+        ...all,
+        { ...coupon, id: newId("cpn"), active: true, startsAt: null, endsAt: null, maxUses: null, notes: "Cupom de indicação criado pelo afiliado (sem desconto)", createdAt: new Date().toISOString() },
+      ];
+      owners[code] = me.id;
+      return coupon;
+    });
+  }
 }
 
 export class DemoAffiliateTrackingService implements AffiliateTrackingService {
@@ -1216,7 +1271,7 @@ export class DemoAffiliateTrackingService implements AffiliateTrackingService {
   async track(code: string, accountSlug: string | null): Promise<TrackedClick | null> {
     return this.db.write((state) => {
       const affiliates = stateOf(state);
-      const owner = affiliates.affiliates.find((item) => item.code === code && item.status === "approved");
+      const owner = approvedByCode(affiliates, code);
       if (!affiliates.program.enabled || !owner) return null;
       const id = newId("clk");
       const accountId = state.accounts.find((account) => account.slug === accountSlug)?.id ?? null;

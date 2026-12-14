@@ -41,6 +41,8 @@ export interface Coupon extends CouponData {
    * cancela pelo painel dele. Nulo nos cupons normais.
    */
   affiliateBalanceOf: string | null;
+  /** Cupom de divulgação de um afiliado (a venda conta para ele). Só ele pode ter 0% (cupom de indicação). */
+  affiliateId: string | null;
   createdAt: string;
 }
 

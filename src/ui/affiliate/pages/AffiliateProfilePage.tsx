@@ -1,8 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { affiliateNewPasswordSchema, affiliateProfileSchema, setAffiliatePassword, updateAffiliateProfile } from "@/application/affiliate-use-cases";
+import {
+  affiliateNewPasswordSchema,
+  affiliateProfileSchema,
+  changeMyAffiliateCode,
+  setAffiliatePassword,
+  updateAffiliateProfile,
+} from "@/application/affiliate-use-cases";
 import { fieldErrorsOf, PASSWORD_RULE_HINT } from "@/application/schemas";
 import { AFFILIATE_STATUS_LABEL, type AffiliateMe } from "@/domain/affiliate";
 import { formatDocument, maskDocumentInput } from "@/domain/brazil";
+import { AffiliateCodeForm } from "@/ui/components/affiliate/AffiliateCodeForm";
 import { Button } from "@/ui/components/Button";
 import { TextField } from "@/ui/components/form/Fields";
 import { PasswordField } from "@/ui/components/form/PasswordField";
@@ -135,6 +142,50 @@ function PasswordForm() {
   );
 }
 
+/** O afiliado escolhe o código do link (até 3 trocas por dia). Os links antigos continuam valendo. */
+function CodeSection({ me }: { me: AffiliateMe }) {
+  const { refresh, portal: affiliatePortal, preview } = useAffiliateSession();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  const save = async (code: string) => {
+    setPending(true);
+    setError(null);
+    setSaved(null);
+    try {
+      const stored = await changeMyAffiliateCode(affiliatePortal, { code });
+      setSaved(`Pronto: seu código agora é ${stored}. Os links que você já mandou continuam valendo.`);
+      refresh();
+    } catch (reason) {
+      console.error(reason);
+      setError(reason instanceof Error ? reason.message : "Não foi possível trocar o código.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <PanelSection title="Código do seu link">
+      <p className="mb-4 text-sm text-fog">Troque o código gerado por um que seja a sua cara, como o seu nome. Ele aparece no link e na mensagem do WhatsApp.</p>
+      <AffiliateCodeForm
+        key={me.code}
+        code={me.code}
+        previousCodes={me.previousCodes}
+        saving={pending}
+        error={error}
+        readOnly={preview !== null}
+        onSubmit={(code) => void save(code)}
+      />
+      {saved && (
+        <div className="mt-3">
+          <Notice tone="ok">{saved}</Notice>
+        </div>
+      )}
+    </PanelSection>
+  );
+}
+
 export default function AffiliateProfilePage() {
   useDocumentMeta("Perfil do afiliado");
   const me = useAffiliateMe();
@@ -161,6 +212,7 @@ export default function AffiliateProfilePage() {
         <PanelSection title="Senha">
           <PasswordForm />
         </PanelSection>
+        {me.status === "approved" && <CodeSection me={me} />}
       </div>
     </div>
   );

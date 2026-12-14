@@ -116,3 +116,9 @@ test("venda de antes da aprovação do afiliado não entra para ele", () => {
   assert.equal(soldWhileAffiliate({ createdAt: "2026-12-04T10:00:00+00:00" }, { approvedAt }), true);
   assert.equal(soldWhileAffiliate({ createdAt: "2026-01-01T00:00:00Z" }, { approvedAt: null }), true);
 });
+
+test("código antigo do afiliado (trocado por um escolhido) ainda casa", () => {
+  const pamela: ReferralAffiliate = { id: "pamela", name: "Pamela Costa", code: "pamela", previousCodes: ["pamelac6e"], email: "p@exemplo.com" };
+  assert.deepEqual(matchReferral("código pamelac6e", [pamela, ana]), [{ affiliateId: "pamela", strength: "strong" }]);
+  assert.deepEqual(matchReferral("cupom PAMELA", [pamela, ana]), [{ affiliateId: "pamela", strength: "strong" }]);
+});

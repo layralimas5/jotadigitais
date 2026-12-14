@@ -1,13 +1,15 @@
-import { ArrowRight, BellRing, Gift, Hourglass, MessageCircle, Rocket, ShoppingBag, Store, TrendingUp, Users, Wallet, X } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, BellRing, Gift, Hourglass, MessageCircle, Rocket, ShoppingBag, Store, TicketPercent, TrendingUp, Users, Wallet, X } from "lucide-react";
+import { useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   cancelAffiliateBalanceCoupon,
   createAffiliateBalanceCoupon,
+  createMyAffiliateCoupon,
   requestAffiliatePayout,
   type AffiliateHome,
 } from "@/application/affiliate-use-cases";
-import { affiliateText, commissionRuleLabel, type CommissionRule } from "@/domain/affiliate";
+import { affiliateText, commissionRuleLabel, normalizeAffiliateCode, type CommissionRule } from "@/domain/affiliate";
+import { normalizeCouponCode } from "@/domain/coupon";
 import { commissionRuleSummary } from "@/domain/affiliate-commission-rules";
 import {
   MIN_BALANCE_COUPON_CENTS,
@@ -99,7 +101,7 @@ export function StoreNumbers({ home }: { home: AffiliateHome }) {
 const requestedDay = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Ação do painel com estado de envio e erro explícito (na visualização pela equipe, só leitura). */
-function usePanelAction(onDone: () => void) {
+export function usePanelAction(onDone: () => void) {
   const { preview } = useAffiliateSession();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +121,7 @@ function usePanelAction(onDone: () => void) {
   return { run, pending, error, readOnly: preview !== null };
 }
 
-function ActionError({ message }: { message: string | null }) {
+export function ActionError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
     <p role="alert" className="mt-3 rounded-xl border border-alert/40 bg-alert/10 px-3 py-2 text-sm text-[#ffb4b4]">
@@ -243,6 +245,48 @@ export function BalanceCouponCard({ home, onChanged }: { home: AffiliateHome; on
       )}
       <ActionError message={action.error} />
     </PanelSection>
+  );
+}
+
+/** Sem cupom valendo: ele cria o cupom de indicação com o nome dele (sem desconto, a venda conta para ele). */
+export function CreateMyCoupon({ suggestion, onCreated }: { suggestion: string; onCreated: () => void }) {
+  const id = useId();
+  const portal = useAffiliatePortal();
+  const action = usePanelAction(onCreated);
+  const [code, setCode] = useState(() => normalizeCouponCode(normalizeAffiliateCode(suggestion)));
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void action.run(() => createMyAffiliateCoupon(portal, { code }));
+  };
+
+  return (
+    <form onSubmit={submit} noValidate className="mt-4 rounded-2xl border border-dashed border-line-strong p-4">
+      <p className="flex items-center gap-2 text-sm font-medium text-white">
+        <TicketPercent aria-hidden className="size-5 shrink-0 text-electric" /> Crie o seu cupom
+      </p>
+      <p className="mt-1 text-xs text-mist">
+        Um cupom com o seu nome, sem desconto: o cliente digita no checkout, paga o preço normal e a venda é sua, mesmo sem abrir o seu link.
+      </p>
+      <label htmlFor={id} className="mt-3 block text-xs font-medium text-fog">
+        Nome do cupom
+      </label>
+      <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+        <input
+          id={id}
+          value={code}
+          maxLength={30}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(event) => setCode(normalizeCouponCode(event.target.value).replace(/\s+/g, ""))}
+          className="h-10 min-w-0 flex-1 rounded-full border border-line bg-ink/70 px-4 font-mono text-sm text-white uppercase focus:border-electric focus:outline-none"
+        />
+        <Button type="submit" variant="secondary" disabled={!code || action.pending || action.readOnly}>
+          {action.pending ? "Criando..." : "Criar meu cupom"}
+        </Button>
+      </div>
+      <ActionError message={action.error} />
+    </form>
   );
 }
 

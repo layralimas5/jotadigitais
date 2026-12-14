@@ -6,7 +6,7 @@ import type { AffiliatePortalService } from "@/application/affiliate-ports";
 import { shareableAccounts, type ShareableAccount } from "@/application/affiliate-use-cases";
 import { listAccounts } from "@/application/use-cases";
 import { formatCount, type Account } from "@/domain/account";
-import { affiliateLink, type AffiliateMe } from "@/domain/affiliate";
+import { affiliateLink, isReferralOnlyCoupon, type AffiliateCoupon, type AffiliateMe } from "@/domain/affiliate";
 import { formatBRL } from "@/domain/money";
 import { AUDIENCE_LABEL, PLATFORM_LABEL, PLATFORMS, type Platform } from "@/domain/platform";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
@@ -38,10 +38,15 @@ function qrDataUrl(link: string): string {
 }
 
 /** Texto pronto para colar no story, no grupo ou no direct. */
-function pitchOf(account: Account, link: string, couponCode: string | null): string {
+/** Texto pronto. Cupom de indicação (sem desconto) não promete desconto: só pede para usar o cupom. */
+function pitchOf(account: Account, link: string, coupon: AffiliateCoupon | null): string {
   const audience = `${formatCount(account.followers)} ${AUDIENCE_LABEL[account.platform].toLowerCase()}`;
-  const coupon = couponCode ? `\nUse o cupom ${couponCode} e ganhe desconto.` : "";
-  return `Conta de ${PLATFORM_LABEL[account.platform]} pronta: ${account.handle}, com ${audience}, por ${formatBRL(account.price)}.${coupon}\nVeja os detalhes e garanta a sua: ${link}`;
+  const couponLine = !coupon
+    ? ""
+    : isReferralOnlyCoupon(coupon)
+      ? `\nNo checkout, use o cupom ${coupon.code}.`
+      : `\nUse o cupom ${coupon.code} e ganhe desconto.`;
+  return `Conta de ${PLATFORM_LABEL[account.platform]} pronta: ${account.handle}, com ${audience}, por ${formatBRL(account.price)}.${couponLine}\nVeja os detalhes e garanta a sua: ${link}`;
 }
 
 function QrPanel({ link, handle }: { link: string; handle: string }) {
@@ -128,8 +133,8 @@ function AccountShareCard({ item, me }: { item: ShareableAccount<Account>; me: A
       {open === "material" && (
         <div className="mt-4 space-y-3">
           <div className="rounded-2xl border border-line bg-ink/60 p-4">
-            <p className="text-sm whitespace-pre-line text-fog [overflow-wrap:anywhere]">{pitchOf(account, link, me.coupon?.code ?? null)}</p>
-            <CopyButton text={pitchOf(account, link, me.coupon?.code ?? null)} label="Copiar texto" className="mt-3" />
+            <p className="text-sm whitespace-pre-line text-fog [overflow-wrap:anywhere]">{pitchOf(account, link, me.coupon)}</p>
+            <CopyButton text={pitchOf(account, link, me.coupon)} label="Copiar texto" className="mt-3" />
           </div>
           {account.images.length > 0 ? (
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">

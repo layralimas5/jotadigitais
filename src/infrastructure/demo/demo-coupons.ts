@@ -17,15 +17,19 @@ import { isCartMember, type Order } from "@/domain/order";
 import { newId, simulateLatency, type DemoDatabase, type DemoState } from "./demo-database";
 
 /** No navegador o cupom fica sem a contagem de usos: ela sai dos pedidos, como no banco. */
-export type StoredCoupon = Omit<Coupon, "uses" | "affiliateBalanceOf"> & { affiliateBalanceOf?: string | null };
+export type StoredCoupon = Omit<Coupon, "uses" | "affiliateBalanceOf" | "affiliateId"> & { affiliateBalanceOf?: string | null };
 
 /** Como `coupon_uses`: o carrinho conta um uso só, no pedido principal. */
 const usesOf = (orders: readonly Order[], code: string) =>
   orders.filter((order) => order.couponCode === code && order.status !== "canceled" && !isCartMember({ code: order.code, cartCode: order.cartCode ?? null })).length;
 
-const withUses = (coupon: StoredCoupon, orders: readonly Order[]): Coupon => ({
+/** O dono do cupom de afiliado fica no estado dos afiliados (código -> afiliado). */
+const ownersOf = (state: DemoState): Record<string, string> => state.affiliateProgram?.couponOwners ?? {};
+
+const withUses = (coupon: StoredCoupon, orders: readonly Order[], owners: Readonly<Record<string, string>> = {}): Coupon => ({
   ...coupon,
   affiliateBalanceOf: coupon.affiliateBalanceOf ?? null,
+  affiliateId: owners[coupon.code] ?? null,
   uses: usesOf(orders, coupon.code),
 });
 
@@ -56,13 +60,13 @@ export class DemoCouponRepository implements AdminCouponRepository {
 
   async listAll(): Promise<Coupon[]> {
     const state = this.db.read();
-    return (state.coupons ?? []).map((coupon) => withUses(coupon, state.orders)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return (state.coupons ?? []).map((coupon) => withUses(coupon, state.orders, ownersOf(state))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async findById(id: string): Promise<Coupon | null> {
     const state = this.db.read();
     const stored = (state.coupons ?? []).find((item) => item.id === id);
-    return stored ? withUses(stored, state.orders) : null;
+    return stored ? withUses(stored, state.orders, ownersOf(state)) : null;
   }
 
   async create(data: CouponData): Promise<Coupon> {
@@ -85,7 +89,13 @@ export class DemoCouponRepository implements AdminCouponRepository {
       if (all.some((item) => item.id !== id && item.code === data.code)) throw new CouponCodeTakenError(data.code);
       const updated: StoredCoupon = { ...current, ...data };
       state.coupons = all.map((item) => (item.id === id ? updated : item));
-      return withUses(updated, state.orders);
+      const owners = ownersOf(state);
+      const owner = owners[current.code];
+      if (owner && current.code !== updated.code) {
+        delete owners[current.code];
+        owners[updated.code] = owner;
+      }
+      return withUses(updated, state.orders, owners);
     });
   }
 

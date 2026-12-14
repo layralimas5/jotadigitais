@@ -1,10 +1,12 @@
 import { MessageCircle } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import { container } from "@/app/container";
 import { parseAffiliateCode } from "@/domain/affiliate";
 import { affiliateWhatsAppMessage } from "@/domain/affiliate-rewards";
 import { whatsappMessageUrl } from "@/domain/store-settings";
 import { buttonClasses } from "@/ui/components/Button";
+import { useAsync } from "@/ui/hooks/useAsync";
 import { useDocumentMeta } from "@/ui/hooks/useDocumentMeta";
 import { trackAffiliateCode } from "@/ui/hooks/useAffiliateRef";
 import { useStoreSettings, useStoreSettingsReady } from "@/ui/hooks/useStoreSettings";
@@ -23,19 +25,29 @@ export default function AffiliateWhatsAppPage() {
   const { whatsappUrl } = useStoreSettings();
   const ready = useStoreSettingsReady();
   const started = useRef(false);
+  // Mensagem editada pelo Jota. Sem resposta (ou erro), vale a mensagem padrão: o WhatsApp abre do mesmo jeito.
+  const program = useAsync(() => container.affiliates.portal.getProgram(), "affiliate-program");
+  const [programTimedOut, setProgramTimedOut] = useState(false);
+  const programSettled = program.status !== "loading" || programTimedOut;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setProgramTimedOut(true), TRACK_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const template = program.status === "success" ? program.data.whatsappMessage : null;
 
   const target = useMemo(() => {
     if (!whatsappUrl) return null;
-    return code ? whatsappMessageUrl(whatsappUrl, affiliateWhatsAppMessage(code)) : whatsappUrl;
-  }, [code, whatsappUrl]);
+    return code ? whatsappMessageUrl(whatsappUrl, affiliateWhatsAppMessage(code, template)) : whatsappUrl;
+  }, [code, template, whatsappUrl]);
 
   useEffect(() => {
-    if (!ready || !target || started.current) return;
+    if (!ready || !programSettled || !target || started.current) return;
     started.current = true;
     const tracking = code ? trackAffiliateCode(code) : Promise.resolve(false);
     const timeout = new Promise((resolve) => window.setTimeout(resolve, TRACK_TIMEOUT_MS));
     void Promise.race([tracking, timeout]).then(() => window.location.replace(target));
-  }, [code, ready, target]);
+  }, [code, programSettled, ready, target]);
 
   return (
     <main id="conteudo" className="grid min-h-[60vh] place-items-center px-4 py-16 text-center">

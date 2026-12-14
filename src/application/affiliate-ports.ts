@@ -39,6 +39,8 @@ export interface AffiliateAdminRepository {
   documentOf(id: string): Promise<string | null>;
   changeStatus(id: string, change: AffiliateStatusChange): Promise<void>;
   linkPartner(id: string, partnerId: string | null): Promise<void>;
+  /** Troca o código do link (o antigo continua valendo). Devolve o código gravado. */
+  changeCode(id: string, code: string): Promise<string>;
   removeAffiliate(id: string): Promise<void>;
   listCommissions(): Promise<AffiliateCommission[]>;
   cancelCommission(id: string): Promise<void>;
@@ -139,6 +141,10 @@ export interface AffiliatePortalService {
   myBalanceCoupon(): Promise<AffiliateBalanceCoupon | null>;
   createBalanceCoupon(): Promise<AffiliateBalanceCoupon>;
   cancelBalanceCoupon(): Promise<void>;
+  /** Troca o próprio código do link (até 3 vezes por dia; o antigo continua valendo). Devolve o código gravado. */
+  changeMyCode(code: string): Promise<string>;
+  /** Cria o cupom de indicação dele (sem desconto), quando não tem cupom valendo. */
+  createMyCoupon(code: string): Promise<AffiliateCoupon>;
 }
 
 export interface TrackedClick {

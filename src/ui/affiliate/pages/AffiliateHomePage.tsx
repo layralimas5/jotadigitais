@@ -1,7 +1,7 @@
 import { ArrowRight, Megaphone, Pin, TicketPercent, Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { AffiliateHome } from "@/application/affiliate-use-cases";
-import { OWN_COUPON_RULE, affiliateLink, commissionRuleLabel } from "@/domain/affiliate";
+import { OWN_COUPON_RULE, affiliateCouponLabel, affiliateLink, commissionRuleLabel, isReferralOnlyCoupon } from "@/domain/affiliate";
 import { earningExamples, earningSentence } from "@/domain/affiliate-rewards";
 import { formatBRL } from "@/domain/money";
 import { CommissionList } from "@/ui/components/affiliate/CommissionList";
@@ -12,6 +12,7 @@ import { AffiliateSpinner } from "../AffiliateLayout";
 import {
   AffiliateBanner,
   BalanceCouponCard,
+  CreateMyCoupon,
   EarningsCard,
   GiftReminder,
   MyCommissionRules,
@@ -43,7 +44,7 @@ function Stats({ home }: { home: AffiliateHome }) {
   );
 }
 
-function QuickShare({ home }: { home: AffiliateHome }) {
+function QuickShare({ home, onChanged }: { home: AffiliateHome; onChanged: () => void }) {
   const { me, program } = home;
   const pathTo = useAffiliatePath();
   const link = affiliateLink(window.location.origin, me.code);
@@ -74,14 +75,17 @@ function QuickShare({ home }: { home: AffiliateHome }) {
           <p className="flex items-center gap-2 text-sm text-fog">
             <TicketPercent aria-hidden className="size-5 shrink-0 text-electric" />
             <span>
-              Seu cupom <strong className="font-mono text-white">{me.coupon.code}</strong> dá{" "}
-              {me.coupon.kind === "percent" ? `${me.coupon.value}%` : formatBRL(me.coupon.value)} de desconto e a venda é sua.
+              Seu cupom <strong className="font-mono text-white">{me.coupon.code}</strong>{" "}
+              {isReferralOnlyCoupon(me.coupon)
+                ? "não dá desconto: o cliente paga o preço normal e a venda é sua."
+                : `dá ${affiliateCouponLabel(me.coupon, formatBRL)} de desconto e a venda é sua.`}
               <span className="mt-1 block text-xs text-mist">{OWN_COUPON_RULE}</span>
             </span>
           </p>
           <CopyButton text={me.coupon.code} label="Copiar cupom" />
         </div>
       )}
+      {!me.coupon && <CreateMyCoupon suggestion={me.code} onCreated={onChanged} />}
     </PanelSection>
   );
 }
@@ -160,7 +164,7 @@ export default function AffiliateHomePage() {
       {approved && (
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <div className="space-y-6">
-            <QuickShare home={data} />
+            <QuickShare home={data} onChanged={reload} />
             <WhatsAppReferral code={me.code} leads={data.whatsappLeads} />
             <Mural home={data} />
           </div>

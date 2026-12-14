@@ -74,6 +74,8 @@ export interface AffiliateProgramData {
   bannerText: string | null;
   /** Textos editáveis em Programa > Textos. Nulo = o texto padrão (AFFILIATE_TEXT_DEFAULTS). */
   texts: AffiliateProgramTexts;
+  /** Mensagem que o link de WhatsApp do afiliado escreve ({codigo} obrigatório). Nula = a padrão. */
+  whatsappMessage: string | null;
 }
 
 /** Textos que o Jota troca na aba Programa. Aceitam marcadores como {vendas}, {valor} e {dias}. */
@@ -137,6 +139,7 @@ export const DEFAULT_AFFILIATE_PROGRAM: AffiliateProgram = {
   bannerTitle: null,
   bannerText: null,
   texts: EMPTY_AFFILIATE_TEXTS,
+  whatsappMessage: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -144,6 +147,8 @@ export const DEFAULT_AFFILIATE_PROGRAM: AffiliateProgram = {
 export interface Affiliate {
   id: string;
   code: string;
+  /** Códigos que ele já usou: os links antigos continuam contando para ele. */
+  previousCodes: readonly string[];
   name: string;
   email: string;
   whatsapp: string | null;
@@ -175,7 +180,31 @@ export interface AffiliateMe extends Affiliate {
 export interface AffiliateCoupon {
   code: string;
   kind: CommissionKind;
+  /** Porcentagem (0 a 90; 0 = cupom de indicação, sem desconto) ou centavos. */
   value: number;
+}
+
+/** Cupom de indicação: não dá desconto, só faz a venda contar para o afiliado. */
+export const isReferralOnlyCoupon = (coupon: Pick<AffiliateCoupon, "kind" | "value">) => coupon.kind === "percent" && coupon.value === 0;
+
+/** Erros do cupom que o afiliado cria no painel (create_my_affiliate_coupon). */
+export const MY_COUPON_ERRORS = ["coupon_code_taken", "invalid_coupon_code", "coupon_exists", "too_many_attempts", "forbidden"] as const;
+export type MyCouponError = (typeof MY_COUPON_ERRORS)[number];
+
+export const MY_COUPON_MESSAGE: Record<MyCouponError, string> = {
+  coupon_code_taken: "Esse cupom já existe. Escolha outro nome.",
+  invalid_coupon_code: "Use de 3 a 30 letras, números, - ou _ (sem espaço).",
+  coupon_exists: "Você já tem um cupom valendo.",
+  too_many_attempts: "Muitas tentativas hoje. Tente de novo amanhã.",
+  forbidden: "Só afiliado aprovado cria cupom.",
+};
+
+export const knownErrorOf = <T extends string>(codes: readonly T[], message: string): T | null => codes.find((code) => message.includes(code)) ?? null;
+
+/** "10%", "R$ 20,00" ou "sem desconto". */
+export function affiliateCouponLabel(coupon: Pick<AffiliateCoupon, "kind" | "value">, formatMoney: (cents: Cents) => string): string {
+  if (isReferralOnlyCoupon(coupon)) return "sem desconto";
+  return coupon.kind === "percent" ? `${coupon.value}%` : formatMoney(coupon.value);
 }
 
 export const COMMISSION_VIAS = ["link", "coupon", "whatsapp", "manual"] as const;
@@ -339,6 +368,23 @@ export function affiliateLink(origin: string, code: string, accountSlug: string 
   const path = accountSlug ? `/contas/${encodeURIComponent(accountSlug)}` : "/";
   return `${origin.replace(/\/$/, "")}${path}?${AFFILIATE_REF_PARAM}=${encodeURIComponent(code)}`;
 }
+
+export const AFFILIATE_CODE_RULE = "Só letras minúsculas e números, sem espaço, de 4 a 20 caracteres.";
+
+/** Erros da troca do código (admin_set_affiliate_code / set_my_affiliate_code). */
+export const AFFILIATE_CODE_ERRORS = ["affiliate_code_taken", "invalid_affiliate_code", "too_many_attempts", "affiliate_not_found", "forbidden"] as const;
+export type AffiliateCodeError = (typeof AFFILIATE_CODE_ERRORS)[number];
+
+export const AFFILIATE_CODE_MESSAGE: Record<AffiliateCodeError, string> = {
+  affiliate_code_taken: "Esse código já é (ou já foi) de outro afiliado. Escolha outro.",
+  invalid_affiliate_code: AFFILIATE_CODE_RULE,
+  too_many_attempts: "Você já trocou o código 3 vezes hoje. Tente de novo amanhã.",
+  affiliate_not_found: "Afiliado não encontrado.",
+  forbidden: "Sem permissão para trocar esse código.",
+};
+
+/** O que a pessoa digita vira código: minúsculo e sem espaço (o banco confere o resto). */
+export const normalizeAffiliateCode = (raw: string): string => raw.toLowerCase().replace(/\s+/g, "");
 
 /** Código que veio no link, já no formato do banco. Nulo se não for um código possível. */
 export function parseAffiliateCode(raw: string | null): string | null {

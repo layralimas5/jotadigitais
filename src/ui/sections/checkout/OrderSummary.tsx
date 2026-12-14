@@ -62,8 +62,17 @@ export function OrderSummary({ accounts, coupon, preview }: OrderSummaryProps) {
         </div>
         {coupon.state.applied && (
           <div className="flex justify-between text-emerald-300">
-            <dt>Cupom {coupon.state.applied.code}</dt>
-            <dd className="tabular-nums">−{formatBRL(coupon.state.applied.discount)}</dd>
+            {coupon.state.applied.discount > 0 ? (
+              <>
+                <dt>Cupom {coupon.state.applied.code}</dt>
+                <dd className="tabular-nums">−{formatBRL(coupon.state.applied.discount)}</dd>
+              </>
+            ) : (
+              <>
+                <dt>Cupom de indicação</dt>
+                <dd className="font-mono">{coupon.state.applied.code}</dd>
+              </>
+            )}
           </div>
         )}
         <div className="flex justify-between text-mist">
