@@ -53,17 +53,28 @@ export class SupabaseDeliveryMessageRepository implements AdminDeliveryMessageRe
   }
 }
 
-/** A senha e os códigos reserva só saem abertos pelas colunas calculadas; quem não pode ver recebe nulo. */
-const PROFILE_LOGIN_COLUMNS = "username, password:profile_password_plain, backup_codes:profile_backup_codes_plain";
+/** A senha, os códigos reserva e o e-mail de conferência só saem abertos pelas colunas calculadas; quem não pode ver recebe nulo. */
+const PROFILE_LOGIN_COLUMNS =
+  "username, password:profile_password_plain, backup_codes:profile_backup_codes_plain, reference_email:profile_reference_email_plain";
 
-const profileLoginRowSchema = z.object({ username: z.string().nullable(), password: z.string().nullable(), backup_codes: z.string().nullable() });
+const profileLoginRowSchema = z.object({
+  username: z.string().nullable(),
+  password: z.string().nullable(),
+  backup_codes: z.string().nullable(),
+  reference_email: z.string().nullable(),
+});
 
 /** No banco os códigos são um texto só, um por linha, para cifrar junto. */
 const CODE_SEPARATOR = "\n";
 
 function toProfileLogin(raw: unknown): ProfileLogin {
   const row = profileLoginRowSchema.parse(raw);
-  return { username: row.username, password: row.password, backupCodes: row.backup_codes?.split(CODE_SEPARATOR) ?? [] };
+  return {
+    username: row.username,
+    password: row.password,
+    backupCodes: row.backup_codes?.split(CODE_SEPARATOR) ?? [],
+    referenceEmail: row.reference_email,
+  };
 }
 
 export class SupabaseProfileLoginRepository implements AdminProfileLoginRepository {
@@ -80,7 +91,12 @@ export class SupabaseProfileLoginRepository implements AdminProfileLoginReposito
    * "on conflict" virar update, e o update gravava a senha vazia por cima da que já existia.
    */
   async save(accountId: string, login: ProfileLogin): Promise<ProfileLogin> {
-    const fields = { username: login.username, password: login.password, backup_codes: login.backupCodes.join(CODE_SEPARATOR) || null };
+    const fields = {
+      username: login.username,
+      password: login.password,
+      backup_codes: login.backupCodes.join(CODE_SEPARATOR) || null,
+      reference_email: login.referenceEmail,
+    };
     const updated = await this.client.from("account_profile_logins").update(fields).eq("account_id", accountId).select(PROFILE_LOGIN_COLUMNS).maybeSingle();
     if (updated.error) fail(updated.error);
     if (updated.data) return toProfileLogin(updated.data);

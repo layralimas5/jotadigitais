@@ -7,6 +7,8 @@ export interface ProfileLogin {
   password: string | null;
   /** Códigos reserva do Instagram, para entrar sem o código de segurança. Vazio como a senha, para quem não pode ver. */
   backupCodes: string[];
+  /** E-mail vinculado à conta, só para conferência: nunca vai para o site. Nulo como a senha, para quem não pode ver. */
+  referenceEmail: string | null;
 }
 
 /** Quantos códigos reserva a ficha guarda. */
@@ -22,4 +24,4 @@ export interface DeliveryLogin {
 export const EMPTY_DELIVERY_LOGIN: DeliveryLogin = { email: null, profile: null };
 
 export const hasProfileLogin = (profile: ProfileLogin | null): profile is ProfileLogin =>
-  profile !== null && (profile.username !== null || profile.password !== null || profile.backupCodes.length > 0);
+  profile !== null && (profile.username !== null || profile.password !== null || profile.backupCodes.length > 0 || profile.referenceEmail !== null);

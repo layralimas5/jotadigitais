@@ -15,6 +15,7 @@ import { useCopy } from "../emails/use-copy";
 import { useViewAccess } from "../admin-view";
 import { useAdminQuery } from "../hooks";
 import { BackupCodesFields } from "./BackupCodesFields";
+import { ReferenceEmailField } from "./ReferenceEmailField";
 
 export interface AccessFormValues {
   email: string;
@@ -25,6 +26,8 @@ export interface AccessFormValues {
   profilePassword: string;
   /** Um texto por campo da ficha; vazio quando não anotado. */
   backupCodes: string[];
+  /** E-mail vinculado à conta, só para conferência. */
+  referenceEmail: string;
 }
 
 export type AccessFormErrors = Partial<Record<keyof AccessFormValues, string>>;
@@ -36,13 +39,17 @@ export const accessFormOf = (login: DeliveryLogin | null): AccessFormValues => (
   username: login?.profile?.username ?? "",
   profilePassword: login?.profile?.password ?? "",
   backupCodes: Array.from({ length: BACKUP_CODE_SLOTS }, (_, index) => login?.profile?.backupCodes[index] ?? ""),
+  referenceEmail: login?.profile?.referenceEmail ?? "",
 });
 
 export const sameEmailAccess = (a: AccessFormValues, b: AccessFormValues) =>
   a.email.trim().toLowerCase() === b.email.trim().toLowerCase() && a.password === b.password && a.device.trim() === b.device.trim();
 
 export const sameProfileLogin = (a: AccessFormValues, b: AccessFormValues) =>
-  a.username.trim() === b.username.trim() && a.profilePassword === b.profilePassword && a.backupCodes.every((code, index) => code.trim() === b.backupCodes[index]?.trim());
+  a.username.trim() === b.username.trim() &&
+  a.profilePassword === b.profilePassword &&
+  a.backupCodes.every((code, index) => code.trim() === b.backupCodes[index]?.trim()) &&
+  a.referenceEmail.trim().toLowerCase() === b.referenceEmail.trim().toLowerCase();
 
 export const emailAccessInputOf = (values: AccessFormValues) => ({ email: values.email, password: values.password, device: values.device });
 
@@ -50,10 +57,11 @@ export const profileLoginInputOf = (values: AccessFormValues) => ({
   username: values.username,
   password: values.profilePassword,
   backupCodes: values.backupCodes,
+  referenceEmail: values.referenceEmail,
 });
 
 /** Ordem dos campos na tela, para levar o foco ao primeiro com erro. */
-export const ACCESS_FIELD_ORDER = ["email", "password", "device", "username", "profilePassword", "backupCodes"] as const;
+export const ACCESS_FIELD_ORDER = ["email", "password", "device", "referenceEmail", "username", "profilePassword", "backupCodes"] as const;
 
 export function validateAccess(values: AccessFormValues): AccessFormErrors {
   const email = accountAccessSchema.safeParse(emailAccessInputOf(values));
@@ -67,6 +75,7 @@ export function validateAccess(values: AccessFormValues): AccessFormErrors {
     username: profileErrors.username,
     profilePassword: profileErrors.password,
     backupCodes: Object.entries(profileErrors).find(([key]) => key.startsWith("backupCodes"))?.[1],
+    referenceEmail: profileErrors.referenceEmail,
   };
 }
 
@@ -140,6 +149,12 @@ export function AccountAccessSection({ values, errors, onChange, platform }: Acc
         hint="Pode deixar em branco e anotar depois."
       />
       <DeviceField name="access.device" value={values.device} onChange={(device) => onChange({ ...values, device })} used={usedDevices} error={errors.device} />
+      <ReferenceEmailField
+        value={values.referenceEmail}
+        loginEmail={email}
+        error={errors.referenceEmail}
+        onChange={(referenceEmail) => onChange({ ...values, referenceEmail })}
+      />
       <div className="border-t border-line pt-4">
         <AccessGroupTitle title={`2. Login do perfil no ${network}`} hint={`O usuário e a senha para entrar no ${network}.`} />
       </div>
