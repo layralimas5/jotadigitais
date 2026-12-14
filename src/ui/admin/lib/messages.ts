@@ -14,10 +14,19 @@ const ORDER_TEMPLATE: Record<OrderStatus, MessageTemplateKey> = {
   canceled: "customer_hello",
 };
 
+/** O que a entrega precisa além do pedido e do login. */
+export interface DeliveryContext {
+  /** Prazo da garantia (aba Site), para o `{dias}`. */
+  guaranteeDays: number;
+  device?: AccountDevice | null;
+  /** Frases do fim da entrega (aparelho, códigos reserva, garantia do Instagram). Sem elas, valem as padrão. */
+  lines?: DeliveryLines;
+}
+
 /** Mensagem do WhatsApp para o pedido, conforme a etapa em que ele está. A de entrega leva o login da conta. */
-export function orderMessage(templates: MessageTemplates, order: Order, login: DeliveryLogin = EMPTY_DELIVERY_LOGIN): string {
+export function orderMessage(templates: MessageTemplates, order: Order, guaranteeDays: number, login: DeliveryLogin = EMPTY_DELIVERY_LOGIN): string {
   const key = ORDER_TEMPLATE[order.status];
-  if (key === "order_delivered") return deliveryMessage(templates.order_delivered, order, login, null, templates);
+  if (key === "order_delivered") return deliveryMessage(templates.order_delivered, order, login, { guaranteeDays, lines: templates });
   return fillTemplate(templates[key], orderValuesOf(order));
 }
 
@@ -25,17 +34,19 @@ export function orderMessage(templates: MessageTemplates, order: Order, login: D
  * Orientações para quem comprou a conta: pago ou entregue já recebe o modelo "Conta entregue"
  * (com o e-mail e a senha); reservado ainda sem pagamento recebe "Pedido recebido".
  */
-export function buyerMessage(templates: MessageTemplates, order: Order, login: DeliveryLogin = EMPTY_DELIVERY_LOGIN, device: AccountDevice | null = null): string {
+export function buyerMessage(templates: MessageTemplates, order: Order, login: DeliveryLogin, context: Omit<DeliveryContext, "lines">): string {
   if (order.status === "awaiting_payment") return fillTemplate(templates.order_received, orderValuesOf(order));
-  return deliveryMessage(templates.order_delivered, order, login, device, templates);
+  return deliveryMessage(templates.order_delivered, order, login, { ...context, lines: templates });
 }
 
 /**
  * Mensagem de entrega (a padrão ou uma salva) com o e-mail e o login do perfil, para mandar depois do pagamento.
- * Com aparelho ou códigos reserva na ficha da conta, leva também a frase de cada um (`lines`).
+ * Com aparelho ou códigos reserva na ficha da conta, leva também a frase de cada um; conta do Instagram leva a da
+ * garantia.
  */
-export function deliveryMessage(body: string, order: Order, login: DeliveryLogin, device: AccountDevice | null = null, lines?: DeliveryLines): string {
-  return fillDeliveryTemplate(body, { ...orderValuesOf(order), dispositivo: deviceLabelOf(device) }, login, lines);
+export function deliveryMessage(body: string, order: Order, login: DeliveryLogin, context: DeliveryContext): string {
+  const values = { ...orderValuesOf(order), dispositivo: deviceLabelOf(context.device ?? null), dias: String(context.guaranteeDays) };
+  return fillDeliveryTemplate(body, values, login, context.lines, order.accountPlatform);
 }
 
 const orderValuesOf = (order: Order) => ({

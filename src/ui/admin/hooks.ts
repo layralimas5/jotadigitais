@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getDefaultAccountDevice, getMessageTemplates, type AdminDeps } from "@/application/admin-use-cases";
+import { defaultStoreSettings } from "@/app/config";
+import { getDefaultAccountDevice, getMessageTemplates, getStoreSettings, type AdminDeps } from "@/application/admin-use-cases";
 import type { AccountDevice } from "@/domain/account-device";
 import { DEFAULT_MESSAGE_TEMPLATES, type MessageTemplates } from "@/domain/message-template";
 import { useAsync } from "@/ui/hooks/useAsync";
@@ -18,6 +19,12 @@ export function useAdminQuery<T>(load: (deps: AdminDeps) => Promise<T>, key: str
 export function useMessageTemplates(): MessageTemplates {
   const state = useAdminQuery(getMessageTemplates, "message-templates");
   return state.status === "success" ? state.data : DEFAULT_MESSAGE_TEMPLATES;
+}
+
+/** Prazo da garantia salvo na aba Site. Enquanto carrega (ou se falhar), vale o padrão. */
+export function useGuaranteeDays(): number {
+  const state = useAdminQuery(getStoreSettings, "store-settings");
+  return state.status === "success" ? state.data.guaranteeDays : defaultStoreSettings.guaranteeDays;
 }
 
 /** Aparelho padrão das contas. Enquanto carrega (ou se falhar), fica sem padrão: só vale o marcado na ficha. */

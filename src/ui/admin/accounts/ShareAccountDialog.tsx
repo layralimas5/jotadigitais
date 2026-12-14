@@ -13,7 +13,7 @@ import { Button, buttonClasses } from "@/ui/components/Button";
 import { TextField } from "@/ui/components/form/Fields";
 import { SelectField, TextAreaField } from "../components/FormControls";
 import { cn } from "@/ui/lib/cn";
-import { useAdminQuery, useDefaultAccountDevice, useMessageTemplates } from "../hooks";
+import { useAdminQuery, useDefaultAccountDevice, useGuaranteeDays, useMessageTemplates } from "../hooks";
 import { buyerMessage } from "../lib/messages";
 import { ReleaseLinkField } from "./ReleaseLinkField";
 import { INTERNATIONAL_WHATSAPP_PATTERN, isInternationalWhatsapp, normalizeWhatsapp } from "@/domain/whatsapp-number";
@@ -52,8 +52,9 @@ const MODE_LABEL: Record<MessageMode, string> = {
 function useShareMessage(account: Account, name: string, mode: MessageMode, buyer: Order | null, access: DeliveryLogin, releaseCode: string | null) {
   const templates = useMessageTemplates();
   const defaultDevice = useDefaultAccountDevice();
+  const guaranteeDays = useGuaranteeDays();
   const generated = useMemo(() => {
-    if (mode === "buyer" && buyer) return buyerMessage(templates, buyer, access, resolveAccountDevice(account.device, defaultDevice));
+    if (mode === "buyer" && buyer) return buyerMessage(templates, buyer, access, { guaranteeDays, device: resolveAccountDevice(account.device, defaultDevice) });
     if (mode === "community") {
       return fillTemplate(templates.community_post, offerValuesOf(account, { recipientName: "", siteUrl: siteConfig.url, storeName: siteConfig.name }));
     }
@@ -61,7 +62,7 @@ function useShareMessage(account: Account, name: string, mode: MessageMode, buye
       templates.account_offer,
       offerValuesOf(account, { recipientName: name ? firstNameOf(name) : GREETING_FALLBACK, siteUrl: siteConfig.url, storeName: siteConfig.name, releaseCode }),
     );
-  }, [templates, defaultDevice, account, name, mode, buyer, access, releaseCode]);
+  }, [templates, defaultDevice, guaranteeDays, account, name, mode, buyer, access, releaseCode]);
   const [edited, setEdited] = useState<string | null>(null);
   return { message: edited ?? generated, edit: setEdited, reset: () => setEdited(null), isEdited: edited !== null };
 }

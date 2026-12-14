@@ -647,6 +647,7 @@ export const messageTemplatesSchema = z.object({
   community_post: templateBody,
   device_line: templateBody,
   backup_codes_line: templateBody,
+  instagram_warranty_line: templateBody,
 });
 
 // ---------------------------------------------------------------------------
@@ -1096,6 +1097,7 @@ export const siteContentSchema = z.object({
     perkDelivery: textCard,
     perkGuarantee: platformCard,
     perkSupport: platformCard,
+    instagramWarranty: z.string().trim().max(300, "Use no máximo 300 caracteres."),
     aboutTitle: copy(60),
     descriptionTemplates: descriptionTemplatesSchema,
     nicheNote: z.string().trim().max(240, "Use no máximo 240 caracteres."),

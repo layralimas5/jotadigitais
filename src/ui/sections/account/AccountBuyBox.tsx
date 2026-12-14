@@ -1,5 +1,5 @@
 import { PreviousPrice } from "@/ui/components/account/PreviousPrice";
-import { CreditCard, LifeBuoy, MessageCircle, QrCode, ShieldCheck } from "lucide-react";
+import { CreditCard, LifeBuoy, MessageCircle, QrCode, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { Ref } from "react";
 import { isPurchasable, type Account } from "@/domain/account";
 import { formatBRL } from "@/domain/money";
@@ -58,6 +58,21 @@ function Availability({ account }: { account: Account }) {
   );
 }
 
+/** Regra da garantia do Instagram: a conta fica parada até o fim do prazo. Some com o texto vazio na aba Site. */
+function InstagramWarrantyNotice({ account }: { account: Account }) {
+  const { accountPage } = useSiteContent();
+  const fill = useFillTokens();
+  if (account.platform !== "instagram" || !accountPage.instagramWarranty.trim()) return null;
+  return (
+    <aside aria-label="Regra da garantia" className="mt-4 flex gap-3 rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-4">
+      <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-200" />
+      <p {...editable("accountPage.instagramWarranty")} className="text-sm leading-relaxed text-pretty text-amber-50/90">
+        {fill(accountPage.instagramWarranty)}
+      </p>
+    </aside>
+  );
+}
+
 function SupportLink({ account }: { account: Account }) {
   const { whatsappUrl, instagramUrl } = useStoreSettings();
   const { accountPage } = useSiteContent();
@@ -112,6 +127,7 @@ export function AccountBuyBox({ account, ctaRef }: AccountBuyBoxProps) {
       <div className="mt-6">
         <Availability account={account} />
       </div>
+      <InstagramWarrantyNotice account={account} />
 
       <div ref={ctaRef} className="mt-5 space-y-3">
         {available ? (

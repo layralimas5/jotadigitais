@@ -2,7 +2,13 @@
 // entrega direta quando a janela de 24h já está aberta) e pelo atendimento (toque em "Receber meu acesso" ou
 // mensagem da página do pedido com o código).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
-import { DEFAULT_MESSAGE_TEMPLATES, fillDeliveryTemplate, type DeliveryLoginValues } from "./message-template.ts";
+import {
+  DEFAULT_MESSAGE_TEMPLATES,
+  fillDeliveryTemplate,
+  type DeliveryLines,
+  type DeliveryLoginValues,
+  type MessageTemplateKey,
+} from "./message-template.ts";
 import { MASKED_SECRET, WRONG_PHONE_REPLY, firstName, joinHandles, samePhone, type PaymentPromptValues } from "./whatsapp-delivery.ts";
 import { conversationLink, handOff, notify, recordOutbound } from "./whatsapp-outbound.ts";
 
@@ -41,11 +47,34 @@ export async function deliveryItems(admin: SupabaseClient, orderId: string): Pro
   return data as DeliveryItem[];
 }
 
-/** Texto "Conta entregue" salvo na aba Mensagens (ou o padrão). */
-export async function deliveryTemplate(admin: SupabaseClient): Promise<string> {
-  const { data, error } = await admin.from("message_templates").select("body").eq("key", "order_delivered").maybeSingle();
-  if (error) throw error;
-  return data?.body ?? DEFAULT_MESSAGE_TEMPLATES.order_delivered;
+/** Texto "Conta entregue", as frases do fim da entrega e o prazo da garantia, para o `{dias}`. */
+export interface DeliveryTemplate {
+  body: string;
+  lines: DeliveryLines;
+  guaranteeDays: number;
+}
+
+const DELIVERY_TEMPLATE_KEYS = ["order_delivered", "device_line", "backup_codes_line", "instagram_warranty_line"] as const satisfies readonly MessageTemplateKey[];
+
+/** Modelos salvos na aba Mensagens (ou os padrão) e a garantia da aba Site. */
+export async function deliveryTemplate(admin: SupabaseClient): Promise<DeliveryTemplate> {
+  const [templates, store] = await Promise.all([
+    admin.from("message_templates").select("key, body").in("key", DELIVERY_TEMPLATE_KEYS),
+    admin.from("store_settings").select("guarantee_days").single(),
+  ]);
+  if (templates.error) throw templates.error;
+  if (store.error) throw store.error;
+  const saved = new Map((templates.data as { key: string; body: string }[]).map((row) => [row.key, row.body]));
+  const bodyOf = (key: (typeof DELIVERY_TEMPLATE_KEYS)[number]) => saved.get(key) ?? DEFAULT_MESSAGE_TEMPLATES[key];
+  return {
+    body: bodyOf("order_delivered"),
+    lines: {
+      device_line: bodyOf("device_line"),
+      backup_codes_line: bodyOf("backup_codes_line"),
+      instagram_warranty_line: bodyOf("instagram_warranty_line"),
+    },
+    guaranteeDays: (store.data as { guarantee_days: number }).guarantee_days,
+  };
 }
 
 export function promptValuesOf(items: readonly DeliveryItem[]): PaymentPromptValues {
@@ -67,7 +96,7 @@ function loginOf(item: DeliveryItem, masked: boolean): DeliveryLoginValues {
 }
 
 /** Texto "Conta entregue" da aba Automação para uma conta. `masked` troca as senhas para o registro. */
-export function deliveryText(body: string, item: DeliveryItem, masked: boolean): string {
+export function deliveryText(template: DeliveryTemplate, item: DeliveryItem, masked: boolean): string {
   const values = {
     nome: firstName(item.customer_name),
     pedido: item.code,
@@ -75,8 +104,9 @@ export function deliveryText(body: string, item: DeliveryItem, masked: boolean):
     valor: formatBRL(item.total_cents),
     rede: PLATFORM_LABEL[item.account_platform] ?? item.account_platform,
     loja: STORE_NAME,
+    dias: String(template.guaranteeDays),
   };
-  return fillDeliveryTemplate(body, values, loginOf(item, masked));
+  return fillDeliveryTemplate(template.body, values, loginOf(item, masked), template.lines, item.account_platform);
 }
 
 /** Registro da aba Entrega automática: o acesso de cada conta, com a senha mascarada. */

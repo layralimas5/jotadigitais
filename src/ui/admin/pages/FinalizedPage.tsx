@@ -67,7 +67,7 @@ function SaleCard({ order, guaranteeDays, templates }: { order: Order; guarantee
             <dd className="mt-1 text-xs">
               <WhatsAppContactLink
                 phone={order.customer.whatsapp}
-                text={orderMessage(templates, order)}
+                text={orderMessage(templates, order, guaranteeDays)}
                 className="inline-flex items-center gap-1 text-emerald-300 hover:underline"
               >
                 <MessageCircle aria-hidden className="size-3.5" /> WhatsApp

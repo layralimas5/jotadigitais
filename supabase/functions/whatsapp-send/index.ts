@@ -113,10 +113,10 @@ const now = () => new Date().toISOString();
 /** Modo teste: registra o aviso de pagamento e, logo abaixo, o acesso de cada conta como sairia após o toque. */
 async function recordPaymentTest(admin: SupabaseClient, message: QueuedMessage, items: DeliveryItem[]) {
   await finish(admin, message.id, { status: "test", body: paymentPromptText(promptValuesOf(items)), sent_at: now() });
-  const body = await deliveryTemplate(admin);
+  const template = await deliveryTemplate(admin);
   await logDelivery(
     admin,
-    items.map((item) => ({ orderId: item.order_id, phone: message.to_phone, body: deliveryText(body, item, true), status: "test", error: null, waMessageId: null })),
+    items.map((item) => ({ orderId: item.order_id, phone: message.to_phone, body: deliveryText(template, item, true), status: "test", error: null, waMessageId: null })),
   );
 }
 
