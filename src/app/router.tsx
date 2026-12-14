@@ -73,6 +73,7 @@ const UserEditorPage = lazy(() => import("@/ui/admin/pages/UserEditorPage"));
 const SettingsPage = lazy(() => import("@/ui/admin/pages/SettingsPage"));
 const CustomersPage = lazy(() => import("@/ui/admin/pages/CustomersPage"));
 const StudentsAreaPage = lazy(() => import("@/ui/admin/pages/StudentsAreaPage"));
+const StudentPreviewRoot = lazy(() => import("@/ui/admin/students/StudentPreviewRoot"));
 const CustomerDetailPage = lazy(() => import("@/ui/admin/pages/CustomerDetailPage"));
 const CrmPage = lazy(() => import("@/ui/admin/pages/CrmPage"));
 const LeadEditorPage = lazy(() => import("@/ui/admin/pages/LeadEditorPage"));
@@ -165,6 +166,16 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
     children: [
       { path: "login", element: <LoginPage /> },
+      {
+        // "Ver como aluno" (só a desenvolvedora): tela cheia, fora do menu do painel.
+        path: "ver-aluno/:userId",
+        element: <StudentPreviewRoot />,
+        children: [
+          { index: true, element: <StudentHomePage /> },
+          { path: "aula/:id", element: <StudentLessonPage /> },
+          { path: "perfil", element: <StudentProfilePage /> },
+        ],
+      },
       {
         // "Ver como" de um afiliado: tela cheia, fora do menu do painel.
         path: "ver-afiliado/:id",

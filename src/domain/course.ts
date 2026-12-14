@@ -280,6 +280,136 @@ export function neighborLessonsOf(course: StudentCourse, lessonId: string): { pr
 }
 
 // ---------------------------------------------------------------------------
+// Montar o curso do aluno a partir das tabelas (modo demonstração e "Ver como aluno").
+// Mesmas regras das funções student_* do banco: quem muda uma, muda a outra.
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 86_400_000;
+/** O mural do aluno mostra os 30 recados mais importantes (fixados primeiro, depois os mais novos). */
+const MAX_STUDENT_ANNOUNCEMENTS = 30;
+
+const timeOf = (iso: string): number => new Date(iso).getTime();
+
+const byPosition = (a: { position: number; createdAt: string }, b: { position: number; createdAt: string }): number =>
+  a.position - b.position || timeOf(a.createdAt) - timeOf(b.createdAt);
+
+/** Tabelas do curso que montam a visão do aluno. */
+export interface StudentCourseSource {
+  modules: readonly CourseModule[];
+  lessons: readonly CourseLesson[];
+  materials: readonly CourseMaterial[];
+  announcements: readonly CourseAnnouncement[];
+  progress: readonly LessonProgress[];
+}
+
+/**
+ * Igual a `lesson_release_at`: numa data e/ou N dias depois da liberação do aluno (as duas juntas, vale a mais tarde).
+ * Nula = sem regra, já liberada.
+ */
+export function lessonReleaseAt(lesson: Pick<CourseLessonData, "releaseAt" | "releaseAfterDays">, grantedAt: string): string | null {
+  const times: number[] = [];
+  if (lesson.releaseAt) times.push(timeOf(lesson.releaseAt));
+  if (lesson.releaseAfterDays) times.push(timeOf(grantedAt) + lesson.releaseAfterDays * DAY_MS);
+  return times.length ? new Date(Math.max(...times)).toISOString() : null;
+}
+
+export const sortCourseAnnouncements = (announcements: readonly CourseAnnouncement[]): CourseAnnouncement[] =>
+  [...announcements].sort((a, b) => Number(b.pinned) - Number(a.pinned) || timeOf(b.createdAt) - timeOf(a.createdAt));
+
+/** Módulos visíveis em ordem, cada um com as aulas visíveis em ordem. */
+function visibleCourseOf(source: Pick<StudentCourseSource, "modules" | "lessons">): { module: CourseModule; lessons: CourseLesson[] }[] {
+  return source.modules
+    .filter((module) => !module.hidden)
+    .sort(byPosition)
+    .map((module) => ({ module, lessons: source.lessons.filter((lesson) => lesson.moduleId === module.id && !lesson.hidden).sort(byPosition) }));
+}
+
+/** Ficha do aluno como ele vê (igual a `student_me`). */
+export const studentMeOf = (student: Student, now: Date = new Date()): StudentMe => ({
+  name: student.name,
+  email: student.email,
+  whatsapp: student.whatsapp,
+  accessUntil: student.accessUntil,
+  grantedAt: student.grantedAt,
+  access: studentAccessOf(student, now),
+});
+
+/** Curso do jeito que este aluno vê (igual a `student_course`, sem registrar o último acesso). */
+export function studentCourseOf(source: StudentCourseSource, student: Pick<Student, "userId" | "grantedAt">): StudentCourse {
+  const progressByLesson = new Map(source.progress.filter((item) => item.userId === student.userId).map((item) => [item.lessonId, item]));
+  return {
+    modules: visibleCourseOf(source).map(({ module, lessons }) => ({
+      id: module.id,
+      title: module.title,
+      description: module.description,
+      lessons: lessons.map((lesson) => ({
+        id: lesson.id,
+        title: lesson.title,
+        description: lesson.description,
+        durationMinutes: lesson.durationMinutes,
+        releaseAt: lessonReleaseAt(lesson, student.grantedAt),
+        createdAt: lesson.createdAt,
+        completedAt: progressByLesson.get(lesson.id)?.completedAt ?? null,
+        lastViewedAt: progressByLesson.get(lesson.id)?.lastViewedAt ?? null,
+        materialCount: source.materials.filter((material) => material.lessonId === lesson.id).length,
+      })),
+    })),
+    announcements: sortCourseAnnouncements(source.announcements).slice(0, MAX_STUDENT_ANNOUNCEMENTS),
+  };
+}
+
+/** Aula aberta com os materiais ainda crus (cada adaptador resolve o link do arquivo). */
+export type StudentLessonDraft =
+  | Extract<StudentLesson, { locked: true }>
+  | (Omit<Extract<StudentLesson, { locked: false }>, "materials"> & { materials: CourseMaterial[] });
+
+/**
+ * Uma aula como este aluno vê (igual a `student_lesson`, sem registrar "parou aqui").
+ * Nula: a aula não existe para o aluno (apagada, escondida ou de módulo escondido).
+ */
+export function studentLessonOf(
+  source: StudentCourseSource,
+  student: Pick<Student, "userId" | "grantedAt">,
+  lessonId: string,
+  now: Date = new Date(),
+): StudentLessonDraft | null {
+  const lesson = visibleCourseOf(source)
+    .flatMap((entry) => entry.lessons)
+    .find((item) => item.id === lessonId);
+  if (!lesson) return null;
+  const releaseAt = lessonReleaseAt(lesson, student.grantedAt);
+  if (releaseAt && timeOf(releaseAt) > now.getTime()) return { id: lesson.id, locked: true, releaseAt };
+  const progress = source.progress.find((item) => item.userId === student.userId && item.lessonId === lesson.id);
+  return {
+    id: lesson.id,
+    locked: false,
+    moduleId: lesson.moduleId,
+    title: lesson.title,
+    description: lesson.description,
+    videoUrl: lesson.videoUrl,
+    durationMinutes: lesson.durationMinutes,
+    completedAt: progress?.completedAt ?? null,
+    materials: source.materials.filter((material) => material.lessonId === lesson.id).sort((a, b) => a.position - b.position),
+  };
+}
+
+/** Aulas de amostra (igual a `course_samples`): marcadas como amostra, visíveis e de módulo visível. */
+export function courseSamplesOf(source: Pick<StudentCourseSource, "modules" | "lessons">): CourseSample[] {
+  return visibleCourseOf(source).flatMap(({ module, lessons }) =>
+    lessons
+      .filter((lesson) => lesson.isSample)
+      .map((lesson) => ({
+        id: lesson.id,
+        moduleTitle: module.title,
+        title: lesson.title,
+        description: lesson.description,
+        videoUrl: lesson.videoUrl,
+        durationMinutes: lesson.durationMinutes,
+      })),
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Vídeo: link do Jota vira o endereço do player embutido
 // ---------------------------------------------------------------------------
 

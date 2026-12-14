@@ -1,3 +1,4 @@
+import { Eye } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo } from "@/ui/components/Logo";
 import { cn } from "@/ui/lib/cn";
@@ -78,4 +79,14 @@ export function ProgressBar({ percent, label, className }: { percent: number; la
 
 export function NewBadge() {
   return <span className="rounded-full bg-electric/15 px-2 py-0.5 text-[0.65rem] font-semibold tracking-wide text-electric uppercase">Nova</span>;
+}
+
+/** Aviso no lugar de uma ação do aluno quando a desenvolvedora está vendo como ele (nada é gravado). */
+export function PreviewHint({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 rounded-2xl border border-violet/40 bg-violet/10 px-4 py-3 text-sm text-fog">
+      <Eye aria-hidden className="mt-0.5 size-4 shrink-0 text-white" />
+      <span>{children}</span>
+    </p>
+  );
 }

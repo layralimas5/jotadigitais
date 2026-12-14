@@ -1,10 +1,13 @@
 // Testa a área do aluno (migration student_area) num Postgres em memória: quem lê e grava o quê,
-// aula trancada sem vídeo, acesso vencido ou bloqueado e progresso. Uso: npm run db:test:students
+// aula trancada sem vídeo, acesso vencido ou bloqueado e progresso. Também confere o "Ver como aluno": a desenvolvedora
+// lê as tabelas pelo painel e o domínio (src/domain/course.ts) monta a mesma visão que as funções student_* do banco.
+// Uso: npm run db:test:students (Node 22.18+ importa o TypeScript do domínio direto).
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { studentCourseOf, studentLessonOf, studentMeOf } from "../src/domain/course.ts";
 import { SUPABASE_STUBS } from "./db-test-env.mjs";
 
 const MIGRATIONS_DIR = join(fileURLToPath(new URL("..", import.meta.url)), "supabase", "migrations");
@@ -15,6 +18,8 @@ const EXPIRED_ID = "00000000-0000-0000-0000-00000000c004";
 const BLOCKED_ID = "00000000-0000-0000-0000-00000000c005";
 const STRANGER_ID = "00000000-0000-0000-0000-00000000b002";
 const ADMIN_SESSION = "00000000-0000-0000-0000-0000000005a1";
+const DEVELOPER_ID = "00000000-0000-0000-0000-00000000d001";
+const HELPER_ID = "00000000-0000-0000-0000-00000000d002";
 
 const db = new PGlite({ extensions: { pgcrypto } });
 let failures = 0;
@@ -49,6 +54,117 @@ async function rejects(fn, pattern) {
 }
 
 const one = async (role, userId, sql, params = []) => (await as(role, userId, () => db.query(sql, params))).rows[0];
+
+// ---------------------------------------------------------------------------
+// "Ver como aluno": leitura pelo painel + regras do domínio = o que o banco mostra ao aluno
+// ---------------------------------------------------------------------------
+
+const iso = (value) => (value === null || value === undefined ? null : new Date(value).toISOString());
+const timeOrNull = (value) => (value ? new Date(value).getTime() : null);
+
+/** As tabelas do curso como o painel lê (mesmos campos do adaptador Supabase). */
+async function previewSourceAs(userId, studentId) {
+  return as("authenticated", userId, async () => {
+    const modules = (await db.query(`select * from public.course_modules`)).rows.map((row) => ({
+      id: row.id, title: row.title, description: row.description, position: row.position, hidden: row.hidden, createdAt: iso(row.created_at),
+    }));
+    const lessons = (await db.query(`select * from public.course_lessons`)).rows.map((row) => ({
+      id: row.id, moduleId: row.module_id, title: row.title, description: row.description, videoUrl: row.video_url, durationMinutes: row.duration_minutes,
+      position: row.position, hidden: row.hidden, isSample: row.is_sample, releaseAt: iso(row.release_at), releaseAfterDays: row.release_after_days, createdAt: iso(row.created_at),
+    }));
+    const materials = (await db.query(`select * from public.course_materials`)).rows.map((row) => ({
+      id: row.id, lessonId: row.lesson_id, kind: row.kind, title: row.title, url: row.url, path: row.path, position: row.position,
+    }));
+    const announcements = (await db.query(`select * from public.course_announcements`)).rows.map((row) => ({
+      id: row.id, title: row.title, body: row.body, pinned: row.pinned, createdAt: iso(row.created_at),
+    }));
+    const progress = (await db.query(`select * from public.lesson_progress where user_id = $1`, [studentId])).rows.map((row) => ({
+      userId: row.user_id, lessonId: row.lesson_id, completedAt: iso(row.completed_at), lastViewedAt: iso(row.last_viewed_at),
+    }));
+    const students = (await db.query(`select * from public.students where user_id = $1`, [studentId])).rows.map((row) => ({
+      userId: row.user_id, name: row.name, email: row.email, whatsapp: row.whatsapp, status: row.status, accessUntil: iso(row.access_until),
+      grantedAt: iso(row.granted_at), source: row.source, note: row.note, lastSeenAt: iso(row.last_seen_at),
+    }));
+    return { source: { modules, lessons, materials, announcements, progress }, student: students[0] ?? null };
+  });
+}
+
+/** O que importa na tela, com as datas como instante (o banco e o JavaScript escrevem a data de jeitos diferentes). */
+const courseShape = (course) => ({
+  modules: course.modules.map((module) => ({
+    id: module.id,
+    title: module.title,
+    lessons: module.lessons.map((lesson) => ({
+      id: lesson.id,
+      title: lesson.title,
+      durationMinutes: lesson.durationMinutes,
+      releaseAt: timeOrNull(lesson.releaseAt),
+      createdAt: timeOrNull(lesson.createdAt),
+      completedAt: timeOrNull(lesson.completedAt),
+      lastViewedAt: timeOrNull(lesson.lastViewedAt),
+      materialCount: lesson.materialCount,
+    })),
+  })),
+  announcements: course.announcements.map((announcement) => announcement.id),
+});
+
+const lessonShape = (lesson) =>
+  lesson.locked
+    ? { id: lesson.id, locked: true, releaseAt: timeOrNull(lesson.releaseAt) }
+    : { id: lesson.id, locked: false, title: lesson.title, videoUrl: lesson.videoUrl, completedAt: timeOrNull(lesson.completedAt), materials: lesson.materials.map((material) => material.id) };
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+async function checkStudentPreview(openLesson, dripLesson, datedLesson, hiddenLesson) {
+  console.log("\nver como aluno (desenvolvedora)");
+  await db.exec(`
+    insert into auth.users (id, email) values ('${DEVELOPER_ID}', 'dev@exemplo.com'), ('${HELPER_ID}', 'ajudante@exemplo.com');
+    insert into public.admin_users (user_id, role) values ('${DEVELOPER_ID}', 'developer');
+    insert into public.admin_users (user_id, role, permissions) values ('${HELPER_ID}', 'helper', '{}');
+    insert into auth.sessions (id, user_id) values ('${DEVELOPER_ID}', '${DEVELOPER_ID}'), ('${HELPER_ID}', '${HELPER_ID}');
+  `);
+  await as("authenticated", STUDENT_ID, () => db.query(`select public.student_mark_lesson($1, true)`, [openLesson]));
+
+  const { source, student } = await previewSourceAs(DEVELOPER_ID, STUDENT_ID);
+  check(student !== null && source.lessons.length === 5 && source.progress.length === 1, "desenvolvedora lê curso, aluno e progresso dele pelo painel");
+  const preview = studentCourseOf(source, student);
+  const real = (await one("authenticated", STUDENT_ID, `select public.student_course() as c`)).c;
+  check(same(courseShape(preview), courseShape(real)), "Ver como aluno monta o mesmo curso que o banco mostra ao aluno (liberação, progresso, mural)");
+
+  for (const [lessonId, label] of [
+    [openLesson, "aula liberada"],
+    [dripLesson, "aula por dias"],
+    [datedLesson, "aula por data"],
+  ]) {
+    const mine = studentLessonOf(source, student, lessonId);
+    const theirs = (await one("authenticated", STUDENT_ID, `select public.student_lesson($1) as l`, [lessonId])).l;
+    check(same(lessonShape(mine), lessonShape(theirs)), `Ver como aluno: ${label} igual ao banco`);
+  }
+  check(studentLessonOf(source, student, hiddenLesson) === null, "Ver como aluno: aula escondida não existe para o aluno");
+
+  for (const id of [STUDENT_ID, EXPIRED_ID, BLOCKED_ID]) {
+    const view = await previewSourceAs(DEVELOPER_ID, id);
+    const real = (await one("authenticated", id, `select public.student_me() as me`)).me;
+    const mine = studentMeOf(view.student);
+    check(mine.access === real.access && mine.name === real.name && timeOrNull(mine.accessUntil) === timeOrNull(real.accessUntil), `Ver como aluno: ficha e situação iguais ao banco (${real.access})`);
+  }
+
+  console.log("\nver como aluno: quem não pode");
+  const helperView = await previewSourceAs(HELPER_ID, STUDENT_ID);
+  check(helperView.student === null && helperView.source.progress.length === 0 && helperView.source.lessons.length === 0, "ajudante não lê aluno, aulas nem progresso");
+  const strangerView = await previewSourceAs(STRANGER_ID, STUDENT_ID);
+  check(strangerView.student === null && strangerView.source.progress.length === 0, "logado comum não lê aluno nem progresso");
+  const otherStudent = await previewSourceAs(EXPIRED_ID, STUDENT_ID);
+  check(otherStudent.student === null && otherStudent.source.progress.length === 0, "um aluno não lê a ficha nem o progresso de outro");
+  check(
+    await rejects(() => as("anon", null, () => db.query(`select user_id from public.lesson_progress`)), /permission denied/),
+    "visitante não lê progresso",
+  );
+  check(
+    await rejects(() => as("anon", null, () => db.query(`select user_id from public.students`)), /permission denied/),
+    "visitante não lê alunos",
+  );
+}
 
 async function main() {
   await db.exec(SUPABASE_STUBS);
@@ -172,6 +288,8 @@ async function main() {
   check(adminProgress.rows.length === 1, "admin vê o progresso dos alunos");
   const seen = await as("authenticated", ADMIN_ID, () => db.query(`select last_seen_at from public.students where user_id = $1`, [STUDENT_ID]));
   check(seen.rows[0].last_seen_at !== null, "último acesso do aluno fica registrado");
+
+  await checkStudentPreview(openLesson, dripLesson, datedLesson, hiddenLesson);
 
   console.log("\npainel mexe no aluno");
   const extended = await as("authenticated", ADMIN_ID, () => db.query(`update public.students set access_until = null where user_id = $1 returning user_id`, [EXPIRED_ID]));
