@@ -12,6 +12,10 @@ import type { MessageOption } from "./use-delivery-messages";
 
 const VARIABLES = MESSAGE_TEMPLATE_INFO.order_delivered.variables;
 
+/** Os códigos reserva só existem no Instagram: a mensagem de outro tipo não mostra o atalho. Sem tipo vale para qualquer conta. */
+const variablesFor = (kind: DescriptionKind | null) =>
+  VARIABLES.filter((variable) => variable !== "codigos_reserva" || kind === null || kind.startsWith("instagram"));
+
 interface MessageEditorProps {
   /** Mensagem que está sendo editada: a padrão ou uma salva. */
   base: MessageOption;
@@ -72,7 +76,7 @@ export function MessageEditor(props: MessageEditorProps) {
       />
       <div id={`${id}-vars`} className="flex flex-wrap items-center gap-1.5 text-xs text-mist">
         <span>Inserir:</span>
-        {VARIABLES.map((variable) => (
+        {variablesFor(kind).map((variable) => (
           <button
             key={variable}
             type="button"

@@ -119,7 +119,7 @@ export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
     "*Usuário do perfil:* {usuario}",
     "*Senha do perfil:* {senha_perfil}",
     "",
-    "Assim que entrar, troque a senha e o e-mail para os seus. Qualquer dúvida na troca de nome, @ ou foto, me chama aqui.",
+    "Durante os {dias} dias de garantia, não altere nada na conta (e-mail, senha, foto, nome ou @). Depois disso, pode mudar tudo. Qualquer dúvida, me chama aqui.",
   ].join("\n"),
   crm_follow_up: "Oi, {nome}! Aqui é da {loja}. Passando para saber se você ainda procura uma conta. Chegaram opções novas.",
   customer_hello: "Olá, {nome}! Aqui é da {loja}.",

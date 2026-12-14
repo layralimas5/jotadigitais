@@ -734,7 +734,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         "Troca livre de nome, @ e foto",
         "Login e senha entregues pelo WhatsApp",
       ],
-      instagram: ["Troca livre de nome, @ e foto", "Login e senha entregues pelo WhatsApp", "E-mail da conta trocado para o seu"],
+      instagram: ["Troca livre de nome, @ e foto", "Login e senha entregues pelo WhatsApp", "Receba o e-mail vinculado à conta ou altere para outro e-mail de sua titularidade"],
       youtube: ["Acesso de proprietário ao canal", "Troca livre de nome, @ e foto", "Login e senha entregues pelo WhatsApp"],
       facebook: ["Troca livre de nome, @ e foto", "Login e senha entregues pelo WhatsApp"],
     },
