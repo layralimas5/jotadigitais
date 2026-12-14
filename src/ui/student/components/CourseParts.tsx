@@ -10,7 +10,7 @@ import {
 } from "@/domain/course";
 import { cn } from "@/ui/lib/cn";
 import { formatDay, formatDuration, formatShortDay } from "../format";
-import { lessonPath } from "../session";
+import { useStudentPaths } from "../session";
 import { NewBadge, ProgressBar } from "./StudentUi";
 
 function LessonMeta({ lesson }: { lesson: StudentLessonSummary }) {
@@ -33,6 +33,7 @@ function LessonMeta({ lesson }: { lesson: StudentLessonSummary }) {
 
 /** Uma aula na lista: concluída, nova, trancada (com a data) ou para assistir. */
 export function LessonItem({ lesson, context }: { lesson: StudentLessonSummary; context?: string }) {
+  const paths = useStudentPaths();
   const released = isLessonReleased(lesson);
   const icon = !released ? (
     <Lock aria-hidden className="size-5 text-mist" />
@@ -66,7 +67,7 @@ export function LessonItem({ lesson, context }: { lesson: StudentLessonSummary; 
   return (
     <li>
       <Link
-        to={lessonPath(lesson.id)}
+        to={paths.lesson(lesson.id)}
         className="group flex items-start gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-electric"
       >
         {body}
@@ -110,9 +111,10 @@ export function ModuleCard({ module, index }: { module: StudentModule; index: nu
 
 /** "Continuar de onde parou": a aula para abrir agora. */
 export function ContinueCard({ lesson, moduleTitle, started }: { lesson: StudentLessonSummary; moduleTitle: string; started: boolean }) {
+  const paths = useStudentPaths();
   return (
     <Link
-      to={lessonPath(lesson.id)}
+      to={paths.lesson(lesson.id)}
       className="group flex items-center gap-4 rounded-3xl border border-electric/30 bg-gradient-to-br from-electric/[0.14] to-electric/[0.03] p-5 transition-colors hover:border-electric/60 focus-visible:outline-2 focus-visible:outline-electric"
     >
       <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-electric text-ink">

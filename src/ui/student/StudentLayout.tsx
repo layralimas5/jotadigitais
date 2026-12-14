@@ -1,5 +1,5 @@
-import { GraduationCap, House, LogOut, MessageCircle, ShieldAlert, TimerOff, UserRound } from "lucide-react";
-import { Suspense } from "react";
+import { ArrowLeft, Eye, GraduationCap, House, LogOut, MessageCircle, ShieldAlert, TimerOff, UserRound } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import type { StudentAccess } from "@/domain/course";
 import { Button } from "@/ui/components/Button";
@@ -9,7 +9,7 @@ import { cn } from "@/ui/lib/cn";
 import { CenteredCard, StudentSpinner } from "./components/StudentUi";
 import { formatDay } from "./format";
 import { useCourseSettings, useStudentAppHead } from "./hooks";
-import { STUDENT_BASE_PATH, STUDENT_LOGIN_PATH, StudentSessionProvider, useStudentSession } from "./session";
+import { STUDENT_LOGIN_PATH, StudentSessionProvider, useStudentPaths, useStudentSession, type StudentPreview } from "./session";
 
 /** Raiz de /aluno: sessão própria do aluno, separada do painel da loja e do painel do afiliado. Vira app no celular. */
 export function StudentRoot() {
@@ -41,7 +41,8 @@ function ContactStore() {
   );
 }
 
-function AccessProblem({ access, accessUntil, onSignOut }: { access: Exclude<StudentAccess, "active">; accessUntil: string | null; onSignOut: () => void }) {
+/** Sem `onSignOut` (visualização pela desenvolvedora), a tela fica sem o botão de sair. */
+function AccessProblem({ access, accessUntil, onSignOut }: { access: Exclude<StudentAccess, "active">; accessUntil: string | null; onSignOut?: () => void }) {
   const blocked = access === "blocked";
   return (
     <CenteredCard
@@ -55,9 +56,11 @@ function AccessProblem({ access, accessUntil, onSignOut }: { access: Exclude<Stu
       </p>
       <div className="flex flex-col items-center gap-2">
         <ContactStore />
-        <Button variant="ghost" onClick={onSignOut}>
-          Sair
-        </Button>
+        {onSignOut && (
+          <Button variant="ghost" onClick={onSignOut}>
+            Sair
+          </Button>
+        )}
       </div>
     </CenteredCard>
   );
@@ -69,12 +72,13 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "bg-white/[0.08] text-white" : "text-mist hover:text-white",
   );
 
-function StudentHeader({ onSignOut }: { onSignOut: () => void }) {
+function StudentHeader({ onSignOut }: { onSignOut?: () => void }) {
   const settings = useCourseSettings();
+  const paths = useStudentPaths();
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-black/85 backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
-        <Link to={STUDENT_BASE_PATH} aria-label={`${settings.title}, início`} className="flex min-w-0 items-center gap-2.5 rounded-md">
+        <Link to={paths.home} aria-label={`${settings.title}, início`} className="flex min-w-0 items-center gap-2.5 rounded-md">
           <Logo />
           <span className="flex min-w-0 items-center gap-1.5 font-display text-[0.68rem] font-semibold tracking-[0.12em] text-mist uppercase max-[340px]:hidden">
             <GraduationCap aria-hidden className="size-3.5 shrink-0 text-electric" />
@@ -82,30 +86,76 @@ function StudentHeader({ onSignOut }: { onSignOut: () => void }) {
           </span>
         </Link>
         <nav aria-label="Área do aluno" className="flex shrink-0 items-center gap-0.5">
-          <NavLink to={STUDENT_BASE_PATH} end className={navLinkClass}>
+          <NavLink to={paths.home} end className={navLinkClass}>
             <House aria-hidden className="size-4" /> <span className="max-sm:sr-only">Início</span>
           </NavLink>
-          <NavLink to={`${STUDENT_BASE_PATH}/perfil`} className={navLinkClass}>
+          <NavLink to={paths.profile} className={navLinkClass}>
             <UserRound aria-hidden className="size-4" /> <span className="max-sm:sr-only">Perfil</span>
           </NavLink>
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-mist sm:px-3 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-electric"
-          >
-            <LogOut aria-hidden className="size-4" /> <span className="max-sm:sr-only">Sair</span>
-          </button>
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-mist sm:px-3 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-electric"
+            >
+              <LogOut aria-hidden className="size-4" /> <span className="max-sm:sr-only">Sair</span>
+            </button>
+          )}
         </nav>
       </div>
     </header>
   );
 }
 
+/** Faixa da visualização pela desenvolvedora: de quem é a área, que nada é salvo e o caminho de volta. */
+function PreviewBar({ name, backPath }: { name: string | null; backPath: string }) {
+  return (
+    <div role="status" className="bg-violet text-white">
+      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm sm:px-6">
+        <span className="flex min-w-0 items-center gap-2">
+          <Eye aria-hidden className="size-4 shrink-0" />
+          <span className="min-w-0">
+            Vendo como <strong>{name ?? "aluno"}</strong> — só leitura, dados pessoais mascarados.
+          </span>
+        </span>
+        <Link
+          to={backPath}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-medium hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <ArrowLeft aria-hidden className="size-4" /> Voltar aos alunos
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Na visualização, a faixa fica em cima de qualquer tela (inclusive a de acesso vencido ou bloqueado). */
+function WithPreviewBar({ preview, name, children }: { preview: StudentPreview | null; name: string | null; children: ReactNode }) {
+  if (!preview) return children;
+  return (
+    <>
+      <PreviewBar name={name} backPath={preview.backPath} />
+      {children}
+    </>
+  );
+}
+
 /** Telas do aluno logado e com acesso valendo. Os outros casos ganham uma tela clara do que fazer. */
 export function StudentProtected() {
-  const { state, refresh, signOut } = useStudentSession();
+  const { state, preview } = useStudentSession();
+  const name = state.status === "signed-in" ? (state.me?.name ?? null) : null;
+  return (
+    <WithPreviewBar preview={preview} name={name}>
+      <StudentGate />
+    </WithPreviewBar>
+  );
+}
+
+function StudentGate() {
+  const { state, refresh, signOut, preview } = useStudentSession();
   const location = useLocation();
-  const leave = () => void signOut();
+  // Na visualização não existe sair: a volta é pela faixa.
+  const leave = preview ? undefined : () => void signOut();
 
   if (state.status === "loading") return <StudentSpinner label="Abrindo a área do aluno" />;
   if (state.status === "error") {
@@ -116,16 +166,27 @@ export function StudentProtected() {
       </CenteredCard>
     );
   }
-  if (state.status === "signed-out") return <Navigate to={STUDENT_LOGIN_PATH} replace state={{ from: location.pathname }} />;
+  if (state.status === "signed-out") {
+    if (preview) {
+      return (
+        <CenteredCard title="Aluno não encontrado">
+          <p>Esse aluno não está mais na lista. Volte aos alunos e atualize a lista.</p>
+        </CenteredCard>
+      );
+    }
+    return <Navigate to={STUDENT_LOGIN_PATH} replace state={{ from: location.pathname }} />;
+  }
   if (!state.me) {
     return (
       <CenteredCard title="Este login não é de aluno">
         <p>O e-mail {state.email} não tem acesso à área do aluno. Se você comprou, fale com a loja para liberar.</p>
         <div className="flex flex-col items-center gap-2">
           <ContactStore />
-          <Button variant="ghost" onClick={leave}>
-            Sair
-          </Button>
+          {leave && (
+            <Button variant="ghost" onClick={leave}>
+              Sair
+            </Button>
+          )}
         </div>
       </CenteredCard>
     );

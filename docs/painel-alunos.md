@@ -39,7 +39,24 @@ afiliado, por exemplo), ele entra com a senha que já usa. E-mail da equipe da l
 - PDFs ficam no bucket privado `course-materials`; o aluno com acesso abre por link assinado de 1 hora.
 - Só a Edge Function cria aluno. O painel muda nome, WhatsApp, anotação, situação e prazo, nunca a data de
   liberação (é dela que contam as aulas "N dias depois").
-- Testes: `npm run db:test:students` (45 verificações em PGlite).
+- Testes: `npm run db:test:students` (58 verificações em PGlite, inclusive o "Ver como aluno" igual ao banco).
+
+### Ver como aluno (só a desenvolvedora)
+
+Em **Alunos**, a janela de cada aluno tem o botão **Ver como aluno** (`/admin/ver-aluno/:userId`), visível só no
+painel da desenvolvedora (o do Jota não muda, nem quando ela está "vendo como o Jota"). Abre a área do aluno como ele
+vê: boas-vindas, módulos e aulas com a mesma liberação (data, dias depois da liberação dele, escondidas, acesso
+vencido ou bloqueado), o progresso dele, a aula com vídeo e materiais e o perfil. Faixa no topo "Vendo como … — só
+leitura" com a volta para Alunos.
+
+- **Só leitura:** nada grava em nome do aluno. Marcar aula, trocar senha e sair ficam no lugar de um aviso; abrir
+  uma aula não registra "parou aqui" nem último acesso. A porta (`PreviewStudentPortalService`) recusa qualquer
+  gravação.
+- **Dados mascarados** como no Ver como do afiliado: e-mail e WhatsApp parciais; o nome aparece.
+- **Sem migration:** a desenvolvedora já lê curso, alunos, progresso e PDFs pelas políticas do painel (`is_admin`).
+  A visão do aluno é montada no navegador pelas regras de `src/domain/course.ts` (`studentCourseOf`,
+  `studentLessonOf`, `lessonReleaseAt`), as mesmas do modo demonstração; o teste do banco confere que elas dão o
+  mesmo resultado que `student_course`, `student_lesson` e `student_me`. Mudou uma regra no SQL, muda no domínio.
 
 ### Limites conhecidos
 

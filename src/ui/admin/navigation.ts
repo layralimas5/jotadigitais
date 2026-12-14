@@ -58,6 +58,8 @@ export const SUPPORT_PATH = "/admin/suporte";
 export const CHAT_PATH = "/admin/chat";
 export const WHATSAPP_PATH = "/admin/whatsapp";
 export const STUDENTS_PATH = "/admin/alunos";
+/** "Ver como aluno" (só a desenvolvedora): a área do aluno como esse aluno vê, só leitura. */
+export const studentPreviewPath = (userId: string) => `/admin/ver-aluno/${userId}`;
 
 const EVERYONE: readonly AdminRole[] = ["admin", "developer"];
 /** Telas pessoais (perfil, senha): todo mundo que entra, inclusive o ajudante. */

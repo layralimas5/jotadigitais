@@ -1,7 +1,11 @@
 import type { CourseAdminRepository, StudentAuthState, StudentPortalService } from "@/application/course-ports";
 import {
+  courseSamplesOf,
   DEFAULT_COURSE_SETTINGS,
   studentAccessOf,
+  studentCourseOf,
+  studentLessonOf,
+  studentMeOf,
   type CourseAnnouncement,
   type CourseAnnouncementData,
   type CourseLesson,
@@ -110,13 +114,6 @@ function temporaryPassword(): string {
   const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
   return `${Array.from(crypto.getRandomValues(new Uint32Array(10)), (value) => chars[value % chars.length]).join("")}7a`;
 }
-
-const releaseAtFor = (lesson: CourseLesson, grantedAt: string): string | null => {
-  const dates = [lesson.releaseAt, lesson.releaseAfterDays ? new Date(new Date(grantedAt).getTime() + lesson.releaseAfterDays * DAY_MS).toISOString() : null].filter(
-    (value): value is string => value !== null,
-  );
-  return dates.length ? dates.sort().at(-1)! : null;
-};
 
 export class DemoCourseAdminRepository implements CourseAdminRepository {
   /** PDFs só desta aba: arquivo não cabe no localStorage. */
@@ -379,18 +376,7 @@ export class DemoStudentPortalService implements StudentPortalService {
   }
 
   async samples(): Promise<CourseSample[]> {
-    const course = this.state();
-    const visibleModules = new Map(course.modules.filter((module) => !module.hidden).map((module) => [module.id, module]));
-    return course.lessons
-      .filter((lesson) => lesson.isSample && !lesson.hidden && visibleModules.has(lesson.moduleId))
-      .map((lesson) => ({
-        id: lesson.id,
-        moduleTitle: visibleModules.get(lesson.moduleId)?.title ?? "",
-        title: lesson.title,
-        description: lesson.description,
-        videoUrl: lesson.videoUrl,
-        durationMinutes: lesson.durationMinutes,
-      }));
+    return courseSamplesOf(this.state());
   }
 
   async getAuthState(): Promise<StudentAuthState> {
@@ -432,15 +418,7 @@ export class DemoStudentPortalService implements StudentPortalService {
 
   async loadMe(): Promise<StudentMe | null> {
     const student = this.signedIn();
-    if (!student) return null;
-    return {
-      name: student.name,
-      email: student.email,
-      whatsapp: student.whatsapp,
-      accessUntil: student.accessUntil,
-      grantedAt: student.grantedAt,
-      access: studentAccessOf(student),
-    };
+    return student ? studentMeOf(student) : null;
   }
 
   course(): Promise<StudentCourse> {
@@ -450,13 +428,11 @@ export class DemoStudentPortalService implements StudentPortalService {
   async lesson(id: string): Promise<StudentLesson> {
     await simulateLatency();
     const student = this.activeStudent();
-    const course = this.state();
-    const lesson = course.lessons.find((item) => item.id === id && !item.hidden && !course.modules.find((module) => module.id === item.moduleId)?.hidden);
+    const lesson = studentLessonOf(this.state(), student, id);
     if (!lesson) throw new Error("Essa aula não existe mais.");
-    const releaseAt = releaseAtFor(lesson, student.grantedAt);
-    if (releaseAt && releaseAt > new Date().toISOString()) return { id, locked: true, releaseAt };
+    if (lesson.locked) return lesson;
     const now = new Date().toISOString();
-    const progress = this.db.write((state) => {
+    const completedAt = this.db.write((state) => {
       const current = courseOf(state);
       let item = current.progress.find((entry) => entry.userId === student.userId && entry.lessonId === id);
       if (!item) {
@@ -466,21 +442,11 @@ export class DemoStudentPortalService implements StudentPortalService {
       item.lastViewedAt = now;
       const me = current.students.find((entry) => entry.userId === student.userId);
       if (me) me.lastSeenAt = now;
-      return { ...item };
+      return item.completedAt;
     });
-    return {
-      id,
-      locked: false,
-      moduleId: lesson.moduleId,
-      title: lesson.title,
-      description: lesson.description,
-      videoUrl: lesson.videoUrl,
-      durationMinutes: lesson.durationMinutes,
-      completedAt: progress.completedAt,
-      materials: course.materials
-        .filter((material) => material.lessonId === id && material.url)
-        .map((material) => ({ id: material.id, kind: material.kind, title: material.title, url: material.url ?? "" })),
-    };
+    // PDF enviado no modo demonstração fica só na aba do painel: aqui entram só os links.
+    const materials = lesson.materials.flatMap((material) => (material.url ? [{ id: material.id, kind: material.kind, title: material.title, url: material.url }] : []));
+    return { ...lesson, completedAt, materials };
   }
 
   async markLesson(id: string, completed: boolean): Promise<string | null> {
@@ -505,31 +471,6 @@ export class DemoStudentPortalService implements StudentPortalService {
       if (me) me.lastSeenAt = new Date().toISOString();
       return structuredClone(current);
     });
-    const progressOf = (lessonId: string) => course.progress.find((item) => item.userId === student.userId && item.lessonId === lessonId);
-    return {
-      modules: course.modules
-        .filter((module) => !module.hidden)
-        .sort((a, b) => a.position - b.position)
-        .map((module) => ({
-          id: module.id,
-          title: module.title,
-          description: module.description,
-          lessons: course.lessons
-            .filter((lesson) => lesson.moduleId === module.id && !lesson.hidden)
-            .sort((a, b) => a.position - b.position)
-            .map((lesson) => ({
-              id: lesson.id,
-              title: lesson.title,
-              description: lesson.description,
-              durationMinutes: lesson.durationMinutes,
-              releaseAt: releaseAtFor(lesson, student.grantedAt),
-              createdAt: lesson.createdAt,
-              completedAt: progressOf(lesson.id)?.completedAt ?? null,
-              lastViewedAt: progressOf(lesson.id)?.lastViewedAt ?? null,
-              materialCount: course.materials.filter((material) => material.lessonId === lesson.id).length,
-            })),
-        })),
-      announcements: [...course.announcements].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt)),
-    };
+    return studentCourseOf(course, student);
   }
 }

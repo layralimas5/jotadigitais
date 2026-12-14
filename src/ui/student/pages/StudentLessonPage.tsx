@@ -6,17 +6,18 @@ import { Button, ButtonLink } from "@/ui/components/Button";
 import { ErrorState } from "@/ui/components/StateViews";
 import { useDocumentMeta } from "@/ui/hooks/useDocumentMeta";
 import { cn } from "@/ui/lib/cn";
-import { FormAlert, StudentSpinner } from "../components/StudentUi";
+import { FormAlert, PreviewHint, StudentSpinner } from "../components/StudentUi";
 import { VideoPlayer } from "../components/VideoPlayer";
 import { formatDay, formatDuration } from "../format";
 import { useStudentAction, useStudentCourse, useStudentLesson } from "../hooks";
-import { lessonPath, STUDENT_BASE_PATH, useStudentPortal } from "../session";
+import { useStudentPaths, useStudentPortal, useStudentPreview } from "../session";
 
 type OpenLesson = Extract<StudentLesson, { locked: false }>;
 
 function BackToCourse() {
+  const paths = useStudentPaths();
   return (
-    <Link to={STUDENT_BASE_PATH} className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-mist hover:text-white focus-visible:outline-2 focus-visible:outline-electric">
+    <Link to={paths.home} className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-mist hover:text-white focus-visible:outline-2 focus-visible:outline-electric">
       <ArrowLeft aria-hidden className="size-4" /> Voltar para as aulas
     </Link>
   );
@@ -50,6 +51,21 @@ function MaterialList({ materials }: { materials: readonly StudentMaterial[] }) 
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Na visualização: mostra se o aluno já assistiu, sem botão que grave em nome dele. */
+function CompletionPreview({ completedAt }: { completedAt: string | null }) {
+  return (
+    <div className="space-y-2">
+      <Button variant={completedAt ? "secondary" : "primary"} size="lg" className="w-full sm:w-auto" disabled aria-describedby="completion-preview-hint">
+        {completedAt ? <CheckCircle2 aria-hidden className="size-5 text-emerald-400" /> : <Circle aria-hidden className="size-5" />}
+        {completedAt ? "Assistida" : "Marcar como assistida"}
+      </Button>
+      <div id="completion-preview-hint">
+        <PreviewHint>Só leitura: marcar a aula como assistida fica com o aluno.</PreviewHint>
+      </div>
+    </div>
   );
 }
 
@@ -87,6 +103,7 @@ function CompletionToggle({ lesson, onChanged }: { lesson: OpenLesson; onChanged
 }
 
 function NeighborLink({ lesson, direction }: { lesson: StudentLessonSummary | null; direction: "previous" | "next" }) {
+  const paths = useStudentPaths();
   const previous = direction === "previous";
   const Icon = previous ? ChevronLeft : ChevronRight;
   const label = previous ? "Aula anterior" : "Próxima aula";
@@ -105,7 +122,7 @@ function NeighborLink({ lesson, direction }: { lesson: StudentLessonSummary | nu
   }
   return (
     <Link
-      to={lessonPath(lesson.id)}
+      to={paths.lesson(lesson.id)}
       className={cn(base, "border-line bg-surface/60 transition-colors hover:border-white/20 focus-visible:outline-2 focus-visible:outline-electric", !previous && "flex-row-reverse text-right")}
     >
       <Icon aria-hidden className="size-5 shrink-0 text-electric" />
@@ -129,6 +146,7 @@ function LessonNavigation({ course, lessonId }: { course: StudentCourse; lessonI
 }
 
 function LockedLesson({ releaseAt }: { releaseAt: string }) {
+  const paths = useStudentPaths();
   return (
     <div className="space-y-5">
       <BackToCourse />
@@ -136,7 +154,7 @@ function LockedLesson({ releaseAt }: { releaseAt: string }) {
         <Lock aria-hidden className="mx-auto size-8 text-mist" />
         <h1 className="mt-4 font-display text-xl font-semibold text-white">Esta aula ainda não foi liberada</h1>
         <p className="mt-2 text-sm text-mist">Ela libera em {formatDay(releaseAt)}. Enquanto isso, siga com as outras aulas.</p>
-        <ButtonLink to={STUDENT_BASE_PATH} variant="secondary" className="mt-6">
+        <ButtonLink to={paths.home} variant="secondary" className="mt-6">
           Ver as aulas liberadas
         </ButtonLink>
       </section>
@@ -146,6 +164,7 @@ function LockedLesson({ releaseAt }: { releaseAt: string }) {
 
 function LessonView({ lesson, course, onChanged }: { lesson: OpenLesson; course: StudentCourse | null; onChanged: () => void }) {
   useDocumentMeta(lesson.title);
+  const preview = useStudentPreview();
   const module = course?.modules.find((item) => item.id === lesson.moduleId);
   return (
     <article className="space-y-6">
@@ -160,7 +179,7 @@ function LessonView({ lesson, course, onChanged }: { lesson: OpenLesson; course:
           </p>
         )}
       </header>
-      <CompletionToggle key={lesson.id} lesson={lesson} onChanged={onChanged} />
+      {preview ? <CompletionPreview completedAt={lesson.completedAt} /> : <CompletionToggle key={lesson.id} lesson={lesson} onChanged={onChanged} />}
       {lesson.description && <p className="text-[0.95rem] leading-relaxed break-words whitespace-pre-wrap text-fog">{lesson.description}</p>}
       <MaterialList materials={lesson.materials} />
       {course && <LessonNavigation course={course} lessonId={lesson.id} />}

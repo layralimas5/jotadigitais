@@ -13,9 +13,17 @@ export type StudentSessionState =
   /** `me` nulo: o login existe, mas não é de aluno (ex.: alguém da equipe ou um afiliado). */
   | { status: "signed-in"; email: string; me: StudentMe | null };
 
+/** "Ver como aluno" pela desenvolvedora: as telas do aluno, só leitura, com o caminho de volta para o painel. */
+export interface StudentPreview {
+  backPath: string;
+}
+
 interface StudentSessionValue {
   state: StudentSessionState;
   portal: StudentPortalService;
+  /** Onde as telas do aluno moram: /aluno, ou o endereço da visualização. */
+  basePath: string;
+  preview: StudentPreview | null;
   /** Busca de novo a ficha (depois de entrar ou trocar a senha). */
   refresh: () => void;
   signOut: () => Promise<void>;
@@ -29,7 +37,14 @@ async function loadState(portal: StudentPortalService): Promise<StudentSessionSt
   return { status: "signed-in", email: auth.email, me: await portal.loadMe() };
 }
 
-export function StudentSessionProvider({ children, portal = container.students }: { children: ReactNode; portal?: StudentPortalService }) {
+interface ProviderProps {
+  children: ReactNode;
+  portal?: StudentPortalService;
+  basePath?: string;
+  preview?: StudentPreview | null;
+}
+
+export function StudentSessionProvider({ children, portal = container.students, basePath = STUDENT_BASE_PATH, preview = null }: ProviderProps) {
   const [state, setState] = useState<StudentSessionState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -56,7 +71,7 @@ export function StudentSessionProvider({ children, portal = container.students }
     setState({ status: "signed-out" });
   }, [portal]);
 
-  const value = useMemo(() => ({ state, portal, refresh, signOut }), [state, portal, refresh, signOut]);
+  const value = useMemo(() => ({ state, portal, basePath, preview, refresh, signOut }), [state, portal, basePath, preview, refresh, signOut]);
   return <StudentSessionContext.Provider value={value}>{children}</StudentSessionContext.Provider>;
 }
 
@@ -75,4 +90,17 @@ export function useStudentMe(): StudentMe {
   return state.me;
 }
 
-export const lessonPath = (id: string) => `${STUDENT_BASE_PATH}/aula/${id}`;
+/** Visualização pela desenvolvedora (nulo na área do aluno de verdade). */
+export const useStudentPreview = (): StudentPreview | null => useStudentSession().preview;
+
+export interface StudentPaths {
+  home: string;
+  profile: string;
+  lesson: (id: string) => string;
+}
+
+/** Endereços das telas do aluno, dentro da área do aluno ou da visualização. */
+export function useStudentPaths(): StudentPaths {
+  const { basePath } = useStudentSession();
+  return useMemo(() => ({ home: basePath, profile: `${basePath}/perfil`, lesson: (id: string) => `${basePath}/aula/${id}` }), [basePath]);
+}

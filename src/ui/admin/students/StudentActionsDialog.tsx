@@ -1,4 +1,4 @@
-import { CalendarPlus, Infinity as InfinityIcon, KeyRound, Lock, LockOpen, Trash2 } from "lucide-react";
+import { CalendarPlus, Eye, Infinity as InfinityIcon, KeyRound, Lock, LockOpen, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   extendStudentAccess,
@@ -11,8 +11,9 @@ import {
 } from "@/application/course-use-cases";
 import { fieldErrorsOf } from "@/application/schemas";
 import { STUDENT_ACCESS_LABEL, studentAccessOf, type Student } from "@/domain/course";
-import { Button } from "@/ui/components/Button";
+import { Button, ButtonLink } from "@/ui/components/Button";
 import { TextField } from "@/ui/components/form/Fields";
+import { useViewRole } from "../admin-view";
 import { InlineError } from "../components/AdminUi";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { TextAreaField } from "../components/FormControls";
@@ -24,6 +25,7 @@ import { useToast } from "../toast";
 import type { IssuedCredentials } from "./CredentialsCard";
 import { Badge } from "./StudentsUi";
 import { ACCESS_TONE } from "./StudentCard";
+import { studentPreviewPath } from "../navigation";
 
 const EXTEND_OPTIONS = [30, 90, 365] as const;
 
@@ -43,6 +45,7 @@ export function StudentActionsDialog({ student, percent, readOnly, onClose, onCh
       {student && (
         <div className="space-y-6">
           <StudentSummary student={student} percent={percent} />
+          <ViewAsStudent student={student} />
           {!readOnly && (
             <>
               <AccessActions key={`access-${student.userId}`} student={student} onChanged={onChanged} onCredentials={onCredentials} onRemoved={onClose} />
@@ -52,6 +55,19 @@ export function StudentActionsDialog({ student, percent, readOnly, onClose, onCh
         </div>
       )}
     </Modal>
+  );
+}
+
+/** "Ver como aluno": só no painel da desenvolvedora (o do Jota não muda). */
+function ViewAsStudent({ student }: { student: Student }) {
+  if (useViewRole() !== "developer") return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border border-line bg-ink/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-xs text-mist">A área do aluno exatamente como {student.name.split(/\s+/)[0]} vê. Só leitura.</p>
+      <ButtonLink to={studentPreviewPath(student.userId)} variant="secondary" className="shrink-0">
+        <Eye aria-hidden className="size-4" /> Ver como aluno
+      </ButtonLink>
+    </div>
   );
 }
 
