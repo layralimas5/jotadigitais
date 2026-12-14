@@ -8,7 +8,7 @@ import { isAccountDevice, type AccountDevice } from "@/domain/account-device";
 import type { StockAlert } from "@/domain/stock-alert";
 import { hasDuplicateTier, sortPricingRules, type AccountPricingRule } from "@/domain/account-pricing";
 import { sameEmail, type AdminUser } from "@/domain/admin-user";
-import { groupCustomers, withoutHidden, type CustomerRecord, type CustomerSummary } from "@/domain/customer";
+import { groupCustomers, withLoyalty, withoutHidden, type CustomerRecord, type CustomerSummary } from "@/domain/customer";
 import type { Coupon } from "@/domain/coupon";
 import { sortCountries, type Country } from "@/domain/country";
 import type { DashboardSource } from "@/domain/dashboard";
@@ -316,13 +316,14 @@ export async function refundOrder(deps: AdminDeps, order: Order, raw: unknown): 
 }
 
 export async function listCustomers(deps: AdminDeps): Promise<CustomerSummary[]> {
-  const [orders, records, revenues, hidden] = await Promise.all([
+  const [orders, records, revenues, hidden, wallets] = await Promise.all([
     deps.orders.listAll(),
     deps.customers.listAll(),
     deps.revenues.listAll(),
     deps.customers.listHidden(),
+    deps.customers.listLoyaltyWallets(),
   ]);
-  return withoutHidden(groupCustomers(orders, records, revenues), hidden);
+  return withLoyalty(withoutHidden(groupCustomers(orders, records, revenues), hidden), wallets);
 }
 
 /** Só os cadastros feitos à mão, em ordem de nome (para escolher numa lista). */

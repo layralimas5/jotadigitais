@@ -8,6 +8,7 @@ import { ButtonLink } from "@/ui/components/Button";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
 import { cn } from "@/ui/lib/cn";
 import { Fab, LoadingBlock, PageHeader } from "../components/AdminUi";
+import { LoyaltyAmount } from "../components/CustomerLoyalty";
 import { DeleteDialog, MobileSelectAll, RowTrashButton, SelectAllCheckbox, SelectCheckbox, SelectionBar } from "../components/BulkSelection";
 import { FilterChips } from "../components/FilterChips";
 import { Pagination } from "../components/Pagination";
@@ -119,6 +120,7 @@ function CustomersTable({ customers, selection, onDelete }: ListProps) {
             <th scope="col" className="px-4 py-3 font-medium">Contato</th>
             <th scope="col" className="px-4 py-3 text-right font-medium">Compras</th>
             <th scope="col" className="px-4 py-3 text-right font-medium">Total gasto</th>
+            <th scope="col" className="px-4 py-3 text-right font-medium">Cashback</th>
             <th scope="col" className="px-4 py-3 text-right font-medium">Última compra</th>
             <th scope="col" className="px-4 py-3"><span className="sr-only">Ações</span></th>
           </tr>
@@ -146,6 +148,7 @@ function CustomersTable({ customers, selection, onDelete }: ListProps) {
                 {customer.openOrders > 0 && <span className="ml-1.5 text-xs text-pink">+{customer.openOrders} em aberto</span>}
               </td>
               <td className="px-4 py-3 text-right font-semibold text-white tabular-nums">{formatBRL(customer.totalSpent)}</td>
+              <td className="px-4 py-3 text-right"><LoyaltyAmount wallet={customer.loyalty} /></td>
               <td className="px-4 py-3 text-right text-fog">{customer.lastPurchaseAt ? formatDate(customer.lastPurchaseAt) : <span className="text-mist">Sem compras</span>}</td>
               <td className="py-3 pr-3">
                 <span className="flex justify-end">
@@ -183,6 +186,11 @@ function CustomersCards({ customers, selection }: ListProps) {
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
             <span className="text-fog">
               {purchasesLabel(customer)} · <span className="font-semibold text-white tabular-nums">{formatBRL(customer.totalSpent)}</span>
+              {customer.loyalty && customer.loyalty.available > 0 && (
+                <span className="block text-xs">
+                  Cashback: <LoyaltyAmount wallet={customer.loyalty} />
+                </span>
+              )}
             </span>
             <WhatsAppButton customer={customer} />
           </div>

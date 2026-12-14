@@ -29,6 +29,7 @@ import { ButtonLink, buttonClasses } from "@/ui/components/Button";
 import { PlatformGlyph } from "@/ui/components/PlatformGlyph";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
 import { LoadingBlock, PageHeader } from "../components/AdminUi";
+import { CustomerLoyaltyCard } from "../components/CustomerLoyalty";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
 import { useAdminQuery, useMessageTemplates } from "../hooks";
 import { formatDate, formatIsoDate } from "../lib/dates";
@@ -268,6 +269,8 @@ function CustomerProfile({ customer, partners }: { customer: CustomerSummary; pa
       </dl>
 
       <CustomerSheet customer={customer} partners={partners} />
+
+      {customer.origin === "site" && <CustomerLoyaltyCard name={customer.name} whatsapp={customer.whatsapp} wallet={customer.loyalty} />}
 
       {(customer.origin === "site" || customer.orders.length > 0) && (
         <HistorySection id="pedidos-title" title="Pedidos no site">

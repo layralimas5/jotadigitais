@@ -58,6 +58,7 @@ import {
 } from "@/domain/errors";
 import { MAX_CART_ITEMS, RESERVATION_HOLD_MINUTES, type Order, type OrderRefund, type OrderRefundResult, type OrderStatus } from "@/domain/order";
 import { BRAZIL_STATES, type CustomerRecord, type CustomerRecordData, type HiddenCustomer } from "@/domain/customer";
+import type { LoyaltyWallet } from "@/domain/loyalty";
 import {
   EXPENSE_CATEGORIES,
   EXPENSE_PAYMENT_METHODS,
@@ -716,6 +717,28 @@ function failOnCustomerWrite(error: PostgrestError, email: string | null): never
 
 const hiddenCustomerRowsSchema = z.array(z.object({ customer_key: z.string(), hidden_at: z.string() }));
 
+const loyaltyWalletRowsSchema = z.array(
+  z.object({
+    order_codes: z.array(z.string()),
+    available_cents: z.number().int(),
+    pending_cents: z.number().int(),
+    used_cents: z.number().int(),
+    expired_cents: z.number().int(),
+    next_release_at: z.string().nullable(),
+    next_expiry_at: z.string().nullable(),
+  }),
+);
+
+const toLoyaltyWallet = (row: z.infer<typeof loyaltyWalletRowsSchema>[number]): LoyaltyWallet => ({
+  orderCodes: row.order_codes,
+  available: row.available_cents,
+  pending: row.pending_cents,
+  used: row.used_cents,
+  expired: row.expired_cents,
+  nextReleaseAt: row.next_release_at,
+  nextExpiryAt: row.next_expiry_at,
+});
+
 export class SupabaseCustomerRepository implements AdminCustomerRepository {
   constructor(private readonly client: SupabaseClient) {}
 
@@ -765,6 +788,12 @@ export class SupabaseCustomerRepository implements AdminCustomerRepository {
     const rows = keys.map((key) => ({ customer_key: key }));
     const { error } = await this.client.from("hidden_customers").upsert(rows, { onConflict: "customer_key" });
     if (error) fail(error);
+  }
+
+  async listLoyaltyWallets(): Promise<LoyaltyWallet[]> {
+    const { data, error } = await this.client.rpc("list_loyalty_wallets");
+    if (error) fail(error);
+    return loyaltyWalletRowsSchema.parse(data).map(toLoyaltyWallet);
   }
 }
 

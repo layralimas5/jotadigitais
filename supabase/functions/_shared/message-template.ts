@@ -8,6 +8,7 @@ export const MESSAGE_TEMPLATE_KEYS = [
   "community_post",
   "device_line",
   "backup_codes_line",
+  "loyalty_credit",
 ] as const;
 
 export type MessageTemplateKey = (typeof MESSAGE_TEMPLATE_KEYS)[number];
@@ -29,6 +30,8 @@ export const TEMPLATE_VARIABLES = [
   "senha_perfil",
   "dispositivo",
   "codigos_reserva",
+  "saldo",
+  "validade",
 ] as const;
 
 export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
@@ -81,6 +84,11 @@ export const MESSAGE_TEMPLATE_INFO: Record<MessageTemplateKey, { title: string; 
     when: "Vai no fim do \"Conta entregue\" quando a conta tem códigos reserva na ficha. A explicação também aparece na ficha",
     variables: ["codigos_reserva"],
   },
+  loyalty_credit: {
+    title: "Cashback disponível",
+    when: "Avisar o cliente do saldo do cartão fidelidade (botão na aba Clientes)",
+    variables: ["nome", "saldo", "validade", "loja"],
+  },
 };
 
 export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
@@ -128,6 +136,8 @@ export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
     "*Códigos reserva:* {codigos_reserva}",
     "Servem para entrar no Instagram quando ele pede o código de segurança e você não consegue receber. Cada código funciona uma vez só.",
   ].join("\n"),
+  loyalty_credit:
+    "Oi, {nome}! Aqui é da {loja}. Você tem *{saldo}* de cashback para usar na próxima compra, válido até {validade}. É só finalizar o pedido com o mesmo CPF e WhatsApp que o desconto entra sozinho.",
 };
 
 export const MAX_TEMPLATE_LENGTH = 1000;
@@ -153,6 +163,8 @@ export const VARIABLE_LABEL: Record<TemplateVariable, string> = {
   senha_perfil: "Senha do perfil",
   dispositivo: "Aparelho da conta (iPhone ou Android)",
   codigos_reserva: "Códigos reserva do Instagram",
+  saldo: "Saldo de cashback disponível",
+  validade: "Data em que o saldo vence",
 };
 
 const LOGIN_VARIABLES = ["email", "senha", "usuario", "senha_perfil"] as const;

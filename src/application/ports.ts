@@ -8,6 +8,7 @@ import type { AccessProfileUpdate, AccessUser } from "@/domain/access-user";
 import type { AdminRole, AdminUser, AdminUserAccess, NewAdminUser, StaffPermission } from "@/domain/admin-user";
 import type { CalendarConnection, CalendarEvent, CalendarEventDraft, UpsertResult } from "@/domain/calendar";
 import type { CustomerRecord, CustomerRecordData, HiddenCustomer } from "@/domain/customer";
+import type { LoyaltyWallet } from "@/domain/loyalty";
 import type { LegalConsent } from "@/domain/legal/legal-document";
 import type { LegalPublishInput } from "@/domain/legal/legal-editing";
 import type { Expense, ExpenseData, Revenue, RevenueData } from "@/domain/finance";
@@ -410,6 +411,8 @@ export interface AdminCustomerRepository {
   listHidden(): Promise<HiddenCustomer[]>;
   /** Tira da lista (ou tira de novo, com a data de agora) os clientes destas chaves. */
   hide(keys: readonly string[]): Promise<void>;
+  /** Saldo de cashback (cartão fidelidade) de cada cliente que já tem algum, ligado pelos códigos dos pedidos. */
+  listLoyaltyWallets(): Promise<LoyaltyWallet[]>;
 }
 
 export interface AdminMessageTemplateRepository {
