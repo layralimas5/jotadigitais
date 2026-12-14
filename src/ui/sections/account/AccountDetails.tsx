@@ -5,6 +5,7 @@ import { catalogPathOf } from "@/domain/account-kind";
 import type { ReactNode } from "react";
 import type { Account } from "@/domain/account";
 import { useFillTokens, useSiteContent } from "@/ui/hooks/useSiteContent";
+import { useTagMessages } from "@/ui/hooks/useTagMessages";
 import { FAQ_TOPIC_LABEL, faqAnchorOf } from "@/domain/site-content";
 import { descriptionOf, includedOf, specsOf, statusItemsOf, statusTopicOf, type StatusItem, type StatusText } from "@/ui/lib/account-presenter";
 import { openFaqAnchor, useAccountFaqItems } from "@/ui/sections/home/Faq";
@@ -26,11 +27,12 @@ function DetailBlock({ id, title, titlePath, children }: { id: string; title: st
 
 export function AccountDescription({ account }: { account: Account }) {
   const { accountPage } = useSiteContent();
+  const tagMessages = useTagMessages();
   return (
     <DetailBlock id="sobre-title" title={accountPage.aboutTitle} titlePath="accountPage.aboutTitle">
       <div className="space-y-4 text-base leading-relaxed whitespace-pre-line text-fog">
-        {descriptionOf(account, accountPage.descriptionTemplates).map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
+        {descriptionOf(account, accountPage.descriptionTemplates, tagMessages).map((paragraph, index) => (
+          <p key={`${index}:${paragraph}`}>{paragraph}</p>
         ))}
         {account.niche && accountPage.nicheNote && (
           <p {...editable("accountPage.nicheNote")} className="text-mist">

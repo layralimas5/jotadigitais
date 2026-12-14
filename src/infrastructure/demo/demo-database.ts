@@ -57,6 +57,8 @@ export interface DemoState {
   siteContent?: unknown;
   /** Cor de fundo de cada tag, pela chave (ver domain/tag-color). */
   tagColors?: Record<string, string>;
+  /** Mensagem de cada tag na descrição da conta, pela mesma chave das cores. */
+  tagMessages?: Record<string, string>;
   /** Cada versão publicada dos Termos e da Política, como a tabela legal_documents. */
   legalDocuments?: DemoLegalDocumentRow[];
   leads?: Lead[];

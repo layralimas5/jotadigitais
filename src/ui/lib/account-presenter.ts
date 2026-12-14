@@ -22,6 +22,7 @@ import {
 import type { AccountKind } from "@/domain/account-kind";
 import { DEFAULT_COUNTRY } from "@/domain/country";
 import { MONETIZED_TAG_KEY, SHOP_TAG_KEY, customTagKey } from "@/domain/tag-color";
+import type { TagMessages } from "@/domain/tag-message";
 import { AUDIENCE_LABEL, PLATFORM_LABEL } from "@/domain/platform";
 import type { DistributivePick } from "@/shared/types";
 
@@ -430,12 +431,28 @@ export function automaticDescriptionOf(account: Account, templates: DescriptionT
   return template ? fillDescriptionTemplate(template, descriptionValuesOf(account)) : builtInDescriptionOf(account);
 }
 
-/** "Sobre esta conta" em parágrafos: o texto escrito no painel ou o automático. Linha em branco separa parágrafos. */
-export function descriptionOf(account: Account, templates: DescriptionTemplates): string[] {
-  return (account.description ?? automaticDescriptionOf(account, templates))
+const paragraphsOf = (text: string): string[] =>
+  text
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
+
+/** Mensagens das tags da conta (ficha da conta > Tags), na ordem das tags e com as variáveis preenchidas. */
+export function tagMessagesOf(account: Account, messages: TagMessages): string[] {
+  const keys = new Set(allBadges(account).flatMap((badge) => (badge.colorKey ? [badge.colorKey] : [])));
+  const values = descriptionValuesOf(account);
+  return [...keys].flatMap((key) => {
+    const message = messages[key]?.trim();
+    return message ? paragraphsOf(fillDescriptionTemplate(message, values)) : [];
+  });
+}
+
+/**
+ * "Sobre esta conta" em parágrafos: o texto escrito no painel ou o automático, seguido da mensagem de cada tag da
+ * conta que tiver uma. Linha em branco separa parágrafos.
+ */
+export function descriptionOf(account: Account, templates: DescriptionTemplates, messages: TagMessages = {}): string[] {
+  return [...paragraphsOf(account.description ?? automaticDescriptionOf(account, templates)), ...tagMessagesOf(account, messages)];
 }
 
 /** Itens que dependem dos dados da conta (monetização, Shop, conta profissional, página ou perfil): entram sozinhos. */

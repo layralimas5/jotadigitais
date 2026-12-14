@@ -79,6 +79,8 @@ import type { StudentPortalService } from "@/application/course-ports";
 import { SupabaseAccessRepository } from "@/infrastructure/supabase/supabase-access";
 import { SupabaseTagColorRepository } from "@/infrastructure/supabase/supabase-tag-colors";
 import { DemoTagColorRepository } from "@/infrastructure/demo/demo-tag-colors";
+import { SupabaseTagMessageRepository } from "@/infrastructure/supabase/supabase-tag-messages";
+import { DemoTagMessageRepository } from "@/infrastructure/demo/demo-tag-messages";
 import { DemoStockAlertRepository, DemoStockAlertService } from "@/infrastructure/demo/demo-stock-alerts";
 import { SupabaseStockAlertRepository, SupabaseStockAlertService } from "@/infrastructure/supabase/supabase-stock-alerts";
 import { DemoSiteFeedbackRepository, DemoSiteFeedbackService } from "@/infrastructure/demo/demo-site-feedback";
@@ -134,6 +136,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
   const legal = new SupabaseLegalDocumentRepository(client);
   const countries = new SupabaseCountryRepository(client);
   const tagColors = new SupabaseTagColorRepository(client);
+  const tagMessages = new SupabaseTagMessageRepository(client);
   return {
     mode: "supabase",
     store: {
@@ -143,6 +146,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       settings,
       siteContent,
       tagColors,
+      tagMessages,
       legal,
       payments: new SupabasePaymentGateway(client),
       privacy: new SupabasePrivacyService(client),
@@ -162,6 +166,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       features: new SupabaseStoreFeatureRepository(client),
       siteContent,
       tagColors,
+      tagMessages,
       legal,
       leads: new SupabaseLeadRepository(client),
       customers: new SupabaseCustomerRepository(client),
@@ -217,6 +222,7 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     settings: new DemoStoreSettingsRepository(db, defaultStoreSettings),
     siteContent: new DemoSiteContentRepository(db),
     tagColors: new DemoTagColorRepository(db),
+    tagMessages: new DemoTagMessageRepository(db),
     legal: new DemoLegalDocumentRepository(db),
     countries: new DemoCountryRepository(db),
   };

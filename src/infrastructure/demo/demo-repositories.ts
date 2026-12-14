@@ -208,6 +208,7 @@ export class DemoAccountRepository implements AccountRepository, AdminAccountRep
         changed += 1;
       }
       if (state.tagColors) delete state.tagColors[`tag:${target}`];
+      if (state.tagMessages) delete state.tagMessages[`tag:${target}`];
       return changed;
     });
   }

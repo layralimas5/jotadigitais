@@ -62,6 +62,7 @@ import type { DatabaseUsage } from "@/domain/storage";
 import type { StoreFeatures } from "@/domain/store-features";
 import type { StoreSettings } from "@/domain/store-settings";
 import type { TagColors } from "@/domain/tag-color";
+import type { TagMessages } from "@/domain/tag-message";
 import type {
   SupportCannedReply,
   SupportCannedReplyData,
@@ -272,6 +273,11 @@ export interface TagColorRepository {
   list(): Promise<TagColors>;
 }
 
+/** Mensagem de cada tag na descrição da conta, pela chave da tag. Tag sem mensagem salva não aparece. */
+export interface TagMessageRepository {
+  list(): Promise<TagMessages>;
+}
+
 /** Versão mais recente de cada documento legal, como está no banco. Quem lê valida e cai no texto original se precisar. */
 export interface LegalDocumentRepository {
   listCurrent(): Promise<unknown[]>;
@@ -349,6 +355,11 @@ export interface AdminTagColorRepository extends TagColorRepository {
   set(key: string, color: string | null): Promise<void>;
 }
 
+export interface AdminTagMessageRepository extends TagMessageRepository {
+  /** Nula tira a mensagem: a descrição das contas com a tag volta a ser só a normal. */
+  set(key: string, message: string | null): Promise<void>;
+}
+
 export interface AdminLegalDocumentRepository extends LegalDocumentRepository {
   /** Publica versão nova de quem mudou. O banco numera, data e guarda o histórico. */
   publish(input: LegalPublishInput): Promise<void>;
@@ -372,7 +383,7 @@ export interface AdminAccountRepository {
   create(data: AccountData): Promise<Account>;
   update(id: string, data: AccountData): Promise<Account>;
   remove(id: string): Promise<void>;
-  /** Tira a tag criada de todas as contas (e apaga a cor dela). Devolve quantas contas mudaram. */
+  /** Tira a tag criada de todas as contas (e apaga a cor e a mensagem dela). Devolve quantas contas mudaram. */
   deleteTag(tag: string): Promise<number>;
 }
 
