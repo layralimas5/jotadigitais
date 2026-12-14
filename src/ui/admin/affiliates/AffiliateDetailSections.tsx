@@ -1,5 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { affiliateCommissionSchema, assignOrderToAffiliate, saveAffiliateCommission, type AffiliateDetail } from "@/application/affiliate-use-cases";
+import {
+  affiliateCommissionSchema,
+  assignOrderToAffiliate,
+  changeAffiliateCode,
+  saveAffiliateCommission,
+  type AffiliateDetail,
+} from "@/application/affiliate-use-cases";
 import { fieldErrorsOf } from "@/application/schemas";
 import {
   COMMISSION_KINDS,
@@ -14,6 +20,7 @@ import {
 import { affiliateWhatsAppLink } from "@/domain/affiliate-rewards";
 import { formatBRL, formatCentsInput, parseMoneyToCents } from "@/domain/money";
 import { LinkBox } from "@/ui/affiliate/components/AffiliateUi";
+import { AffiliateCodeForm } from "@/ui/components/affiliate/AffiliateCodeForm";
 import { Button } from "@/ui/components/Button";
 import { TextField } from "@/ui/components/form/Fields";
 import { FormSection, InlineError } from "../components/AdminUi";
@@ -137,13 +144,36 @@ export function AffiliateRulesSection({ detail, onChanged }: { detail: Affiliate
 }
 
 /** Links para o Jota mandar ao cliente indicado: a compra pelo link conta para este afiliado. */
-export function ReferralLinksSection({ detail }: { detail: AffiliateDetail }) {
+export function ReferralLinksSection({ detail, onSaved }: { detail: AffiliateDetail; onSaved: () => void }) {
+  const toast = useToast();
   const origin = window.location.origin;
+  const days = detail.program.linkDays;
+  const change = useMutation((deps, id: string, code: string) => changeAffiliateCode(deps, id, { code }));
+
+  const saveCode = async (code: string) => {
+    const saved = await change.run(detail.affiliate.id, code);
+    if (!saved) return;
+    toast.show(`Código trocado para ${saved}. Os links antigos continuam valendo.`);
+    onSaved();
+  };
+
   return (
     <FormSection
       title="Links de indicação"
       description={`Cliente que chegou indicado por ele no WhatsApp: mande o link da loja abaixo. ${detail.whatsappLeads} ${detail.whatsappLeads === 1 ? "contato chegou" : "contatos chegaram"} pelo link de WhatsApp dele.`}
     >
+      <p className="rounded-xl border border-line bg-ink/50 px-3 py-2.5 text-sm text-fog">
+        O link conta para ele por <strong className="text-white">{days} {days === 1 ? "dia" : "dias"}</strong> depois que o cliente abre. O
+        prazo é o mesmo para todos e muda em Regras e textos.
+      </p>
+      <AffiliateCodeForm
+        key={detail.affiliate.code}
+        code={detail.affiliate.code}
+        previousCodes={detail.affiliate.previousCodes}
+        saving={change.pending}
+        error={change.error?.message ?? null}
+        onSubmit={(code) => void saveCode(code)}
+      />
       <div className="space-y-3">
         <div>
           <p className="mb-1.5 text-sm font-medium text-fog">Link da loja para mandar ao cliente</p>

@@ -97,7 +97,7 @@ function SaleCard({ order, guaranteeDays, templates }: { order: Order; guarantee
           <dd className="text-xs text-mist">{PAYMENT_PLAN_LABEL[order.paymentMethod]}</dd>
           {order.couponCode && (
             <dd className="text-xs text-emerald-300">
-              Cupom {order.couponCode} · −{formatBRL(order.discount)}
+              Cupom {order.couponCode} · {order.discount > 0 ? `−${formatBRL(order.discount)}` : "sem desconto"}
             </dd>
           )}
         </div>

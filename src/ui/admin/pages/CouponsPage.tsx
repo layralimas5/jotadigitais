@@ -60,7 +60,11 @@ function CouponCard({ summary }: { summary: CouponSummary }) {
             {coupon.code}
           </Link>
           <p className="mt-0.5 text-sm text-fog">
-            {isAffiliateBalanceCoupon(coupon) ? `${formatBRL(coupon.value)} de saldo de afiliado` : `${couponValueLabel(coupon, formatBRL)} de desconto`}
+            {isAffiliateBalanceCoupon(coupon)
+              ? `${formatBRL(coupon.value)} de saldo de afiliado`
+              : coupon.value === 0
+                ? "Cupom de indicação de afiliado (sem desconto)"
+                : `${couponValueLabel(coupon, formatBRL)} de desconto`}
           </p>
           {isAffiliateBalanceCoupon(coupon) && (
             <p className="mt-1.5 inline-flex rounded-full border border-violet/40 bg-violet/15 px-2 py-0.5 text-[0.68rem] font-semibold text-white">

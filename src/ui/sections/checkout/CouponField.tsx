@@ -20,8 +20,19 @@ export function CouponField({ coupon, disabled = false }: { coupon: CouponContro
       <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.07] px-4 py-3">
         <CheckCircle2 aria-hidden className="size-4 shrink-0 text-emerald-300" />
         <p className="min-w-0 flex-1 text-sm text-white">
-          Cupom <strong className="font-mono">{state.applied.code}</strong> aplicado
-          <span className="block text-xs text-emerald-200">Você economiza {formatBRL(state.applied.discount)}</span>
+          {state.applied.discount > 0 ? (
+            <>
+              Cupom <strong className="font-mono">{state.applied.code}</strong> aplicado
+              <span className="block text-xs text-emerald-200">Você economiza {formatBRL(state.applied.discount)}</span>
+            </>
+          ) : (
+            <>
+              Cupom de indicação aplicado
+              <span className="block text-xs text-emerald-200">
+                <strong className="font-mono">{state.applied.code}</strong>: obrigado por comprar com a indicação.
+              </span>
+            </>
+          )}
         </p>
         <button
           type="button"
@@ -46,7 +57,7 @@ export function CouponField({ coupon, disabled = false }: { coupon: CouponContro
         onClick={() => setOpen(true)}
         className="inline-flex items-center gap-2 rounded-md text-sm font-medium text-electric-soft hover:underline focus-visible:outline-2 focus-visible:outline-electric"
       >
-        <TicketPercent aria-hidden className="size-4" /> Tem um cupom de desconto?
+        <TicketPercent aria-hidden className="size-4" /> Tem um cupom?
       </button>
     );
   }
@@ -63,7 +74,7 @@ export function CouponField({ coupon, disabled = false }: { coupon: CouponContro
   return (
     <div>
       <label htmlFor={id} className="text-sm font-medium text-fog">
-        Cupom de desconto
+        Cupom
       </label>
       <div className="mt-2 flex gap-2">
         <input

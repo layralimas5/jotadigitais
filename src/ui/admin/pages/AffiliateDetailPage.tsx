@@ -12,7 +12,14 @@ import {
   type AffiliateDetail,
 } from "@/application/affiliate-use-cases";
 import { fieldErrorsOf } from "@/application/schemas";
-import { AFFILIATE_STATUSES, AFFILIATE_STATUS_LABEL, affiliateLink, type AffiliateCommission, type AffiliateStatus } from "@/domain/affiliate";
+import {
+  AFFILIATE_STATUSES,
+  AFFILIATE_STATUS_LABEL,
+  affiliateCouponLabel,
+  affiliateLink,
+  type AffiliateCommission,
+  type AffiliateStatus,
+} from "@/domain/affiliate";
 import { formatDocument } from "@/domain/brazil";
 import { normalizeCouponCode } from "@/domain/coupon";
 import { formatBRL } from "@/domain/money";
@@ -27,7 +34,7 @@ import { FormSection, InlineError, LoadingBlock, PageHeader } from "../component
 import { affiliatePreviewPath } from "../affiliates/AffiliatePreviewRoot";
 import { partnersTabPath } from "../affiliates/PartnersTabs";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { SelectField, TextAreaField } from "../components/FormControls";
+import { SegmentedField, SelectField, TextAreaField } from "../components/FormControls";
 import { Kpi } from "../components/Kpi";
 import { useAdminQuery, useMutation } from "../hooks";
 import { formatDate } from "../lib/dates";
@@ -181,9 +188,17 @@ function PartnerSection({ detail, onSaved }: { detail: AffiliateDetail; onSaved:
   );
 }
 
+type CouponMode = "referral" | "discount";
+
+const COUPON_MODE_OPTIONS: { value: CouponMode; label: string }[] = [
+  { value: "referral", label: "Sem desconto (só indicação)" },
+  { value: "discount", label: "Com desconto" },
+];
+
 function CouponSection({ detail, onSaved }: { detail: AffiliateDetail; onSaved: () => void }) {
   const toast = useToast();
-  const [code, setCode] = useState("");
+  const [mode, setMode] = useState<CouponMode>("referral");
+  const [code, setCode] = useState(() => normalizeCouponCode(detail.affiliate.code));
   const [value, setValue] = useState("10");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const create = useMutation(async (deps, id: string, raw: unknown) => {
@@ -191,16 +206,17 @@ function CouponSection({ detail, onSaved }: { detail: AffiliateDetail; onSaved: 
     return true;
   });
   const approved = detail.affiliate.status === "approved";
+  const referral = mode === "referral";
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const raw = { code, kind: "percent", value: Number(value.trim()) };
+    const raw = { code, kind: "percent", value: referral ? 0 : Number(value.trim()) };
     const result = affiliateCouponSchema.safeParse(raw);
     setErrors(result.success ? {} : fieldErrorsOf(result.error));
     if (!result.success) return;
     const done = await create.run(detail.affiliate.id, raw);
     if (!done) return;
-    toast.show(`Cupom ${normalizeCouponCode(code)} criado. Já aparece no painel do afiliado.`);
+    toast.show(`Cupom ${normalizeCouponCode(code)} criado${referral ? " (sem desconto)" : ""}. Já aparece no painel do afiliado.`);
     setCode("");
     onSaved();
   };
@@ -208,43 +224,49 @@ function CouponSection({ detail, onSaved }: { detail: AffiliateDetail; onSaved: 
   return (
     <FormSection
       title="Cupom exclusivo"
-      description="Desconto para o cliente e venda garantida para o afiliado: o cupom vence o link de outro afiliado. Edite ou pause na aba Cupons."
+      description="O cupom vence o link de outro afiliado: a venda é dele. Com desconto, o cliente ainda ganha o desconto; sem desconto, o cupom só marca a indicação. Edite ou pause na aba Cupons."
     >
       {detail.coupons.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {detail.coupons.map((coupon) => (
             <li key={coupon.code} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1 font-mono text-sm text-white">
               <TicketPercent aria-hidden className="size-4 text-electric" /> {coupon.code}
-              <span className="font-sans text-xs text-mist">{coupon.kind === "percent" ? `${coupon.value}%` : formatBRL(coupon.value)}</span>
+              <span className="font-sans text-xs text-mist">{affiliateCouponLabel(coupon, formatBRL)}</span>
             </li>
           ))}
         </ul>
       )}
       {approved ? (
-        <form onSubmit={onSubmit} noValidate className="grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-start">
-          <TextField
-            label="Código"
-            name="code"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={30}
-            placeholder={`Ex.: ${detail.affiliate.name.split(" ")[0]?.toUpperCase() ?? "NOME"}10`}
-            className="[&_input]:font-mono [&_input]:uppercase"
-            value={code}
-            onChange={(event) => setCode(normalizeCouponCode(event.target.value).replace(/\s+/g, ""))}
-            error={errors.code}
-          />
-          <TextField
-            label="Desconto (%)"
-            name="value"
-            inputMode="numeric"
-            value={value}
-            onChange={(event) => setValue(event.target.value.replace(/\D/g, ""))}
-            error={errors.value}
-          />
-          <Button type="submit" className="sm:mt-7" disabled={create.pending}>
-            {create.pending ? "Criando…" : "Criar cupom"}
-          </Button>
+        <form onSubmit={onSubmit} noValidate className="space-y-3">
+          <SegmentedField<CouponMode> legend="Desconto para o cliente" name="couponMode" value={mode} options={COUPON_MODE_OPTIONS} onChange={setMode} />
+          <div className={referral ? "grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start" : "grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-start"}>
+            <TextField
+              label="Código"
+              name="code"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={30}
+              placeholder={`Ex.: ${normalizeCouponCode(detail.affiliate.code)}`}
+              className="[&_input]:font-mono [&_input]:uppercase"
+              value={code}
+              onChange={(event) => setCode(normalizeCouponCode(event.target.value).replace(/\s+/g, ""))}
+              error={errors.code}
+            />
+            {!referral && (
+              <TextField
+                label="Desconto (%)"
+                name="value"
+                inputMode="numeric"
+                value={value}
+                onChange={(event) => setValue(event.target.value.replace(/\D/g, ""))}
+                error={errors.value}
+              />
+            )}
+            <Button type="submit" className="sm:mt-7" disabled={create.pending}>
+              {create.pending ? "Criando…" : "Criar cupom"}
+            </Button>
+          </div>
+          {referral && <p className="text-xs text-mist">O cliente digita o cupom e paga o preço cheio. A venda conta para {detail.affiliate.name.split(" ")[0]}.</p>}
         </form>
       ) : (
         <p className="text-sm text-mist">Aprove o afiliado para criar o cupom dele.</p>
@@ -305,7 +327,7 @@ function AffiliateDetailView({ detail, reload, backPath }: { detail: AffiliateDe
         <div className="space-y-6">
           <ProfileFacts detail={detail} />
           <PayoutSection detail={detail} onPaid={reload} />
-          <ReferralLinksSection detail={detail} />
+          <ReferralLinksSection detail={detail} onSaved={reload} />
           <PartnerSection detail={detail} onSaved={reload} />
         </div>
         <div className="space-y-6">

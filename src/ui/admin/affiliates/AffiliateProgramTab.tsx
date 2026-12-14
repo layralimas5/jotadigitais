@@ -20,7 +20,11 @@ import {
   type AffiliateTextKey,
   type CommissionKind,
 } from "@/domain/affiliate";
-import { incentiveEarning } from "@/domain/affiliate-rewards";
+import {
+  AFFILIATE_WHATSAPP_MESSAGE_MAX,
+  DEFAULT_AFFILIATE_WHATSAPP_MESSAGE,
+  incentiveEarning,
+} from "@/domain/affiliate-rewards";
 import { ErrorState } from "@/ui/components/StateViews";
 import { CommissionRulesEditor } from "./CommissionRulesEditor";
 import { AFFILIATE_TERMS_TEMPLATE } from "@/domain/affiliate-terms-template";
@@ -52,6 +56,7 @@ interface ProgramFormValues {
   bannerTitle: string;
   bannerText: string;
   texts: Record<AffiliateTextKey, string>;
+  whatsappMessage: string;
 }
 
 /** Os textos novos da entrega 3: onde aparecem e quais marcadores aceitam. */
@@ -119,6 +124,7 @@ const fromProgram = (program: AffiliateProgram): ProgramFormValues => ({
     balanceNotice: program.texts.balanceNotice ?? "",
     inviteMessage: program.texts.inviteMessage ?? "",
   },
+  whatsappMessage: program.whatsappMessage ?? "",
 });
 
 const commissionValueOf = (values: ProgramFormValues) =>
@@ -140,6 +146,7 @@ const toRaw = (values: ProgramFormValues) => ({
   bannerTitle: values.bannerTitle,
   bannerText: values.bannerText,
   texts: values.texts,
+  whatsappMessage: values.whatsappMessage,
 });
 
 function validate(values: ProgramFormValues): Record<string, string> {
@@ -356,7 +363,7 @@ function ProgramForm({
               update({ linkDays: event.target.value.replace(/\D/g, "") })
             }
             error={errors.linkDays}
-            hint="Se o cliente clicar no link e comprar dentro desse prazo, a venda é do afiliado. O combinado é 30."
+            hint="Conta a partir de quando o cliente abre o link: se ele comprar dentro desse prazo, a venda é do afiliado. O combinado é 30."
           />
         </FormSection>
 
@@ -462,6 +469,17 @@ function ProgramForm({
               hint={`Em branco, vale o texto de exemplo. ${field.hint}`}
             />
           ))}
+          <TextAreaField
+            label="Mensagem do link de WhatsApp do afiliado (opcional)"
+            name="whatsappMessage"
+            rows={2}
+            maxLength={AFFILIATE_WHATSAPP_MESSAGE_MAX}
+            placeholder={DEFAULT_AFFILIATE_WHATSAPP_MESSAGE}
+            value={values.whatsappMessage}
+            onChange={(event) => update({ whatsappMessage: event.target.value })}
+            error={errors.whatsappMessage}
+            hint="O cliente que abre o link de WhatsApp do afiliado já encontra esta mensagem escrita. Deixe “código: {codigo}”: é por ele que a loja sabe quem indicou. Em branco, vale a mensagem de exemplo."
+          />
           <TextAreaField
             label="Recado de boas-vindas (opcional)"
             name="welcomeText"
