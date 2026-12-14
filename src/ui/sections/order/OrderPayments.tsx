@@ -1,4 +1,4 @@
-import { Check, Copy, CreditCard, QrCode } from "lucide-react";
+import { Check, Copy, CreditCard, QrCode, Smartphone } from "lucide-react";
 import qrcode from "qrcode-generator";
 import { useMemo, useState } from "react";
 import { formatBRL } from "@/domain/money";
@@ -9,8 +9,10 @@ import { acceptsPix } from "@/domain/store-settings";
 import { Button } from "@/ui/components/Button";
 import { useCardCheckout } from "@/ui/hooks/useCardCheckout";
 import { usePixCharge } from "@/ui/hooks/usePixCharge";
+import { useSiteContent } from "@/ui/hooks/useSiteContent";
 import { useStoreSettings } from "@/ui/hooks/useStoreSettings";
 import { cn } from "@/ui/lib/cn";
+import { editable } from "@/ui/lib/site-preview";
 
 const STATUS_LABEL: Record<OrderPayment["status"], string> = { pending: "Aguardando", paid: "Pago", canceled: "Cancelado" };
 
@@ -106,6 +108,20 @@ function PixPayment({ order, payment, onPaid }: PartProps) {
 
 const installmentsLabel = (count: number) => (count === 1 ? "pagamento à vista (1x)" : `${count}x`);
 
+/** Banco que pede confirmação no app: sem voltar à InfinitePay, a cobrança não termina e a reserva acaba. */
+function BankConfirmationNote() {
+  const { orderPage } = useSiteContent();
+  return (
+    <p
+      role="note"
+      className="flex gap-2.5 rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-sm leading-snug text-amber-100"
+    >
+      <Smartphone aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-200" />
+      <span {...editable("orderPage.cardBankConfirmation")}>{orderPage.cardBankConfirmation}</span>
+    </p>
+  );
+}
+
 function CardPayment({ order, payment }: { order: Order; payment: OrderPayment }) {
   const checkout = useCardCheckout();
   return (
@@ -115,6 +131,7 @@ function CardPayment({ order, payment }: { order: Order; payment: OrderPayment }
           ? `Você vai para o checkout seguro da InfinitePay. Lá, escolha ${installmentsLabel(payment.requestedInstallments)}, como no pedido, e volte para cá depois de pagar.`
           : "Você vai para o checkout seguro da InfinitePay, escolhe em quantas vezes quer pagar e volta para cá depois de pagar."}
       </p>
+      <BankConfirmationNote />
       <Button
         type="button"
         className="w-full sm:w-auto"
