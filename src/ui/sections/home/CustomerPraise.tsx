@@ -1,5 +1,5 @@
 import { Heart, Quote } from "lucide-react";
-import { useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { praiseAuthorOf, type PublicPraise } from "@/domain/site-feedback";
 import { ButtonLink } from "@/ui/components/Button";
 import { DraggableMarquee } from "@/ui/components/DraggableMarquee";
@@ -20,14 +20,21 @@ interface PraiseCardProps {
   praise: PublicPraise;
   /** Cópia repetida da faixa: o botão "ver mais" sai do Tab (só a primeira cópia vale para teclado). */
   repeated: boolean;
+  /** Avisa quando o texto abre ou fecha: com algum card aberto a faixa fica parada para a leitura. */
+  onExpandedChange: (cardId: string, expanded: boolean) => void;
 }
 
 /** Card curto: nome em cima, mensagem embaixo em até 4 linhas; o resto abre no "ver mais". */
-function PraiseCard({ praise, repeated }: PraiseCardProps) {
+function PraiseCard({ praise, repeated, onExpandedChange }: PraiseCardProps) {
   const author = praiseAuthorOf(praise.firstName);
   const messageId = useId();
   const [expanded, setExpanded] = useState(false);
   const { ref, clamped } = useIsClamped<HTMLQuoteElement>(expanded);
+  const toggle = () => {
+    const next = !expanded;
+    setExpanded(next);
+    onExpandedChange(messageId, next);
+  };
 
   return (
     <figure className="hover-pulse flex flex-col gap-3 rounded-2xl border border-line bg-surface/70 p-4 sm:p-5">
@@ -54,7 +61,7 @@ function PraiseCard({ praise, repeated }: PraiseCardProps) {
           aria-expanded={expanded}
           aria-controls={messageId}
           tabIndex={repeated ? -1 : undefined}
-          onClick={() => setExpanded((open) => !open)}
+          onClick={toggle}
           className="self-start rounded text-xs font-semibold text-electric transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric"
         >
           {expanded ? "Ver menos" : "Ver mais"}
@@ -74,6 +81,15 @@ function PraiseCard({ praise, repeated }: PraiseCardProps) {
 export function CustomerPraise() {
   const praise = usePublicPraise();
   const copy = useSiteContent().praise;
+  const [openCards, setOpenCards] = useState<ReadonlySet<string>>(() => new Set());
+  const trackExpanded = useCallback((cardId: string, expanded: boolean) => {
+    setOpenCards((current) => {
+      const next = new Set(current);
+      if (expanded) next.add(cardId);
+      else next.delete(cardId);
+      return next;
+    });
+  }, []);
   if (praise.status !== "success" || praise.data.length === 0) return null;
 
   const count = praise.data.length;
@@ -90,11 +106,12 @@ export function CustomerPraise() {
           durationSeconds={count * SECONDS_PER_CARD}
           repeat={Math.ceil(MIN_CARDS_PER_LOOP / count)}
           gapClassName="items-start gap-3 pr-3 sm:gap-4 sm:pr-4"
+          paused={openCards.size > 0}
         >
           {(repeated) =>
             praise.data.map((item) => (
               <div key={item.id} className="w-[78vw] max-w-72 shrink-0 sm:w-72 lg:w-80 lg:max-w-80">
-                <PraiseCard praise={item} repeated={repeated} />
+                <PraiseCard praise={item} repeated={repeated} onExpandedChange={trackExpanded} />
               </div>
             ))
           }

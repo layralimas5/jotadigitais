@@ -13,6 +13,8 @@ interface DraggableMarqueeProps {
   repeat?: number;
   /** Espaço entre os itens de cada cópia (o mesmo vale como espaço entre uma cópia e a próxima). */
   gapClassName?: string;
+  /** Segura a faixa parada (ex.: enquanto um elogio está aberto para leitura). */
+  paused?: boolean;
   className?: string;
 }
 
@@ -30,10 +32,11 @@ export function DraggableMarquee({
   durationSeconds = 24,
   repeat = 3,
   gapClassName = "gap-2 pr-2",
+  paused = false,
   className,
 }: DraggableMarqueeProps) {
   const reduceMotion = useReducedMotion();
-  const { viewportRef, trackRef, viewportProps } = useDraggableMarquee(durationSeconds * repeat);
+  const { viewportRef, trackRef, viewportProps } = useDraggableMarquee(durationSeconds * repeat, paused);
 
   if (reduceMotion) {
     return (
