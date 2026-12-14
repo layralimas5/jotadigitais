@@ -7,6 +7,7 @@ import {
   type AffiliateAnnouncement,
   type AffiliateClick,
   type AffiliateCommission,
+  type AffiliateCoupon,
   type AffiliateMe,
   type AffiliateProgram,
   type RankingEntry,
@@ -214,6 +215,14 @@ export class PreviewAffiliatePortalService implements AffiliatePortalService {
   }
 
   cancelBalanceCoupon(): Promise<void> {
+    return this.readOnly();
+  }
+
+  changeMyCode(): Promise<string> {
+    return this.readOnly();
+  }
+
+  createMyCoupon(): Promise<AffiliateCoupon> {
     return this.readOnly();
   }
 }

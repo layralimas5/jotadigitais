@@ -546,34 +546,38 @@ const optionalIsoDate = z
   .nullable()
   .refine((value) => value === null || !Number.isNaN(Date.parse(value)), "Data inválida.");
 
-export const couponDataSchema = z
-  .object({
-    code: couponCodeField,
-    kind: z.enum(COUPON_KINDS, { message: "Escolha o tipo do desconto." }),
-    value: z.number({ message: "Informe o desconto." }).int("Informe o desconto."),
-    active: z.boolean(),
-    startsAt: optionalIsoDate,
-    endsAt: optionalIsoDate,
-    maxUses: z
-      .number({ message: "Informe um número." })
-      .int("Use um número inteiro.")
-      .min(1, "Use pelo menos 1.")
-      .max(100_000, "Use no máximo 100.000.")
-      .nullable(),
-    notes: optionalText(500),
-  })
-  .refine((data) => data.kind !== "percent" || (data.value >= 1 && data.value <= MAX_COUPON_PERCENT), {
-    path: ["value"],
-    message: `Use de 1% a ${MAX_COUPON_PERCENT}%.`,
-  })
-  .refine((data) => data.kind !== "fixed" || (data.value >= MIN_COUPON_FIXED_CENTS && data.value <= MAX_COUPON_FIXED_CENTS), {
-    path: ["value"],
-    message: "Use de R$ 1,00 a R$ 100.000,00.",
-  })
-  .refine((data) => !data.startsAt || !data.endsAt || Date.parse(data.endsAt) > Date.parse(data.startsAt), {
-    path: ["endsAt"],
-    message: "O fim precisa ser depois do início.",
-  });
+/** `allowReferralOnly`: cupom de afiliado, que aceita 0% (sem desconto, só para a venda contar para ele). */
+export const couponDataSchemaFor = (allowReferralOnly: boolean) =>
+  z
+    .object({
+      code: couponCodeField,
+      kind: z.enum(COUPON_KINDS, { message: "Escolha o tipo do desconto." }),
+      value: z.number({ message: "Informe o desconto." }).int("Informe o desconto."),
+      active: z.boolean(),
+      startsAt: optionalIsoDate,
+      endsAt: optionalIsoDate,
+      maxUses: z
+        .number({ message: "Informe um número." })
+        .int("Use um número inteiro.")
+        .min(1, "Use pelo menos 1.")
+        .max(100_000, "Use no máximo 100.000.")
+        .nullable(),
+      notes: optionalText(500),
+    })
+    .refine((data) => data.kind !== "percent" || (data.value >= (allowReferralOnly ? 0 : 1) && data.value <= MAX_COUPON_PERCENT), {
+      path: ["value"],
+      message: allowReferralOnly ? `Use de 0% (sem desconto) a ${MAX_COUPON_PERCENT}%.` : `Use de 1% a ${MAX_COUPON_PERCENT}%.`,
+    })
+    .refine((data) => data.kind !== "fixed" || (data.value >= MIN_COUPON_FIXED_CENTS && data.value <= MAX_COUPON_FIXED_CENTS), {
+      path: ["value"],
+      message: "Use de R$ 1,00 a R$ 100.000,00.",
+    })
+    .refine((data) => !data.startsAt || !data.endsAt || Date.parse(data.endsAt) > Date.parse(data.startsAt), {
+      path: ["endsAt"],
+      message: "O fim precisa ser depois do início.",
+    });
+
+export const couponDataSchema = couponDataSchemaFor(false);
 
 // ---------------------------------------------------------------------------
 // Usuários do sistema

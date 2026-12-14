@@ -14,7 +14,7 @@ import { fail } from "./supabase-repositories";
 
 const UNIQUE_VIOLATION = "23505";
 // `coupon_uses` é a coluna calculada no banco: pedidos com o cupom que não foram cancelados.
-const COUPON_COLUMNS = "id, code, kind, value, active, starts_at, ends_at, max_uses, notes, affiliate_balance_of, created_at, uses:coupon_uses";
+const COUPON_COLUMNS = "id, code, kind, value, active, starts_at, ends_at, max_uses, notes, affiliate_balance_of, affiliate_id, created_at, uses:coupon_uses";
 
 const couponRowSchema = z.object({
   id: z.string(),
@@ -27,6 +27,7 @@ const couponRowSchema = z.object({
   max_uses: z.number().nullable(),
   notes: z.string().nullable(),
   affiliate_balance_of: z.string().nullable(),
+  affiliate_id: z.string().nullable(),
   created_at: z.string(),
   uses: z.number(),
 });
@@ -44,6 +45,7 @@ function toCoupon(raw: unknown): Coupon {
     maxUses: row.max_uses,
     notes: row.notes,
     affiliateBalanceOf: row.affiliate_balance_of,
+    affiliateId: row.affiliate_id,
     createdAt: row.created_at,
     uses: row.uses,
   };

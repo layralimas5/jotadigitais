@@ -27,7 +27,7 @@ export const REFERRAL_MATCH_HINT: Record<ReferralMatchStrength, string> = {
 };
 
 /** O que o reconhecimento precisa saber do afiliado. */
-export type ReferralAffiliate = Pick<Affiliate, "id" | "name" | "code" | "email">;
+export type ReferralAffiliate = Pick<Affiliate, "id" | "name" | "code" | "email"> & Partial<Pick<Affiliate, "previousCodes">>;
 
 export interface ReferralMatch {
   affiliateId: string;
@@ -114,7 +114,8 @@ interface Aliases {
   first: string;
   /** Nome com sobrenome: só ele aceita o nome junto e erro de digitação no nome inteiro. */
   hasSurname: boolean;
-  code: string;
+  /** Código atual e os antigos (os links já mandados continuam valendo). */
+  codes: string[];
   /** Parte do e-mail antes do @, junta ("thais.favero@..." vira "thaisfavero"). Nula se curta ou só número. */
   emailLocal: string | null;
 }
@@ -128,7 +129,7 @@ function aliasesOf(affiliate: ReferralAffiliate): Aliases {
     joined: words.join(""),
     first: words[0] ?? "",
     hasSurname: words.length >= 2,
-    code: normalizeReferralText(affiliate.code).replace(/ /g, ""),
+    codes: [affiliate.code, ...(affiliate.previousCodes ?? [])].map((code) => normalizeReferralText(code).replace(/ /g, "")).filter(Boolean),
     emailLocal: emailLocal.length >= MIN_JOINED_ALIAS && /[a-z]/.test(emailLocal) ? emailLocal : null,
   };
 }
@@ -153,7 +154,7 @@ function levelFor(words: readonly string[], spaced: string, aliases: Aliases, fi
   const containsAlias = (alias: string | null) => alias !== null && words.some((word) => word.includes(alias));
   if (aliases.hasSurname && ` ${spaced} `.includes(` ${aliases.full} `)) return "strong";
   if (aliases.hasSurname && aliases.joined.length >= MIN_JOINED_ALIAS && containsAlias(aliases.joined)) return "strong";
-  if (containsAlias(aliases.code) || containsAlias(aliases.emailLocal)) return "strong";
+  if (aliases.codes.some(containsAlias) || containsAlias(aliases.emailLocal)) return "strong";
   if (aliases.hasSurname) {
     const limit = typoLimit(aliases.joined.length, hasFirstName);
     if (limit > 0 && joinedCandidates(words).some((candidate) => editDistance(candidate, aliases.joined) <= limit)) return "strong";

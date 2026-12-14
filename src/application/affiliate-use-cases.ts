@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  AFFILIATE_CODE_PATTERN,
+  AFFILIATE_CODE_RULE,
   AFFILIATE_STATUSES,
   AFFILIATE_TEXT_LIMITS,
   COMMISSION_KINDS,
@@ -15,6 +17,7 @@ import {
   type AffiliateAnnouncement,
   type AffiliateClick,
   type AffiliateCommission,
+  normalizeAffiliateCode,
   type AffiliateCoupon,
   type AffiliateMe,
   type AffiliateProgram,
@@ -31,11 +34,13 @@ import {
 } from "@/domain/affiliate-commission-rules";
 import type { AffiliateInvite, AffiliateInviteData } from "@/domain/affiliate-invite";
 import {
+  AFFILIATE_WHATSAPP_MESSAGE_MAX,
   MAX_INCENTIVE_SALES,
   MIN_INCENTIVE_SALES,
   STORE_STATS_DAYS,
   affiliateNoticesOf,
   giftStateOf,
+  hasWhatsAppCodeMarker,
   payoutStatusOf,
   type AffiliateBalanceCoupon,
   type AffiliateGift,
@@ -108,6 +113,9 @@ export const affiliateProgramSchema = z.object({
     balanceNotice: optionalText(AFFILIATE_TEXT_LIMITS.balanceNotice),
     inviteMessage: optionalText(AFFILIATE_TEXT_LIMITS.inviteMessage),
   }),
+  whatsappMessage: optionalText(AFFILIATE_WHATSAPP_MESSAGE_MAX).refine((message) => message === null || hasWhatsAppCodeMarker(message), {
+    message: "Deixe na mensagem “código: {codigo}”: é por ele que a loja sabe quem indicou.",
+  }),
 });
 
 export const commissionRuleDataSchema = z.object({
@@ -177,11 +185,21 @@ export const accountAffiliateRuleSchema = z.object({
 export const affiliateCouponSchema = z.object({
   code: z.string().transform(normalizeCouponCode).pipe(z.string().regex(COUPON_CODE_PATTERN, "Use de 3 a 30 letras, números, - ou _ (sem espaço).")),
   kind: z.literal("percent"),
+  // 0 = cupom de indicação: sem desconto, só faz a venda contar para o afiliado.
   value: z
     .number({ message: "Informe o desconto." })
     .int("Use um número inteiro.")
-    .min(1, "Use pelo menos 1%.")
+    .min(0, "Use 0% (sem desconto) ou mais.")
     .max(MAX_COUPON_PERCENT, `Use no máximo ${MAX_COUPON_PERCENT}%.`),
+});
+
+export const affiliateCodeSchema = z.object({
+  code: z.string().transform(normalizeAffiliateCode).pipe(z.string().regex(AFFILIATE_CODE_PATTERN, AFFILIATE_CODE_RULE)),
+});
+
+/** Cupom que o próprio afiliado cria: só o código (o desconto é sempre 0). */
+export const myAffiliateCouponSchema = z.object({
+  code: z.string().transform(normalizeCouponCode).pipe(z.string().regex(COUPON_CODE_PATTERN, "Use de 3 a 30 letras, números, - ou _ (sem espaço).")),
 });
 
 const cpfField = z
@@ -482,6 +500,18 @@ export function linkAffiliatePartner(deps: Pick<AdminAffiliateDeps, "affiliates"
 
 export function revealAffiliateDocument(deps: Pick<AdminAffiliateDeps, "affiliates">, id: string): Promise<string | null> {
   return deps.affiliates.documentOf(id);
+}
+
+export function changeAffiliateCode(deps: Pick<AdminAffiliateDeps, "affiliates">, id: string, raw: unknown): Promise<string> {
+  return deps.affiliates.changeCode(id, parseOrThrow(affiliateCodeSchema, raw).code);
+}
+
+export function changeMyAffiliateCode(portal: AffiliatePortalService, raw: unknown): Promise<string> {
+  return portal.changeMyCode(parseOrThrow(affiliateCodeSchema, raw).code);
+}
+
+export function createMyAffiliateCoupon(portal: AffiliatePortalService, raw: unknown): Promise<AffiliateCoupon> {
+  return portal.createMyCoupon(parseOrThrow(myAffiliateCouponSchema, raw).code);
 }
 
 export function createAffiliateCoupon(deps: Pick<AdminAffiliateDeps, "affiliates">, affiliateId: string, raw: unknown): Promise<void> {
