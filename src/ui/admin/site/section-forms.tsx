@@ -451,6 +451,15 @@ const OrderPageForm: Form<"orderPage"> = (props) => {
           />
         ))}
       </fieldset>
+      <CopyField
+        label="Aviso no pagamento com cartão (banco pedindo confirmação)"
+        path="orderPage.cardBankConfirmation"
+        value={value.cardBankConfirmation}
+        max={220}
+        multiline
+        errors={errors}
+        onChange={(cardBankConfirmation) => onChange({ ...value, cardBankConfirmation })}
+      />
       {value.steps.map((step, index) => (
         <fieldset key={index} className="space-y-3 rounded-2xl border border-line-strong bg-ink/60 p-3.5">
           <legend className="sr-only">{`Card ${index + 2}`}</legend>
@@ -459,7 +468,9 @@ const OrderPageForm: Form<"orderPage"> = (props) => {
           <CopyField label="Texto" path={`orderPage.steps.${index}.text`} value={step.text} max={220} multiline errors={errors} onChange={(text) => updateStep(index, { text })} />
         </fieldset>
       ))}
-      <p className="text-xs text-mist">A prévia mostra um pedido de exemplo já pago.</p>
+      <p className="text-xs text-mist">
+        A prévia mostra um pedido de exemplo já pago. O aviso do cartão só aparece enquanto um pagamento no cartão está pendente.
+      </p>
     </>
   );
 };

@@ -1002,6 +1002,7 @@ export const siteContentSchema = z.object({
     reserved: copy(120),
     paymentStepTitle: copy(60),
     paymentStepText: z.object({ pix: copy(220), card: copy(220), two_cards: copy(220), card_pix: copy(220) }),
+    cardBankConfirmation: copy(220),
     steps: z.tuple([textCard, textCard]),
   }),
   catalogPage: z.object({

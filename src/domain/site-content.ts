@@ -181,6 +181,8 @@ export interface SiteContent {
     /** Primeiro card: o título é um só, o texto muda com a forma de pagamento escolhida. */
     paymentStepTitle: string;
     paymentStepText: Record<PaymentPlan, string>;
+    /** Aviso junto ao botão de pagar no cartão: o banco pede confirmação no app e o cliente precisa voltar à InfinitePay. */
+    cardBankConfirmation: string;
     steps: [TextCard, TextCard];
   };
   /** Vitrine (/contas): topo, cards dos tipos de conta e os botões do "Me avise quando chegar". */
@@ -513,6 +515,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       two_cards: "Cada cartão é confirmado automaticamente assim que é aprovado.",
       card_pix: "O cartão é confirmado na hora; o Pix, assim que cai na conta.",
     },
+    cardBankConfirmation:
+      "Se o banco pedir confirmação da compra, confirme no app do banco e volte para a tela de pagamento da InfinitePay. Só saia de lá quando aparecer \"Pagamento aprovado\".",
     steps: [
       {
         title: "Acesso no seu WhatsApp",
