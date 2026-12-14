@@ -110,7 +110,7 @@ export default function CatalogPage() {
             />
 
             <section aria-labelledby="contas-title" className="mt-8 sm:mt-12">
-              <CatalogFilters platform={platform} country={country} range={range} sort={sort} update={update} />
+              <CatalogFilters country={country} range={range} sort={sort} update={update} />
 
               <ResultsHeader
                 ref={resultsRef}
