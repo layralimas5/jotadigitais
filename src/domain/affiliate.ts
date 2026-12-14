@@ -392,3 +392,6 @@ export const AFFILIATE_SIGNUP_MESSAGE: Record<AffiliateSignupError, string> = {
 
 export const affiliateSignupErrorOf = (message: string): AffiliateSignupError | null =>
   AFFILIATE_SIGNUP_ERRORS.find((code) => message.includes(code)) ?? null;
+
+/** Regra do cupom próprio, mostrada junto do cupom no painel do afiliado. O banco recusa o uso (coupon_own_affiliate). */
+export const OWN_COUPON_RULE = "O cupom é para os seus clientes: não vale em compras suas, com o seu CPF ou o seu WhatsApp.";
