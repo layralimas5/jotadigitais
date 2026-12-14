@@ -155,7 +155,8 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <StudentHomePage /> },
           { path: "aula/:id", element: <StudentLessonPage /> },
-          { path: "perfil", element: <StudentProfilePage /> },
+          { path: "configuracoes", element: <StudentProfilePage /> },
+          { path: "perfil", element: <Navigate to="../configuracoes" relative="path" replace /> },
         ],
       },
     ],
@@ -173,7 +174,8 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <StudentHomePage /> },
           { path: "aula/:id", element: <StudentLessonPage /> },
-          { path: "perfil", element: <StudentProfilePage /> },
+          { path: "configuracoes", element: <StudentProfilePage /> },
+          { path: "perfil", element: <Navigate to="../configuracoes" relative="path" replace /> },
         ],
       },
       {

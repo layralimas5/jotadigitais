@@ -20,14 +20,14 @@ function InfoRow({ icon, label, children }: { icon: ReactNode; label: string; ch
 }
 
 export default function StudentProfilePage() {
-  useDocumentMeta("Meu perfil");
+  useDocumentMeta("Configurações");
   const me = useStudentMe();
   const { signOut, preview } = useStudentSession();
   const [saved, setSaved] = useState(false);
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-2xl font-semibold tracking-tight text-white">Meu perfil</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight text-white">Configurações</h1>
 
       <section aria-labelledby="meus-dados" className="rounded-3xl border border-line bg-surface/60 p-5 sm:p-6">
         <h2 id="meus-dados" className="font-display text-lg font-semibold text-white">
