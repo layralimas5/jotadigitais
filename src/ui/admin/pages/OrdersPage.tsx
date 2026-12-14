@@ -351,6 +351,9 @@ function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy
               Cupom {order.couponCode} · −{formatBRL(order.discount)}
             </dd>
           )}
+          {order.loyaltyCredit > 0 && (
+            <dd className="text-xs text-emerald-300">Cashback usado · −{formatBRL(order.loyaltyCredit)}</dd>
+          )}
         </div>
       </dl>
 

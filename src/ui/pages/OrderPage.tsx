@@ -47,6 +47,7 @@ const PREVIEW_ORDER: Order = {
   total: 50_000,
   couponCode: null,
   discount: 0,
+  loyaltyCredit: 0,
   status: "paid",
   expiresAt: new Date(0).toISOString(),
   createdAt: new Date(0).toISOString(),
@@ -223,6 +224,9 @@ function OrderConfirmation({ order, onPaid }: { order: Order; onPaid: () => void
             <dd className="mt-0.5 text-xs text-emerald-300">
               Cupom {order.couponCode}: −{formatBRL(charged.discount)}
             </dd>
+          )}
+          {charged.loyaltyCredit > 0 && (
+            <dd className="mt-0.5 text-xs text-emerald-300">Seu cashback: −{formatBRL(charged.loyaltyCredit)}</dd>
           )}
         </div>
         <div className="p-4">

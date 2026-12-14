@@ -7,6 +7,6 @@
 alter table public.message_templates drop constraint message_templates_key_check;
 
 alter table public.message_templates add constraint message_templates_key_check
-  check (key in ('order_received', 'payment_confirmed', 'order_delivered', 'crm_follow_up', 'customer_hello', 'account_offer', 'community_post', 'device_line', 'backup_codes_line', 'instagram_warranty_line'));
+  check (key in ('order_received', 'payment_confirmed', 'order_delivered', 'crm_follow_up', 'customer_hello', 'account_offer', 'community_post', 'device_line', 'backup_codes_line', 'loyalty_credit', 'instagram_warranty_line'));
 
 insert into supabase_migrations.schema_migrations (version, name) values ('20270212120000', 'instagram_warranty_line') on conflict do nothing;

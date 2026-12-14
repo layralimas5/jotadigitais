@@ -648,6 +648,7 @@ export const messageTemplatesSchema = z.object({
   device_line: templateBody,
   backup_codes_line: templateBody,
   instagram_warranty_line: templateBody,
+  loyalty_credit: templateBody,
 });
 
 // ---------------------------------------------------------------------------

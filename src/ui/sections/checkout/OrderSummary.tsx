@@ -1,5 +1,6 @@
-import { MessageCircle } from "lucide-react";
+import { Gift, MessageCircle } from "lucide-react";
 import { formatCount, type Account } from "@/domain/account";
+import { LOYALTY_RULE_TEXT } from "@/domain/loyalty";
 import { formatBRL, type Cents } from "@/domain/money";
 import { AccountAvatar } from "@/ui/components/account/AccountAvatar";
 import { AccountBadgePill, PlatformTag } from "@/ui/components/account/AccountBadges";
@@ -83,6 +84,14 @@ export function OrderSummary({ accounts, coupon, preview }: OrderSummaryProps) {
       </div>
 
       <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-mist">
+        <Gift aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-300" />
+        <span>
+          <span className="font-semibold text-fog">Cashback:</span> {LOYALTY_RULE_TEXT} Se você já tem saldo, ele é descontado
+          sozinho ao finalizar, com o mesmo CPF e WhatsApp das suas compras.
+        </span>
+      </p>
+
+      <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-mist">
         <MessageCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-electric" />
         {isCart
           ? "Com o pagamento confirmado, login, senha e o passo a passo de cada conta chegam no seu WhatsApp."

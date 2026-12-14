@@ -41,9 +41,11 @@ export interface OrderCartItem {
   accountHandle: string;
   accountName: string;
   accountPlatform: Platform;
-  /** Já com a parte do desconto do cupom que coube a esta conta. */
+  /** Já com a parte do desconto do cupom (e do cashback) que coube a esta conta. */
   total: Cents;
   discount: Cents;
+  /** Parte do saldo de cashback que coube a esta conta. */
+  loyaltyCredit: Cents;
   status: OrderStatus;
 }
 
@@ -61,6 +63,8 @@ export interface Order {
   couponCode: string | null;
   /** Quanto o cupom tirou do preço da conta (0 sem cupom). */
   discount: Cents;
+  /** Saldo de cashback (cartão fidelidade) abatido neste pedido; 0 sem saldo. Já descontado de `total`. */
+  loyaltyCredit: Cents;
   status: OrderStatus;
   /** Até quando a conta fica reservada esperando o pagamento. */
   expiresAt: string;
@@ -97,12 +101,17 @@ export const isCartLead = (order: Pick<Order, "code" | "cartCode">) => order.car
 /** Pedido que faz parte de um carrinho mas não é o principal: o pagamento fica no principal. */
 export const isCartMember = (order: Pick<Order, "code" | "cartCode">) => order.cartCode !== null && order.cartCode !== order.code;
 
-/** Total e desconto que o cliente paga: o carrinho inteiro no pedido principal, a conta sozinha nos outros. */
-export function chargedAmounts(order: Pick<Order, "total" | "discount" | "cartItems">): { total: Cents; discount: Cents } {
-  if (order.cartItems.length === 0) return { total: order.total, discount: order.discount };
+/** Total, desconto e cashback que o cliente paga: o carrinho inteiro no pedido principal, a conta sozinha nos outros. */
+export function chargedAmounts(order: Pick<Order, "total" | "discount" | "loyaltyCredit" | "cartItems">): {
+  total: Cents;
+  discount: Cents;
+  loyaltyCredit: Cents;
+} {
+  if (order.cartItems.length === 0) return { total: order.total, discount: order.discount, loyaltyCredit: order.loyaltyCredit };
   return {
     total: order.cartItems.reduce((sum, item) => sum + item.total, 0),
     discount: order.cartItems.reduce((sum, item) => sum + item.discount, 0),
+    loyaltyCredit: order.cartItems.reduce((sum, item) => sum + item.loyaltyCredit, 0),
   };
 }
 

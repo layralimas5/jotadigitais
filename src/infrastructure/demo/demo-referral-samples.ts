@@ -56,6 +56,7 @@ function toOrder(sample: Sample, account: Account | undefined, now: number): Ord
     total: account?.price ?? 37000,
     couponCode: null,
     discount: 0,
+    loyaltyCredit: 0,
     status: sample.status,
     expiresAt: createdAt,
     createdAt,

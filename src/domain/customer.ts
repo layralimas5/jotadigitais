@@ -1,6 +1,7 @@
 import type { BrazilState } from "./brazil";
 import type { Revenue } from "./finance";
 import type { LeadSource } from "./lead";
+import type { LoyaltyWallet } from "./loyalty";
 import type { Cents } from "./money";
 import type { Order } from "./order";
 import type { Platform } from "./platform";
@@ -75,6 +76,8 @@ export interface CustomerSummary {
   lastOrderAt: string | null;
   /** Último pedido pago ou venda lançada. */
   lastPurchaseAt: string | null;
+  /** Cashback do cartão fidelidade (pelo CPF dos pedidos); nulo quando ainda não tem nada. */
+  loyalty: LoyaltyWallet | null;
 }
 
 const isPurchase = (order: Order) => order.status === "paid" || order.status === "delivered";
@@ -145,6 +148,7 @@ function summarize(key: string, orders: Order[], record: CustomerRecord | null, 
     since,
     lastOrderAt: latest?.createdAt ?? null,
     lastPurchaseAt: latestDate([purchases[0]?.createdAt, manualSales[0]?.date]),
+    loyalty: null,
   };
 }
 
@@ -200,5 +204,14 @@ export function withoutHidden(customers: readonly CustomerSummary[], hidden: rea
   return customers.filter((customer) => {
     const at = hiddenAt.get(customer.key);
     return !at || isAfter(customer.lastOrderAt, at) || isAfter(customer.record?.createdAt, at);
+  });
+}
+
+/** Liga o saldo de cashback ao cliente pelos pedidos: a carteira é do CPF, o cliente da lista é do contato. */
+export function withLoyalty(customers: readonly CustomerSummary[], wallets: readonly LoyaltyWallet[]): CustomerSummary[] {
+  const walletByOrder = new Map(wallets.flatMap((wallet) => wallet.orderCodes.map((code) => [code, wallet] as const)));
+  return customers.map((customer) => {
+    const wallet = customer.orders.map((order) => walletByOrder.get(order.code)).find((found) => found !== undefined);
+    return wallet ? { ...customer, loyalty: wallet } : customer;
   });
 }

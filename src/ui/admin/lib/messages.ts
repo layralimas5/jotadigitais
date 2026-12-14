@@ -2,9 +2,11 @@ import { siteConfig } from "@/app/config";
 import { deviceLabelOf, type AccountDevice } from "@/domain/account-device";
 import { EMPTY_DELIVERY_LOGIN, type DeliveryLogin } from "@/domain/delivery-login";
 import { fillDeliveryTemplate, fillTemplate, type DeliveryLines, type MessageTemplateKey, type MessageTemplates } from "@/domain/message-template";
+import type { LoyaltyWallet } from "@/domain/loyalty";
 import { formatBRL } from "@/domain/money";
 import type { Order, OrderStatus } from "@/domain/order";
 import { PLATFORM_LABEL } from "@/domain/platform";
+import { formatDate } from "./dates";
 import { firstNameOf } from "./whatsapp";
 
 const ORDER_TEMPLATE: Record<OrderStatus, MessageTemplateKey> = {
@@ -61,4 +63,14 @@ const orderValuesOf = (order: Order) => ({
 /** Mensagem para uma pessoa (lead do CRM ou cliente), sem dados de pedido. */
 export function personMessage(templates: MessageTemplates, key: "crm_follow_up" | "customer_hello", name: string): string {
   return fillTemplate(templates[key], { nome: firstNameOf(name), loja: siteConfig.name });
+}
+
+/** Aviso do cashback disponível, com o saldo e quando vence a parte que vence primeiro. */
+export function loyaltyMessage(templates: MessageTemplates, name: string, wallet: Pick<LoyaltyWallet, "available" | "nextExpiryAt">): string {
+  return fillTemplate(templates.loyalty_credit, {
+    nome: firstNameOf(name),
+    saldo: formatBRL(wallet.available),
+    validade: wallet.nextExpiryAt ? formatDate(wallet.nextExpiryAt) : "",
+    loja: siteConfig.name,
+  });
 }

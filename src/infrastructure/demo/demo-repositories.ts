@@ -61,6 +61,7 @@ import {
   type OrderStatus,
 } from "@/domain/order";
 import type { CustomerRecord, CustomerRecordData, HiddenCustomer } from "@/domain/customer";
+import type { LoyaltyWallet } from "@/domain/loyalty";
 import { toLocalIsoDate, type Expense, type ExpenseData, type Revenue, type RevenueData } from "@/domain/finance";
 import type { Lead, LeadData, LeadStage } from "@/domain/lead";
 import { DEFAULT_MESSAGE_TEMPLATES, type MessageTemplates } from "@/domain/message-template";
@@ -75,6 +76,7 @@ import type { StoreSettings } from "@/domain/store-settings";
 import type { Testimonial, TestimonialData } from "@/domain/testimonial";
 import { claimDemoHold } from "./demo-checkout-holds";
 import { applyDemoCoupon } from "./demo-coupons";
+import { demoLoyaltyCredit, demoLoyaltyWallets } from "./demo-loyalty";
 import { newId, simulateLatency, type DemoDatabase, type DemoState } from "./demo-database";
 import { SEED_NEWS } from "./seed";
 
@@ -348,6 +350,7 @@ const withCart = (order: Order): Order => ({
   refundAmount: order.refundAmount ?? null,
   refundNote: order.refundNote ?? null,
   refundCreditCode: order.refundCreditCode ?? null,
+  loyaltyCredit: order.loyaltyCredit ?? 0,
 });
 
 /** Como `public_order_json`: só o pedido principal lista as contas do carrinho, ele primeiro. */
@@ -366,6 +369,7 @@ function withCartItems(orders: readonly Order[], order: Order): Order {
       accountPlatform: item.accountPlatform,
       total: item.total,
       discount: item.discount,
+      loyaltyCredit: item.loyaltyCredit ?? 0,
       status: item.status,
     })),
   };
@@ -466,7 +470,13 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
       const subtotal = prices.reduce((sum, price) => sum + price, 0);
       const coupon = input.couponCode ? applyDemoCoupon(state, input.couponCode, subtotal) : null;
       const shares = splitCouponDiscount(prices, coupon?.discount ?? 0);
-      const total = subtotal - (coupon?.discount ?? 0);
+      const discounted = prices.map((price, index) => price - (shares[index] ?? 0));
+      const afterCoupon = subtotal - (coupon?.discount ?? 0);
+      // Como `apply_loyalty_credit`: o saldo do cliente abate depois do cupom, repartido do mesmo jeito.
+      const split = input.paymentMethod === "two_cards" || input.paymentMethod === "card_pix";
+      const credit = demoLoyaltyCredit(state, input.customer, afterCoupon, split, input.firstPartCents);
+      const creditShares = splitCouponDiscount(discounted, credit);
+      const total = afterCoupon - credit;
       const expiresAt = new Date(now + RESERVATION_HOLD_MINUTES * MINUTE_MS).toISOString();
       const codes = accounts.map(() => generateOrderCode());
       const cartCode = accounts.length > 1 ? (codes[0] ?? null) : null;
@@ -479,9 +489,10 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
         accountPlatform: account.platform,
         customer: { ...input.customer, email },
         paymentMethod: input.paymentMethod,
-        total: account.price - (shares[index] ?? 0),
+        total: (discounted[index] ?? account.price) - (creditShares[index] ?? 0),
         couponCode: coupon?.code ?? null,
         discount: shares[index] ?? 0,
+        loyaltyCredit: creditShares[index] ?? 0,
         status: "awaiting_payment",
         expiresAt,
         createdAt: new Date(now).toISOString(),
@@ -804,6 +815,10 @@ export class DemoCustomerRepository implements AdminCustomerRepository {
 
   async listHidden(): Promise<HiddenCustomer[]> {
     return this.db.read().hiddenCustomers ?? [];
+  }
+
+  async listLoyaltyWallets(): Promise<LoyaltyWallet[]> {
+    return demoLoyaltyWallets(this.db.read());
   }
 
   async hide(keys: readonly string[]): Promise<void> {

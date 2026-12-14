@@ -9,6 +9,7 @@ export const MESSAGE_TEMPLATE_KEYS = [
   "device_line",
   "backup_codes_line",
   "instagram_warranty_line",
+  "loyalty_credit",
 ] as const;
 
 export type MessageTemplateKey = (typeof MESSAGE_TEMPLATE_KEYS)[number];
@@ -31,6 +32,8 @@ export const TEMPLATE_VARIABLES = [
   "dispositivo",
   "codigos_reserva",
   "dias",
+  "saldo",
+  "validade",
 ] as const;
 
 export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number];
@@ -88,6 +91,11 @@ export const MESSAGE_TEMPLATE_INFO: Record<MessageTemplateKey, { title: string; 
     when: "Vai no fim do \"Conta entregue\" quando a conta é do Instagram: o que não pode mudar durante a garantia",
     variables: ["dias"],
   },
+  loyalty_credit: {
+    title: "Cashback disponível",
+    when: "Avisar o cliente do saldo do cartão fidelidade (botão na aba Clientes)",
+    variables: ["nome", "saldo", "validade", "loja"],
+  },
 };
 
 export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
@@ -139,6 +147,8 @@ export const DEFAULT_MESSAGE_TEMPLATES: MessageTemplates = {
     "*Atenção, conta do Instagram:* durante os {dias} dias de garantia, deixe a conta parada. Não altere nada: e-mail, senha, foto, nome ou @.",
     "Depois dos {dias} dias, pode mudar tudo.",
   ].join("\n"),
+  loyalty_credit:
+    "Oi, {nome}! Aqui é da {loja}. Você tem *{saldo}* de cashback para usar na próxima compra, válido até {validade}. É só finalizar o pedido com o mesmo CPF e WhatsApp que o desconto entra sozinho.",
 };
 
 export const MAX_TEMPLATE_LENGTH = 1000;
@@ -165,6 +175,8 @@ export const VARIABLE_LABEL: Record<TemplateVariable, string> = {
   dispositivo: "Aparelho da conta (iPhone ou Android)",
   codigos_reserva: "Códigos reserva do Instagram",
   dias: "Dias de garantia",
+  saldo: "Saldo de cashback disponível",
+  validade: "Data em que o saldo vence",
 };
 
 const LOGIN_VARIABLES = ["email", "senha", "usuario", "senha_perfil"] as const;
