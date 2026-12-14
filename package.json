@@ -19,6 +19,7 @@
     "db:test:helper-expenses": "node scripts/db-test-helper-expenses.mjs",
     "db:test:public-praise": "node scripts/db-test-public-praise.mjs",
     "db:test:loyalty": "node scripts/db-test-loyalty.mjs",
+    "db:test:tag-messages": "node scripts/db-test-tag-messages.mjs",
     "test:referral": "node scripts/referral-match-check.ts",
     "test:profile-link": "node scripts/profile-link-check.ts"
   },

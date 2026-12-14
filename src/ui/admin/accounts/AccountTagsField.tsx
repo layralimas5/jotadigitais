@@ -5,6 +5,8 @@ import { MAX_ACCOUNT_TAG_LENGTH, MAX_ACCOUNT_TAGS, normalizeAccountTags, type Sh
 import type { Platform } from "@/domain/platform";
 import { MONETIZED_TAG_KEY, SHOP_TAG_KEY, customTagKey } from "@/domain/tag-color";
 import { tagColorStyle } from "@/ui/components/account/AccountBadges";
+import { publishTagColor } from "@/ui/hooks/useTagColors";
+import { publishTagMessage } from "@/ui/hooks/useTagMessages";
 import { cn } from "@/ui/lib/cn";
 import { useAdminQuery } from "../hooks";
 import { DeleteTagPanel, type DeletableTag } from "./DeleteTagPanel";
@@ -142,6 +144,8 @@ export function AccountTagsField({ platform, value, error, onChange }: AccountTa
   const colors = useAdminTagColors();
   // Criada nesta ficha e desmarcada antes de salvar: continua na lista até sair da página.
   const [drafted, setDrafted] = useState<string[]>([]);
+  // Última tag criada: o painel de cor e mensagem abre nela, para o Jota escrever a mensagem na hora.
+  const [justCreated, setJustCreated] = useState<string | null>(null);
   const options = normalizeAccountTags([...created, ...drafted, ...value.tags]).sort((a, b) => a.localeCompare(b, "pt-BR"));
   const full = value.tags.length >= MAX_ACCOUNT_TAGS;
   const isSelected = (tag: string) => value.tags.some((current) => sameTag(current, tag));
@@ -151,13 +155,16 @@ export function AccountTagsField({ platform, value, error, onChange }: AccountTa
 
   const create = (tag: string) => {
     setDrafted((current) => normalizeAccountTags([...current, tag]));
+    setJustCreated(customTagKey(tag));
     if (!isSelected(tag)) onChange({ tags: normalizeAccountTags([...value.tags, tag]) });
   };
 
   const deletable: DeletableTag[] = options.map((tag) => ({ label: tag, accounts: usage.get(tag.toLowerCase()) ?? 0 }));
 
-  /** Tag apagada de todas as contas: sai também desta ficha (sem precisar salvar) e da lista. */
+  /** Tag apagada de todas as contas: sai também desta ficha (sem precisar salvar) e da lista, com a cor e a mensagem. */
   const onTagDeleted = (tag: string) => {
+    publishTagColor(customTagKey(tag), null);
+    publishTagMessage(customTagKey(tag), null);
     setDrafted((current) => current.filter((item) => !sameTag(item, tag)));
     if (isSelected(tag)) onChange({ tags: value.tags.filter((current) => !sameTag(current, tag)) });
     reload();
@@ -214,10 +221,10 @@ export function AccountTagsField({ platform, value, error, onChange }: AccountTa
       </p>
       {drafted.length > 0 && (
         <p role="status" className="mt-2 text-xs font-medium text-electric-soft">
-          Tag criada. Para gravar nesta conta, clique em Salvar no fim da ficha.
+          Tag criada. Se quiser, já escolha a cor e a mensagem dela abaixo. Para gravar a tag nesta conta, clique em Salvar no fim da ficha.
         </p>
       )}
-      <TagColorPicker tags={colorable} />
+      <TagColorPicker tags={colorable} focusKey={justCreated} />
       <DeleteTagPanel tags={deletable} onDeleted={onTagDeleted} />
     </fieldset>
   );

@@ -8,6 +8,7 @@ import { cn } from "@/ui/lib/cn";
 import { useAdminDeps } from "../admin-view";
 import { useAdminQuery } from "../hooks";
 import { useToast } from "../toast";
+import { TagMessageEditor, useAdminTagMessages } from "./TagMessageEditor";
 
 export interface ColorableTag {
   key: string;
@@ -26,19 +27,40 @@ export function useAdminTagColors() {
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric";
 
+function optionLabel(tag: ColorableTag, hasColor: boolean, hasMessage: boolean): string {
+  const extras = [hasColor && "cor", hasMessage && "mensagem"].filter(Boolean);
+  return extras.length > 0 ? `${tag.label} (com ${extras.join(" e ")})` : tag.label;
+}
+
+interface TagColorPickerProps {
+  tags: readonly ColorableTag[];
+  /** Tag recém-criada: o painel abre já nela, para o Jota dar cor e mensagem na hora. */
+  focusKey?: string | null;
+}
+
 /**
- * O Jota escolhe a tag, escolhe a cor de fundo e salva. A cor vale para todas as contas com essa tag,
- * no painel, no card da vitrine e na página da conta.
+ * O Jota escolhe a tag, a cor de fundo e a mensagem na descrição. As duas valem para todas as contas com essa tag:
+ * a cor no painel, no card da vitrine e na página da conta; a mensagem no "Sobre esta conta".
  */
-export function TagColorPicker({ tags }: { tags: readonly ColorableTag[] }) {
+export function TagColorPicker({ tags, focusKey = null }: TagColorPickerProps) {
   const deps = useAdminDeps();
   const toast = useToast();
   const colors = useTagColors();
+  const messages = useAdminTagMessages();
   const selectId = useId();
   const [open, setOpen] = useState(false);
   const [tagKey, setTagKey] = useState(tags[0]?.key ?? "");
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [focused, setFocused] = useState<string | null>(null);
+
+  // Ajuste durante o render (sem efeito): tag nova criada na ficha abre o painel nela.
+  if (focusKey && focusKey !== focused && tags.some((tag) => tag.key === focusKey)) {
+    setFocused(focusKey);
+    setOpen(true);
+    setTagKey(focusKey);
+    setDraft(null);
+  }
 
   const current = tags.find((tag) => tag.key === tagKey) ?? tags[0];
   const saved = current ? colors[current.key] : undefined;
@@ -77,7 +99,7 @@ export function TagColorPicker({ tags }: { tags: readonly ColorableTag[] }) {
         onClick={() => setOpen(true)}
         className={cn("mt-3 inline-flex items-center gap-1.5 rounded-full text-xs font-medium text-fog hover:text-white", focusRing)}
       >
-        <Palette aria-hidden className="size-3.5" /> Mudar a cor das tags
+        <Palette aria-hidden className="size-3.5" /> Cor e mensagem das tags
       </button>
     );
   }
@@ -97,7 +119,7 @@ export function TagColorPicker({ tags }: { tags: readonly ColorableTag[] }) {
           >
             {tags.map((tag) => (
               <option key={tag.key} value={tag.key}>
-                {colors[tag.key] ? `${tag.label} (com cor)` : tag.label}
+                {optionLabel(tag, Boolean(colors[tag.key]), Boolean(messages[tag.key]))}
               </option>
             ))}
           </select>
@@ -175,15 +197,18 @@ export function TagColorPicker({ tags }: { tags: readonly ColorableTag[] }) {
             Tirar cor
           </button>
         )}
-        <button type="button" onClick={close} className={cn("ml-auto rounded text-xs text-mist hover:text-white", focusRing)}>
-          Fechar
-        </button>
       </div>
       <p className="mt-3 text-xs text-mist" aria-live="polite">
         {saving
           ? "Salvando a cor..."
           : "Clicou na cor, já salvou: vale na hora para todas as contas com essa tag, aqui e no site. Em Outra cor, escolha e clique em Salvar esta cor."}
       </p>
+      {current && <TagMessageEditor key={current.key} tag={current} />}
+      <div className="mt-4 flex justify-end">
+        <button type="button" onClick={close} className={cn("rounded text-xs text-mist hover:text-white", focusRing)}>
+          Fechar
+        </button>
+      </div>
     </div>
   );
 }

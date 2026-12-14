@@ -85,6 +85,7 @@ import type {
   AdminSession,
   AdminSiteContentRepository,
   AdminTagColorRepository,
+  AdminTagMessageRepository,
   AdminLegalDocumentRepository,
   AdminStoreSettingsRepository,
   AdminStoreFeatureRepository,
@@ -137,6 +138,7 @@ import {
   signInSchema,
   siteContentSchema,
   tagColorSchema,
+  tagMessageSchema,
   accountPricingRuleSchema,
   legalPublishSchema,
   soldTotalSchema,
@@ -156,6 +158,7 @@ export interface AdminDeps {
   features: AdminStoreFeatureRepository;
   siteContent: AdminSiteContentRepository;
   tagColors: AdminTagColorRepository;
+  tagMessages: AdminTagMessageRepository;
   legal: AdminLegalDocumentRepository;
   leads: AdminLeadRepository;
   customers: AdminCustomerRepository;
@@ -902,12 +905,19 @@ export function setSoldTotal(deps: AdminDeps, raw: unknown): Promise<number> {
   return deps.settings.setSoldTotal(parseOrThrow(soldTotalSchema, raw));
 }
 
-export { getSiteContent, getTagColors } from "./use-cases";
+export { getSiteContent, getTagColors, getTagMessages } from "./use-cases";
 
 /** Salva (ou tira, com cor nula) a cor de uma tag. Vale na hora para todas as contas que usam a tag. */
 export async function saveTagColor(deps: AdminDeps, raw: unknown): Promise<void> {
   const { key, color } = parseOrThrow(tagColorSchema, raw);
   await deps.tagColors.set(key, color);
+}
+
+/** Salva (ou tira, com mensagem vazia) a mensagem de uma tag na descrição. Vale para todas as contas com a tag. */
+export async function saveTagMessage(deps: AdminDeps, raw: unknown): Promise<string | null> {
+  const { key, message } = parseOrThrow(tagMessageSchema, raw);
+  await deps.tagMessages.set(key, message);
+  return message;
 }
 
 export async function saveSiteContent(deps: AdminDeps, raw: unknown): Promise<SiteContent> {

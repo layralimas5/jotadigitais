@@ -10,6 +10,7 @@ import { countriesInStock } from "./catalog";
 import { MAX_CART_ITEMS, type Order } from "@/domain/order";
 import { checkSplit, isSplitPlan } from "@/domain/payment";
 import type { TagColors } from "@/domain/tag-color";
+import type { TagMessages } from "@/domain/tag-message";
 import { DEFAULT_SITE_CONTENT, mergeWithDefaults, type SiteContent } from "@/domain/site-content";
 import type { PublicPraise } from "@/domain/site-feedback";
 import type { StoreSettings } from "@/domain/store-settings";
@@ -26,6 +27,7 @@ import type {
   SiteFeedbackService,
   StockAlertService,
   TagColorRepository,
+  TagMessageRepository,
   LegalDocumentRepository,
   StoreSettingsRepository,
   TestimonialRepository,
@@ -43,6 +45,7 @@ export interface UseCaseDeps {
   settings: StoreSettingsRepository;
   siteContent: SiteContentRepository;
   tagColors: TagColorRepository;
+  tagMessages: TagMessageRepository;
   legal: LegalDocumentRepository;
   privacy: PrivacyService;
   coupons: CouponService;
@@ -70,6 +73,11 @@ export function submitSiteFeedback(deps: Pick<UseCaseDeps, "siteFeedback">, raw:
 /** Cor de fundo de cada tag, como o Jota salvou na ficha da conta. */
 export function getTagColors(deps: Pick<UseCaseDeps, "tagColors">): Promise<TagColors> {
   return deps.tagColors.list();
+}
+
+/** Mensagem de cada tag para a descrição da conta, como o Jota salvou na ficha da conta. */
+export function getTagMessages(deps: Pick<UseCaseDeps, "tagMessages">): Promise<TagMessages> {
+  return deps.tagMessages.list();
 }
 
 /** Textos do site: o que foi salvo por cima do padrão. Se algo salvo não passar na validação, vale o texto original. */

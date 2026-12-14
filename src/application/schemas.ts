@@ -50,6 +50,7 @@ import {
 import { CATALOG_CARD_NAME_MAX, CATALOG_CARD_TEXT_MAX, CATALOG_CARDS, FAQ_TOPICS, isPageButtonUrl, MAX_ABOUT_HIGHLIGHTS, MAX_ABOUT_PHOTOS, MAX_PAGE_BUTTONS, MAX_PARTNER_STEPS, MAX_PROOF_POINTS, PAGE_BUTTON_ACTIONS, PROOF_ICONS, type CatalogCard } from "@/domain/site-content";
 import { isSiteVideoUrl, NO_SITE_VIDEO } from "@/domain/site-video";
 import { HEX_COLOR_PATTERN, MAX_TAG_KEY_LENGTH, TAG_KEY_PATTERN } from "@/domain/tag-color";
+import { TAG_MESSAGE_MAX } from "@/domain/tag-message";
 import { STOCK_ALERT_CATEGORIES } from "@/domain/stock-alert";
 import { FEEDBACK_KINDS, FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from "@/domain/site-feedback";
 import { TESTIMONIAL_KINDS } from "@/domain/testimonial";
@@ -941,9 +942,22 @@ const proofPoint = z.preprocess(
   z.object({ text: copy(40), icon: z.enum(PROOF_ICONS).catch("auto") }),
 );
 
+const tagKeyField = z.string().trim().toLowerCase().max(MAX_TAG_KEY_LENGTH).regex(TAG_KEY_PATTERN, "Tag inválida.");
+
 export const tagColorSchema = z.object({
-  key: z.string().trim().toLowerCase().max(MAX_TAG_KEY_LENGTH).regex(TAG_KEY_PATTERN, "Tag inválida."),
+  key: tagKeyField,
   color: z.string().trim().toLowerCase().regex(HEX_COLOR_PATTERN, "Escolha uma cor válida.").nullable(),
+});
+
+/** Mensagem em branco vira nula: tira a mensagem da tag. */
+export const tagMessageSchema = z.object({
+  key: tagKeyField,
+  message: z
+    .string()
+    .trim()
+    .max(TAG_MESSAGE_MAX, `Use no máximo ${TAG_MESSAGE_MAX} caracteres.`)
+    .nullable()
+    .transform((value) => (value ? value : null)),
 });
 
 export const siteContentSchema = z.object({
