@@ -30,6 +30,9 @@ import {
   type AffiliateClick,
   type AffiliateCommission,
   type AffiliateCoupon,
+  type AffiliateCouponEntry,
+  type AffiliateCouponRequest,
+  COUPON_REVIEWS,
   type AffiliateMe,
   type AffiliateProgram,
   type AffiliateProgramData,
@@ -294,6 +297,8 @@ async function readAnnouncements(client: SupabaseClient): Promise<AffiliateAnnou
 }
 
 const couponRowSchema = z.object({ code: z.string(), kind: z.enum(COMMISSION_KINDS), value: z.number() });
+const couponEntryRowSchema = couponRowSchema.extend({ id: z.string(), active: z.boolean(), affiliate_review: z.enum(COUPON_REVIEWS).nullable() });
+const couponRequestRowSchema = z.object({ code: z.string(), review: z.enum(COUPON_REVIEWS).exclude(["approved"]) });
 
 const payoutRowSchema = z.object({
   id: z.string(),
@@ -588,10 +593,20 @@ export class SupabaseAffiliateAdminRepository implements AffiliateAdminRepositor
     return readClicks(this.client);
   }
 
-  async listCoupons(affiliateId: string): Promise<AffiliateCoupon[]> {
-    const { data, error } = await this.client.from("coupons").select("code, kind, value").eq("affiliate_id", affiliateId).order("created_at", { ascending: false });
+  async listCoupons(affiliateId: string): Promise<AffiliateCouponEntry[]> {
+    const { data, error } = await this.client.from("coupons").select("id, code, kind, value, active, affiliate_review").eq("affiliate_id", affiliateId).order("created_at", { ascending: false });
     if (error) fail(error);
-    return data.map((raw) => couponRowSchema.parse(raw));
+    return data.map((raw) => {
+      const { affiliate_review: review, ...coupon } = couponEntryRowSchema.parse(raw);
+      return { ...coupon, review };
+    });
+  }
+
+  async reviewCoupon(couponId: string, approve: boolean): Promise<void> {
+    const change = approve ? { active: true } : { affiliate_review: "rejected" };
+    const { data, error } = await this.client.from("coupons").update(change).eq("id", couponId).eq("affiliate_review", "pending").select("id");
+    if (error) fail(error);
+    if (data.length === 0) throw new Error("Este cupom não está mais em análise. Atualize a página.");
   }
 
   async createCoupon(affiliateId: string, coupon: AffiliateCoupon): Promise<void> {
@@ -916,12 +931,21 @@ export class SupabaseAffiliatePortalService implements AffiliatePortalService {
     if (error) fail(error);
     if (!data) return null;
     const affiliate = toAffiliate(data);
-    const [coupon, previous] = await Promise.all([
-      affiliate.status === "approved" ? this.myCoupon() : Promise.resolve(null),
+    const approved = affiliate.status === "approved";
+    const [coupon, couponRequest, previous] = await Promise.all([
+      approved ? this.myCoupon() : Promise.resolve(null),
+      approved ? this.myCouponRequest() : Promise.resolve(null),
       readPreviousCodes(this.client, affiliate.id),
     ]);
     affiliate.previousCodes = previous.get(affiliate.id) ?? [];
-    return { ...affiliate, coupon };
+    return { ...affiliate, coupon, couponRequest };
+  }
+
+  private async myCouponRequest(): Promise<AffiliateCouponRequest | null> {
+    const { data, error } = await this.client.rpc("my_affiliate_coupon_request");
+    if (error) fail(error);
+    const [first] = z.array(couponRequestRowSchema).parse(data);
+    return first ?? null;
   }
 
   private async myCoupon(): Promise<AffiliateCoupon | null> {
@@ -1099,7 +1123,7 @@ export class SupabaseAffiliatePortalService implements AffiliatePortalService {
 // Link do afiliado no site
 // ---------------------------------------------------------------------------
 
-const trackedSchema = z.object({ click_id: z.string(), link_days: z.number() }).nullable();
+const trackedSchema = z.object({ click_id: z.string() }).nullable();
 
 export class SupabaseAffiliateTrackingService implements AffiliateTrackingService {
   constructor(private readonly client: SupabaseClient) {}
@@ -1108,7 +1132,7 @@ export class SupabaseAffiliateTrackingService implements AffiliateTrackingServic
     const { data, error } = await this.client.rpc("track_affiliate_click", { p_code: code, p_account_slug: accountSlug });
     if (error) fail(error);
     const tracked = trackedSchema.parse(data);
-    return tracked ? { clickId: tracked.click_id, linkDays: tracked.link_days } : null;
+    return tracked ? { clickId: tracked.click_id } : null;
   }
 
   async attach(orderCode: string, clickId: string): Promise<boolean> {

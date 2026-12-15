@@ -238,12 +238,47 @@ async function selfMadeCoupon() {
   check(created.rows[0]?.code === "BRUNO" && created.rows[0]?.value === 0 && created.rows[0]?.kind === "percent", "o afiliado cria BRUNO sem desconto");
   const stored = await db.query(`select affiliate_id, created_by_affiliate from public.coupons where code = 'BRUNO'`);
   check(stored.rows[0]?.affiliate_id === BRUNO_ID && stored.rows[0]?.created_by_affiliate === true, "o cupom fica ligado a ele e marcado como criado por ele");
+  const request = () => as(BRUNO_USER, () => db.query(`select * from public.my_affiliate_coupon_request()`)).then((r) => r.rows[0]);
+  const mineNow = () => as(BRUNO_USER, () => db.query(`select * from public.my_affiliate_coupon()`)).then((r) => r.rows[0]);
+  const review = (code, change) => as(ADMIN_ID, () => db.query(`update public.coupons set ${change} where code = $1 and affiliate_review = 'pending' returning id`, [code]));
+  check((await request())?.review === "pending" && (await mineNow()) === undefined, "o cupom nasce em análise e ainda não vale no painel dele");
+  const account = await newAccount(50000);
+  const blocked = await as(null, () => db.query(`select public.preview_coupon('BRUNO', $1) as data`, [account])).then((r) => r.rows[0].data, (error) => ({ error: error.message }));
+  check(String(blocked.error).includes("coupon_inactive"), "cliente não usa cupom em análise");
+  check((await errorOf(() => create("BRUNO2"))).includes("coupon_pending"), "com cupom em análise, não pede outro");
+  const self = await as(BRUNO_USER, () => db.query(`update public.coupons set active = true where code = 'BRUNO' returning id`)).then((r) => r.rows.length, () => 0);
+  check(self === 0, "o afiliado não aprova o próprio cupom");
+  await review("BRUNO", "affiliate_review = 'rejected'");
+  check((await request())?.review === "rejected", "recusado: o painel dele mostra");
+  await create("BRUNOLIMA");
+  check((await request())?.code === "BRUNOLIMA", "depois da recusa ele pede outro nome");
+  await review("BRUNOLIMA", "active = true");
+  const approvedRow = await db.query(`select active, affiliate_review from public.coupons where code = 'BRUNOLIMA'`);
+  check(approvedRow.rows[0].active && approvedRow.rows[0].affiliate_review === "approved" && (await request()) === undefined, "aprovado: passa a valer e sai da análise");
+  const mine = { rows: [await mineNow()] };
+  check(mine.rows[0]?.code === "BRUNOLIMA" && mine.rows[0]?.value === 0, "o painel dele lê o cupom 0%");
+  const notice = await db.query(`select 1 from public.notifications where title = 'Cupom de afiliado para aprovar'`);
   check((await errorOf(() => create("BRUNO2"))).includes("coupon_exists"), "com cupom valendo, não cria outro");
-  const mine = await as(BRUNO_USER, () => db.query(`select * from public.my_affiliate_coupon()`));
-  check(mine.rows[0]?.code === "BRUNO" && mine.rows[0]?.value === 0, "o painel dele lê o cupom 0%");
-  const notice = await db.query(`select 1 from public.notifications where title = 'Cupom criado por afiliado'`);
-  check(notice.rows.length === 1, "a loja recebe o aviso do cupom novo");
+  check(notice.rows.length === 2, "a loja recebe o aviso do cupom novo");
   check((await errorOf(() => as(null, () => db.query(`select * from public.create_my_affiliate_coupon('ANON')`)))) !== "", "anon não cria cupom");
+}
+
+async function permanentLink() {
+  console.log("\nlink permanente");
+  const clickId = (await track("brunooo")).click_id;
+  await db.query(`update public.affiliate_clicks set created_at = now() - interval '2 years' where id = $1`, [clickId]);
+  const attach = async () => {
+    // O banco limita pedidos em aberto por CPF.
+    await db.exec(`update public.orders set status = 'canceled' where status = 'awaiting_payment'`);
+    const order = await placeOrder(null);
+    return as(null, () => db.query(`select public.attach_affiliate_click($1, $2) as ok`, [order.code, clickId])).then((r) => r.rows[0].ok);
+  };
+  check((await attach()) === true, "clique de 2 anos atrás ainda liga o pedido ao afiliado");
+  const setDays = (days) => as(ADMIN_ID, () => db.query(`update public.affiliate_program set link_days = $1 where id`, [days]));
+  await setDays(30);
+  check((await attach()) === false, "com prazo de 30 dias, o mesmo clique não conta");
+  check((await errorOf(() => setDays(400))).includes("link_days"), "prazo de 400 dias: recusado");
+  check((await errorOf(() => setDays(36500))) === "", "volta para permanente");
 }
 
 async function whatsappMessage() {
@@ -262,6 +297,7 @@ await changeCode();
 await whatsappCode();
 await referralCoupon();
 await selfMadeCoupon();
+await permanentLink();
 await whatsappMessage();
 console.log(failures === 0 ? "\ntudo ok" : `\n${failures} falha(s)`);
 process.exit(failures === 0 ? 0 : 1);

@@ -8,7 +8,7 @@ import {
   requestAffiliatePayout,
   type AffiliateHome,
 } from "@/application/affiliate-use-cases";
-import { affiliateText, commissionRuleLabel, normalizeAffiliateCode, type CommissionRule } from "@/domain/affiliate";
+import { affiliateText, commissionRuleLabel, normalizeAffiliateCode, type AffiliateCouponRequest, type CommissionRule } from "@/domain/affiliate";
 import { normalizeCouponCode } from "@/domain/coupon";
 import { commissionRuleSummary } from "@/domain/affiliate-commission-rules";
 import {
@@ -248,8 +248,32 @@ export function BalanceCouponCard({ home, onChanged }: { home: AffiliateHome; on
   );
 }
 
-/** Sem cupom valendo: ele cria o cupom de indicação com o nome dele (sem desconto, a venda conta para ele). */
-export function CreateMyCoupon({ suggestion, onCreated }: { suggestion: string; onCreated: () => void }) {
+/** Sem cupom valendo: mostra o pedido em análise ou o formulário para pedir (de novo, se a loja recusou). */
+export function MyCouponRequest({ request, suggestion, onCreated }: { request: AffiliateCouponRequest | null; suggestion: string; onCreated: () => void }) {
+  if (request?.review === "pending") {
+    return (
+      <p role="status" className="mt-4 flex items-start gap-2 rounded-2xl border border-line bg-ink/60 p-4 text-sm text-fog">
+        <TicketPercent aria-hidden className="size-5 shrink-0 text-electric" />
+        <span>
+          Seu cupom <strong className="font-mono text-white">{request.code}</strong> está em análise. Quando a loja aprovar, ele aparece aqui e passa a valer.
+        </span>
+      </p>
+    );
+  }
+  return (
+    <>
+      {request && (
+        <p className="mt-4 text-sm text-amber-200">
+          A loja não aprovou o cupom <strong className="font-mono">{request.code}</strong>. Escolha outro nome.
+        </p>
+      )}
+      <CreateMyCoupon suggestion={request ? "" : suggestion} onCreated={onCreated} />
+    </>
+  );
+}
+
+/** Pede o cupom de indicação com o nome dele (sem desconto, a venda conta para ele). */
+function CreateMyCoupon({ suggestion, onCreated }: { suggestion: string; onCreated: () => void }) {
   const id = useId();
   const portal = useAffiliatePortal();
   const action = usePanelAction(onCreated);
@@ -266,7 +290,7 @@ export function CreateMyCoupon({ suggestion, onCreated }: { suggestion: string; 
         <TicketPercent aria-hidden className="size-5 shrink-0 text-electric" /> Crie o seu cupom
       </p>
       <p className="mt-1 text-xs text-mist">
-        Um cupom com o seu nome, sem desconto: o cliente digita no checkout, paga o preço normal e a venda é sua, mesmo sem abrir o seu link.
+        Um cupom com o seu nome, sem desconto: o cliente digita no checkout, paga o preço normal e a venda é sua, mesmo sem abrir o seu link. A loja aprova antes de valer.
       </p>
       <label htmlFor={id} className="mt-3 block text-xs font-medium text-fog">
         Nome do cupom
@@ -282,7 +306,7 @@ export function CreateMyCoupon({ suggestion, onCreated }: { suggestion: string; 
           className="h-10 min-w-0 flex-1 rounded-full border border-line bg-ink/70 px-4 font-mono text-sm text-white uppercase focus:border-electric focus:outline-none"
         />
         <Button type="submit" variant="secondary" disabled={!code || action.pending || action.readOnly}>
-          {action.pending ? "Criando..." : "Criar meu cupom"}
+          {action.pending ? "Enviando..." : "Pedir meu cupom"}
         </Button>
       </div>
       <ActionError message={action.error} />

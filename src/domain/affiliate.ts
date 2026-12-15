@@ -56,7 +56,7 @@ export interface AffiliateProgramData {
   enabled: boolean;
   autoApprove: boolean;
   commission: CommissionRule;
-  /** Por quantos dias o clique no link vale. */
+  /** Por quantos dias o clique no link vale (PERMANENT_LINK_DAYS = não vence). */
   linkDays: number;
   minWithdrawal: Cents;
   dailyAutoLimit: Cents;
@@ -125,11 +125,17 @@ export interface AffiliateProgram extends AffiliateProgramData {
   updatedAt: string;
 }
 
+/** Prazo que a loja grava quando o link não vence (100 anos, aceito por affiliate_program_link_days_check). */
+export const PERMANENT_LINK_DAYS = 36_500;
+export const DEFAULT_LINK_DAYS = 30;
+export const isPermanentLink = (linkDays: number) => linkDays === PERMANENT_LINK_DAYS;
+export const linkDaysLabel = (linkDays: number) => `${linkDays} ${linkDays === 1 ? "dia" : "dias"}`;
+
 export const DEFAULT_AFFILIATE_PROGRAM: AffiliateProgram = {
   enabled: false,
   autoApprove: false,
   commission: { kind: "percent", value: 10 },
-  linkDays: 30,
+  linkDays: DEFAULT_LINK_DAYS,
   minWithdrawal: 100,
   dailyAutoLimit: 50000,
   manualApprovalAbove: 20000,
@@ -175,6 +181,8 @@ export interface AffiliateStatusChange {
 /** O que o próprio afiliado vê de si. */
 export interface AffiliateMe extends Affiliate {
   coupon: AffiliateCoupon | null;
+  /** Último cupom que ele pediu, enquanto está em análise ou se foi recusado. */
+  couponRequest: AffiliateCouponRequest | null;
 }
 
 export interface AffiliateCoupon {
@@ -184,17 +192,41 @@ export interface AffiliateCoupon {
   value: number;
 }
 
+export const COUPON_REVIEWS = ["pending", "approved", "rejected"] as const;
+/** Análise da loja para o cupom que o próprio afiliado criou. */
+export type CouponReview = (typeof COUPON_REVIEWS)[number];
+
+export interface AffiliateCouponRequest {
+  code: string;
+  review: Exclude<CouponReview, "approved">;
+}
+
+/** Cupom na ficha do afiliado. */
+export interface AffiliateCouponEntry extends AffiliateCoupon {
+  id: string;
+  active: boolean;
+  /** Nulo = criado pela loja. */
+  review: CouponReview | null;
+}
+
+/** Último cupom que o afiliado pediu, se ainda não foi aprovado. `coupons` do mais novo para o mais antigo. */
+export function couponRequestOf(coupons: readonly AffiliateCouponEntry[]): AffiliateCouponRequest | null {
+  const latest = coupons.find((coupon) => coupon.review !== null);
+  return latest?.review === "pending" || latest?.review === "rejected" ? { code: latest.code, review: latest.review } : null;
+}
+
 /** Cupom de indicação: não dá desconto, só faz a venda contar para o afiliado. */
 export const isReferralOnlyCoupon = (coupon: Pick<AffiliateCoupon, "kind" | "value">) => coupon.kind === "percent" && coupon.value === 0;
 
 /** Erros do cupom que o afiliado cria no painel (create_my_affiliate_coupon). */
-export const MY_COUPON_ERRORS = ["coupon_code_taken", "invalid_coupon_code", "coupon_exists", "too_many_attempts", "forbidden"] as const;
+export const MY_COUPON_ERRORS = ["coupon_code_taken", "invalid_coupon_code", "coupon_exists", "coupon_pending", "too_many_attempts", "forbidden"] as const;
 export type MyCouponError = (typeof MY_COUPON_ERRORS)[number];
 
 export const MY_COUPON_MESSAGE: Record<MyCouponError, string> = {
   coupon_code_taken: "Esse cupom já existe. Escolha outro nome.",
   invalid_coupon_code: "Use de 3 a 30 letras, números, - ou _ (sem espaço).",
   coupon_exists: "Você já tem um cupom valendo.",
+  coupon_pending: "Seu cupom já está em análise. Espere a loja aprovar.",
   too_many_attempts: "Muitas tentativas hoje. Tente de novo amanhã.",
   forbidden: "Só afiliado aprovado cria cupom.",
 };

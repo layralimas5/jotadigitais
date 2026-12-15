@@ -24,6 +24,8 @@ import {
   type AffiliateClick,
   type AffiliateCommission,
   type AffiliateCoupon,
+  type AffiliateCouponEntry,
+  couponRequestOf,
   type AffiliateMe,
   type AffiliateProgram,
   type AffiliateProgramData,
@@ -388,6 +390,14 @@ function allPayouts(state: DemoState): AffiliatePayout[] {
 }
 
 /** Código de saldo valendo do afiliado: ligado e ainda não usado numa compra paga. */
+function couponEntriesOf(state: DemoState, affiliateId: string): AffiliateCouponEntry[] {
+  const owners = stateOf(state).couponOwners;
+  return (state.coupons ?? [])
+    .filter((coupon) => owners[coupon.code] === affiliateId)
+    .map(({ id, code, kind, value, active, affiliateReview }) => ({ id, code, kind, value, active, review: affiliateReview ?? null }))
+    .reverse();
+}
+
 function activeBalanceCoupon(state: DemoState, affiliateId: string): StoredCoupon | undefined {
   return balanceCouponsOf(state)
     .filter((coupon) => coupon.affiliateBalanceOf === affiliateId && coupon.active && !purchaseWith(state, coupon.code))
@@ -649,12 +659,18 @@ export class DemoAffiliateAdminRepository implements AffiliateAdminRepository {
     return stateOf(this.db.read()).clicks;
   }
 
-  async listCoupons(affiliateId: string): Promise<AffiliateCoupon[]> {
-    const state = this.db.read();
-    const owners = stateOf(state).couponOwners;
-    return (state.coupons ?? [])
-      .filter((coupon) => owners[coupon.code] === affiliateId)
-      .map((coupon) => ({ code: coupon.code, kind: coupon.kind, value: coupon.value }));
+  async listCoupons(affiliateId: string): Promise<AffiliateCouponEntry[]> {
+    return couponEntriesOf(this.db.read(), affiliateId);
+  }
+
+  async reviewCoupon(couponId: string, approve: boolean): Promise<void> {
+    await simulateLatency();
+    this.db.write((state) => {
+      const coupon = (state.coupons ?? []).find((item) => item.id === couponId && item.affiliateReview === "pending");
+      if (!coupon) throw new Error("Este cupom não está mais em análise. Atualize a página.");
+      coupon.active = approve;
+      coupon.affiliateReview = approve ? "approved" : "rejected";
+    });
   }
 
   async createCoupon(affiliateId: string, coupon: AffiliateCoupon): Promise<void> {
@@ -1051,9 +1067,8 @@ export class DemoAffiliatePortalService implements AffiliatePortalService {
     const state = this.db.read();
     const me = this.me(state);
     if (!me) return null;
-    const owners = stateOf(state).couponOwners;
-    const coupon = me.status === "approved" ? (state.coupons ?? []).find((item) => owners[item.code] === me.id && item.active) : undefined;
-    return { ...publicAffiliate(me), coupon: coupon ? { code: coupon.code, kind: coupon.kind, value: coupon.value } : null };
+    const coupons = me.status === "approved" ? couponEntriesOf(state, me.id) : [];
+    return { ...publicAffiliate(me), coupon: coupons.find((coupon) => coupon.active) ?? null, couponRequest: couponRequestOf(coupons) };
   }
 
   async myDocument(): Promise<string | null> {
@@ -1253,11 +1268,12 @@ export class DemoAffiliatePortalService implements AffiliatePortalService {
       const owners = stateOf(state).couponOwners;
       const all = state.coupons ?? [];
       if (all.some((item) => owners[item.code] === me.id && item.active)) throw new Error(MY_COUPON_MESSAGE.coupon_exists);
+      if (couponEntriesOf(state, me.id).some((item) => item.review === "pending")) throw new Error(MY_COUPON_MESSAGE.coupon_pending);
       if (all.some((item) => item.code === code)) throw new CouponCodeTakenError(code);
       const coupon: AffiliateCoupon = { code, kind: "percent", value: 0 };
       state.coupons = [
         ...all,
-        { ...coupon, id: newId("cpn"), active: true, startsAt: null, endsAt: null, maxUses: null, notes: "Cupom de indicação criado pelo afiliado (sem desconto)", createdAt: new Date().toISOString() },
+        { ...coupon, id: newId("cpn"), active: false, affiliateReview: "pending", startsAt: null, endsAt: null, maxUses: null, notes: "Cupom de indicação criado pelo afiliado (sem desconto)", createdAt: new Date().toISOString() },
       ];
       owners[code] = me.id;
       return coupon;
@@ -1276,7 +1292,7 @@ export class DemoAffiliateTrackingService implements AffiliateTrackingService {
       const id = newId("clk");
       const accountId = state.accounts.find((account) => account.slug === accountSlug)?.id ?? null;
       affiliates.clicks.push({ id, affiliateId: owner.id, accountId, createdAt: new Date().toISOString() });
-      return { clickId: id, linkDays: affiliates.program.linkDays };
+      return { clickId: id };
     });
   }
 
@@ -1284,7 +1300,8 @@ export class DemoAffiliateTrackingService implements AffiliateTrackingService {
     return this.db.write((state) => {
       const affiliates = stateOf(state);
       const click = affiliates.clicks.find((item) => item.id === clickId);
-      if (!click || affiliates.orderLinks.some((link) => link.orderCode === orderCode)) return false;
+      const expired = click && Date.parse(click.createdAt) <= Date.now() - affiliates.program.linkDays * 86_400_000;
+      if (!click || expired || affiliates.orderLinks.some((link) => link.orderCode === orderCode)) return false;
       const orders = state.orders.filter((order) => order.code === orderCode || order.cartCode === orderCode);
       const lead = orders.find((order) => order.code === orderCode);
       const couponOwner = lead?.couponCode ? affiliates.couponOwners[lead.couponCode] : undefined;

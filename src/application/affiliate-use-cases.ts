@@ -19,6 +19,8 @@ import {
   type AffiliateCommission,
   normalizeAffiliateCode,
   type AffiliateCoupon,
+  type AffiliateCouponEntry,
+  isPermanentLink,
   type AffiliateMe,
   type AffiliateProgram,
   type CommissionTotals,
@@ -93,7 +95,11 @@ export const affiliateProgramSchema = z.object({
   enabled: z.boolean(),
   autoApprove: z.boolean(),
   commission: commissionRuleSchema,
-  linkDays: z.number({ message: "Informe os dias." }).int("Use um número inteiro.").min(1, "Use pelo menos 1 dia.").max(365, "Use no máximo 365 dias."),
+  linkDays: z
+    .number({ message: "Informe os dias." })
+    .int("Use um número inteiro.")
+    .min(1, "Use pelo menos 1 dia.")
+    .refine((days) => days <= 365 || isPermanentLink(days), "Use no máximo 365 dias ou marque o link como permanente."),
   minWithdrawal: cents("o saque mínimo", 100, 10_000_000),
   dailyAutoLimit: cents("o limite diário", 0, 100_000_000),
   manualApprovalAbove: cents("o valor", 0, 100_000_000),
@@ -334,7 +340,7 @@ export async function loadAffiliatesBoard(deps: AdminAffiliateDeps, now: Date = 
 export interface AffiliateDetail extends AffiliateSummary {
   program: AffiliateProgram;
   commissions: AffiliateCommission[];
-  coupons: AffiliateCoupon[];
+  coupons: AffiliateCouponEntry[];
   partners: Partner[];
   payouts: AffiliatePayout[];
   /** Regras de comissão só dele. */
@@ -513,6 +519,10 @@ export function changeMyAffiliateCode(portal: AffiliatePortalService, raw: unkno
 
 export function createMyAffiliateCoupon(portal: AffiliatePortalService, raw: unknown): Promise<AffiliateCoupon> {
   return portal.createMyCoupon(parseOrThrow(myAffiliateCouponSchema, raw).code);
+}
+
+export function reviewAffiliateCoupon(deps: Pick<AdminAffiliateDeps, "affiliates">, couponId: string, approve: boolean): Promise<void> {
+  return deps.affiliates.reviewCoupon(couponId, approve);
 }
 
 export function createAffiliateCoupon(deps: Pick<AdminAffiliateDeps, "affiliates">, affiliateId: string, raw: unknown): Promise<void> {
@@ -760,22 +770,18 @@ export function shareableAccounts<A extends { id: string; handle: string }>(
 export interface StoredAffiliateClick {
   clickId: string;
   code: string;
-  expiresAt: string;
 }
 
 export async function trackAffiliateVisit(
   tracking: AffiliateTrackingService,
   code: string,
   accountSlug: string | null,
-  now: Date = new Date(),
 ): Promise<StoredAffiliateClick | null> {
   const tracked: TrackedClick | null = await tracking.track(code, accountSlug);
-  if (!tracked) return null;
-  const expiresAt = new Date(now.getTime() + tracked.linkDays * 86_400_000).toISOString();
-  return { clickId: tracked.clickId, code, expiresAt };
+  return tracked && { clickId: tracked.clickId, code };
 }
 
-export function attachAffiliateClick(tracking: AffiliateTrackingService, orderCode: string, click: StoredAffiliateClick, now: Date = new Date()): Promise<boolean> {
-  if (new Date(click.expiresAt) <= now) return Promise.resolve(false);
+/** O banco confere o prazo do link: se a loja mudar o prazo, vale também para quem já clicou. */
+export function attachAffiliateClick(tracking: AffiliateTrackingService, orderCode: string, click: StoredAffiliateClick): Promise<boolean> {
   return tracking.attach(orderCode, click.clickId);
 }

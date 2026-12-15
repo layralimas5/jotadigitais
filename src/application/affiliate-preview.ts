@@ -8,6 +8,7 @@ import {
   type AffiliateClick,
   type AffiliateCommission,
   type AffiliateCoupon,
+  couponRequestOf,
   type AffiliateMe,
   type AffiliateProgram,
   type RankingEntry,
@@ -87,7 +88,8 @@ export class PreviewAffiliatePortalService implements AffiliatePortalService {
       email: maskEmail(affiliate.email) ?? affiliate.email,
       whatsapp: maskPhone(affiliate.whatsapp),
       pixKey: maskSecret(affiliate.pixKey),
-      coupon: affiliate.status === "approved" ? (coupons[0] ?? null) : null,
+      coupon: affiliate.status === "approved" ? (coupons.find((coupon) => coupon.active) ?? null) : null,
+      couponRequest: affiliate.status === "approved" ? couponRequestOf(coupons) : null,
     };
   }
 
