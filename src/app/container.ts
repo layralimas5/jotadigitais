@@ -4,7 +4,7 @@ import { SupabaseAffiliateAdminRepository, SupabaseAffiliatePortalService, Supab
 import { DemoCouponRepository, DemoCouponService } from "@/infrastructure/demo/demo-coupons";
 import { SupabaseCouponRepository, SupabaseCouponService } from "@/infrastructure/supabase/supabase-coupons";
 import { SupabaseCountryRepository } from "@/infrastructure/supabase/supabase-countries";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient, type SupabaseClientOptions } from "@supabase/supabase-js";
 import type { AdminDeps } from "@/application/admin-use-cases";
 import type { UseCaseDeps } from "@/application/use-cases";
 import { DemoAccountReleaseRepository } from "@/infrastructure/demo/demo-account-releases";
@@ -91,6 +91,7 @@ import { SupabaseStoreFeatureRepository } from "@/infrastructure/supabase/supaba
 import { DemoStoreFeatureRepository } from "@/infrastructure/demo/demo-store-features";
 import { SupabaseRestockAnnouncementRepository } from "@/infrastructure/supabase/supabase-weekly-notices";
 import { DemoRestockAnnouncementRepository } from "@/infrastructure/demo/demo-weekly-notices";
+import { retryExpiredToken } from "@/infrastructure/supabase/retry-expired-token";
 import { SupabaseErrorAuditRepository, SupabaseErrorReporter } from "@/infrastructure/supabase/supabase-error-audit";
 import { DemoErrorAuditRepository, DemoErrorReporter } from "@/infrastructure/demo/demo-error-audit";
 import type { ErrorReporter } from "@/application/error-reporting";
@@ -110,20 +111,28 @@ interface Container {
   errors: ErrorReporter;
 }
 
+/** Cliente com login guardado no navegador: pedido recusado por token vencido renova a sessão e tenta de novo. */
+function createSessionClient(url: string, anonKey: string, auth: SupabaseClientOptions<"public">["auth"]): SupabaseClient {
+  const client: SupabaseClient = createClient(url, anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, ...auth },
+    global: {
+      fetch: retryExpiredToken(() => ({
+        current: async () => (await client.auth.getSession()).data.session?.access_token ?? null,
+        refresh: async () => (await client.auth.refreshSession()).data.session?.access_token ?? null,
+      })),
+    },
+  });
+  return client;
+}
+
 function supabaseContainer(url: string, anonKey: string): Container {
   // O link de troca de senha do afiliado abre em /afiliado: só o cliente do afiliado lê a sessão que vem nele.
   const onAffiliateArea = typeof window !== "undefined" && window.location.pathname.startsWith("/afiliado");
   // O mesmo vale para o aluno: o link de nova senha abre em /aluno e só o cliente do aluno lê a sessão dele.
   const onStudentArea = typeof window !== "undefined" && window.location.pathname.startsWith("/aluno");
-  const client = createClient(url, anonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !onAffiliateArea && !onStudentArea },
-  });
-  const studentClient = createClient(url, anonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: onStudentArea, storageKey: "jd-student" },
-  });
-  const affiliateClient = createClient(url, anonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: onAffiliateArea, storageKey: "jd-affiliate" },
-  });
+  const client = createSessionClient(url, anonKey, { detectSessionInUrl: !onAffiliateArea && !onStudentArea });
+  const studentClient = createSessionClient(url, anonKey, { detectSessionInUrl: onStudentArea, storageKey: "jd-student" });
+  const affiliateClient = createSessionClient(url, anonKey, { detectSessionInUrl: onAffiliateArea, storageKey: "jd-affiliate" });
   const passwordChecker = () =>
     createClient(url, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "jd-password-check" },

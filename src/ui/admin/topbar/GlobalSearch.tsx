@@ -108,7 +108,9 @@ export function GlobalSearch({ autoFocus = false, withShortcut = false, onNaviga
   useEffect(() => {
     if (!withShortcut) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) {
+      // O preenchimento automático do navegador dispara "keydown" sem a tecla, apesar do tipo dizer que ela sempre vem.
+      const key = (event.key as string | undefined)?.toLowerCase();
+      if (key === "k" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
         inputRef.current?.focus();
         inputRef.current?.select();

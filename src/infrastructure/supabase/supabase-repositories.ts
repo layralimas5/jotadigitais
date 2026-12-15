@@ -110,11 +110,12 @@ export class BackendError extends Error {
 
 /**
  * Só código, mensagem e dica vão para o console. `details` fica de fora: numa violação de constraint o Postgres
- * repete ali a linha inteira, com os dados pessoais digitados.
+ * repete ali a linha inteira, com os dados pessoais digitados. Sem código, o pedido nem chegou ao banco: `details` é
+ * só o caminho no código, que mostra na Auditoria qual leitura falhou.
  */
 export function logBackendError(error: PostgrestError): void {
   console.error("Erro do banco", { code: error.code, message: error.message, hint: error.hint });
-  reportError(`Banco ${error.code || "sem código"}: ${error.message}`, { detail: error.hint || null });
+  reportError(`Banco ${error.code || "sem código"}: ${error.message}`, { detail: error.hint || (error.code ? null : error.details) || null });
 }
 
 export function fail(error: PostgrestError): never {
