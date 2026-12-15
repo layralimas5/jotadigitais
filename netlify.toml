@@ -8,6 +8,13 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# Arquivo de versão antiga que não existe mais responde 404. Sem esta regra, a de baixo entregava o index.html no lugar
+# dele, com cache de 1 ano.
+[[redirects]]
+  from = "/assets/*"
+  to = "/404.html"
+  status = 404
+
 # Rotas do React Router (/contas, /admin, /pedido/...) abrem o app em vez de dar 404.
 [[redirects]]
   from = "/*"

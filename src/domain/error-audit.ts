@@ -100,3 +100,24 @@ export const unseenErrorCount = (events: readonly ErrorEvent[], seenAt: string |
 const NOISE = [/ResizeObserver loop/i, /^Script error\.?$/i, /extension:\/\//i, /^AbortError/i, /The user aborted a request/i];
 
 export const isErrorNoise = (message: string): boolean => NOISE.some((pattern) => pattern.test(message));
+
+/** Pedido que nem chegou ao servidor: "Failed to fetch" (Chrome), "Load failed" (Safari), "NetworkError" (Firefox). */
+export const isConnectionError = (message: string): boolean => /Failed to fetch|Load failed|NetworkError when attempting/i.test(message);
+
+const OUTAGE_CONFIRM_MS = 15_000;
+const OUTAGE_WINDOW_MS = 120_000;
+
+/**
+ * Separa a oscilação da internet de quem usa (aba fechada, celular que trocou de rede, computador que acordou) de um
+ * servidor fora do ar: só confirma quando a conexão falha de novo entre 15 segundos e 2 minutos depois da primeira.
+ */
+export function createOutageDetector(): (now: number) => boolean {
+  let startedAt: number | null = null;
+  return (now) => {
+    if (startedAt === null || now - startedAt > OUTAGE_WINDOW_MS) {
+      startedAt = now;
+      return false;
+    }
+    return now - startedAt >= OUTAGE_CONFIRM_MS;
+  };
+}

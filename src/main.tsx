@@ -10,9 +10,10 @@ import { container } from "./app/container";
 import { reloadForNewVersion } from "./app/new-version";
 import { router } from "./app/router";
 
-// Arquivo de uma versão que já saiu do ar: recarrega e segue na versão nova, sem tela de erro.
-window.addEventListener("vite:preloadError", (event) => {
-  if (reloadForNewVersion()) event.preventDefault();
+// Arquivo de uma versão que já saiu do ar: recarrega e segue na versão nova. Sem preventDefault: com ele o Vite entrega
+// a tela vazia em vez do erro, e ela quebra ("reading 'default'") enquanto a página ainda está recarregando.
+window.addEventListener("vite:preloadError", () => {
+  reloadForNewVersion();
 });
 
 // Aba Auditoria: erro que escapou de tudo (no site ou no painel) fica registrado para a desenvolvedora.

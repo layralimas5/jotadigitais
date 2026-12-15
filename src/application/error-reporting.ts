@@ -1,4 +1,4 @@
-import { isErrorNoise, type ClientErrorReport, type ErrorEvent } from "@/domain/error-audit";
+import { createOutageDetector, isConnectionError, isErrorNoise, type ClientErrorReport, type ErrorEvent } from "@/domain/error-audit";
 
 /** Para onde vão os erros do navegador (o banco, no site de verdade). O container liga na partida. */
 export interface ErrorReporter {
@@ -19,6 +19,7 @@ const DETAIL_MAX = 4000;
 let reporter: ErrorReporter | null = null;
 let sent = 0;
 const sentByMessage = new Map<string, number>();
+const confirmsOutage = createOutageDetector();
 
 export function setErrorReporter(next: ErrorReporter): void {
   reporter = next;
@@ -68,6 +69,7 @@ export function reportError(error: unknown, context: ReportContext = {}): void {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
   const message = messageOf(error).slice(0, MESSAGE_MAX);
   if (!message || isErrorNoise(message)) return;
+  if (isConnectionError(message) && !confirmsOutage(Date.now())) return;
   const same = sentByMessage.get(message) ?? 0;
   if (sent >= MAX_PER_PAGE_LOAD || same >= MAX_SAME_PER_PAGE_LOAD) return;
   sent += 1;
