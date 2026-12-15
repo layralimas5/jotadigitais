@@ -1,4 +1,5 @@
 import type { AdminCouponRepository, CouponService } from "@/application/ports";
+import type { CouponReview } from "@/domain/affiliate";
 import { effectiveStatus, isPurchasable } from "@/domain/account";
 import {
   COUPON_REJECTION_MESSAGE,
@@ -17,7 +18,10 @@ import { isCartMember, type Order } from "@/domain/order";
 import { newId, simulateLatency, type DemoDatabase, type DemoState } from "./demo-database";
 
 /** No navegador o cupom fica sem a contagem de usos: ela sai dos pedidos, como no banco. */
-export type StoredCoupon = Omit<Coupon, "uses" | "affiliateBalanceOf" | "affiliateId"> & { affiliateBalanceOf?: string | null };
+export type StoredCoupon = Omit<Coupon, "uses" | "affiliateBalanceOf" | "affiliateId"> & {
+  affiliateBalanceOf?: string | null;
+  affiliateReview?: CouponReview | null;
+};
 
 /** Como `coupon_uses`: o carrinho conta um uso só, no pedido principal. */
 const usesOf = (orders: readonly Order[], code: string) =>

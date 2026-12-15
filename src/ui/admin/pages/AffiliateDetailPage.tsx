@@ -8,6 +8,7 @@ import {
   createAffiliateCoupon,
   linkAffiliatePartner,
   loadAffiliateDetail,
+  reviewAffiliateCoupon,
   revealAffiliateDocument,
   type AffiliateDetail,
 } from "@/application/affiliate-use-cases";
@@ -18,6 +19,7 @@ import {
   affiliateCouponLabel,
   affiliateLink,
   type AffiliateCommission,
+  type AffiliateCouponEntry,
   type AffiliateStatus,
 } from "@/domain/affiliate";
 import { formatDocument } from "@/domain/brazil";
@@ -195,6 +197,44 @@ const COUPON_MODE_OPTIONS: { value: CouponMode; label: string }[] = [
   { value: "discount", label: "Com desconto" },
 ];
 
+/** Cupom que o afiliado pediu: só vale depois que a loja aprova. */
+function PendingCoupon({ coupon, onReviewed }: { coupon: AffiliateCouponEntry; onReviewed: () => void }) {
+  const toast = useToast();
+  const review = useMutation(async (deps, approve: boolean) => {
+    await reviewAffiliateCoupon(deps, coupon.id, approve);
+    return true;
+  });
+
+  const decide = async (approve: boolean) => {
+    const done = await review.run(approve);
+    if (!done) return;
+    toast.show(approve ? `Cupom ${coupon.code} aprovado. Já está valendo.` : `Cupom ${coupon.code} recusado. O afiliado pode pedir outro nome.`);
+    onReviewed();
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-amber-300/30 bg-amber-300/[0.06] p-4">
+      <p className="text-sm text-fog">
+        O afiliado pediu o cupom <strong className="font-mono text-white">{coupon.code}</strong> ({affiliateCouponLabel(coupon, formatBRL)}). Ele só vale depois que você aprovar.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" disabled={review.pending} onClick={() => void decide(true)}>
+          Aprovar cupom
+        </Button>
+        <Button type="button" variant="secondary" disabled={review.pending} onClick={() => void decide(false)}>
+          Recusar
+        </Button>
+      </div>
+      {review.error && <InlineError message={review.error.message} />}
+    </div>
+  );
+}
+
+const couponEntryLabel = (coupon: AffiliateCouponEntry) => {
+  if (coupon.review === "rejected") return "recusado";
+  return coupon.active ? affiliateCouponLabel(coupon, formatBRL) : "desativado";
+};
+
 function CouponSection({ detail, onSaved }: { detail: AffiliateDetail; onSaved: () => void }) {
   const toast = useToast();
   const [mode, setMode] = useState<CouponMode>("referral");
@@ -207,6 +247,8 @@ function CouponSection({ detail, onSaved }: { detail: AffiliateDetail; onSaved: 
   });
   const approved = detail.affiliate.status === "approved";
   const referral = mode === "referral";
+  const pending = detail.coupons.filter((coupon) => coupon.review === "pending");
+  const decided = detail.coupons.filter((coupon) => coupon.review !== "pending");
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -226,12 +268,15 @@ function CouponSection({ detail, onSaved }: { detail: AffiliateDetail; onSaved: 
       title="Cupom exclusivo"
       description="O cupom vence o link de outro afiliado: a venda é dele. Com desconto, o cliente ainda ganha o desconto; sem desconto, o cupom só marca a indicação. Edite ou pause na aba Cupons."
     >
-      {detail.coupons.length > 0 && (
+      {pending.map((coupon) => (
+        <PendingCoupon key={coupon.id} coupon={coupon} onReviewed={onSaved} />
+      ))}
+      {decided.length > 0 && (
         <ul className="flex flex-wrap gap-2">
-          {detail.coupons.map((coupon) => (
-            <li key={coupon.code} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1 font-mono text-sm text-white">
+          {decided.map((coupon) => (
+            <li key={coupon.id} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1 font-mono text-sm text-white">
               <TicketPercent aria-hidden className="size-4 text-electric" /> {coupon.code}
-              <span className="font-sans text-xs text-mist">{affiliateCouponLabel(coupon, formatBRL)}</span>
+              <span className="font-sans text-xs text-mist">{couponEntryLabel(coupon)}</span>
             </li>
           ))}
         </ul>

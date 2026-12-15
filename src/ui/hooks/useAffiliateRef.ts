@@ -13,9 +13,9 @@ function readStoredClick(): StoredAffiliateClick | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return null;
-    const { clickId, code, expiresAt } = parsed as Record<string, unknown>;
-    if (typeof clickId !== "string" || typeof code !== "string" || typeof expiresAt !== "string") return null;
-    return { clickId, code, expiresAt };
+    const { clickId, code } = parsed as Record<string, unknown>;
+    if (typeof clickId !== "string" || typeof code !== "string") return null;
+    return { clickId, code };
   } catch (error) {
     console.warn("Não deu para ler o link de afiliado guardado", error);
     return null;
@@ -33,7 +33,7 @@ function storeClick(click: StoredAffiliateClick): void {
 const accountSlugOf = (pathname: string) => /^\/contas\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null;
 
 /**
- * Visitante que chega com ?ref=<código>: conta o clique, guarda por `link_days` e tira o parâmetro do endereço
+ * Visitante que chega com ?ref=<código>: conta o clique, guarda e tira o parâmetro do endereço
  * (o link fica limpo para compartilhar de novo). Falha no rastreio nunca atrapalha a navegação.
  */
 export function useAffiliateRef(): void {

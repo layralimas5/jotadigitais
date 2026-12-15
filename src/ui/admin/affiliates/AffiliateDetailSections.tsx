@@ -14,6 +14,8 @@ import {
   affiliateLink,
   commissionCents,
   commissionRuleLabel,
+  isPermanentLink,
+  linkDaysLabel,
   type CommissionKind,
   type CommissionRule,
 } from "@/domain/affiliate";
@@ -147,7 +149,7 @@ export function AffiliateRulesSection({ detail, onChanged }: { detail: Affiliate
 export function ReferralLinksSection({ detail, onSaved }: { detail: AffiliateDetail; onSaved: () => void }) {
   const toast = useToast();
   const origin = window.location.origin;
-  const days = detail.program.linkDays;
+  const { linkDays } = detail.program;
   const change = useMutation((deps, id: string, code: string) => changeAffiliateCode(deps, id, { code }));
 
   const saveCode = async (code: string) => {
@@ -163,8 +165,16 @@ export function ReferralLinksSection({ detail, onSaved }: { detail: AffiliateDet
       description={`Cliente que chegou indicado por ele no WhatsApp: mande o link da loja abaixo. ${detail.whatsappLeads} ${detail.whatsappLeads === 1 ? "contato chegou" : "contatos chegaram"} pelo link de WhatsApp dele.`}
     >
       <p className="rounded-xl border border-line bg-ink/50 px-3 py-2.5 text-sm text-fog">
-        O link conta para ele por <strong className="text-white">{days} {days === 1 ? "dia" : "dias"}</strong> depois que o cliente abre. O
-        prazo é o mesmo para todos e muda em Regras e textos.
+        {isPermanentLink(linkDays) ? (
+          <>
+            O link conta para ele <strong className="text-white">sem prazo para vencer</strong> depois que o cliente abre.
+          </>
+        ) : (
+          <>
+            O link conta para ele por <strong className="text-white">{linkDaysLabel(linkDays)}</strong> depois que o cliente abre.
+          </>
+        )}{" "}
+        O prazo é o mesmo para todos e muda em Regras e textos.
       </p>
       <AffiliateCodeForm
         key={detail.affiliate.code}

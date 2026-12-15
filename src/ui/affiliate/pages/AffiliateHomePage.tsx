@@ -1,7 +1,7 @@
 import { ArrowRight, Megaphone, Pin, TicketPercent, Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { AffiliateHome } from "@/application/affiliate-use-cases";
-import { OWN_COUPON_RULE, affiliateCouponLabel, affiliateLink, commissionRuleLabel, isReferralOnlyCoupon } from "@/domain/affiliate";
+import { OWN_COUPON_RULE, affiliateCouponLabel, affiliateLink, commissionRuleLabel, isPermanentLink, isReferralOnlyCoupon, linkDaysLabel } from "@/domain/affiliate";
 import { earningExamples, earningSentence } from "@/domain/affiliate-rewards";
 import { formatBRL } from "@/domain/money";
 import { CommissionList } from "@/ui/components/affiliate/CommissionList";
@@ -12,7 +12,7 @@ import { AffiliateSpinner } from "../AffiliateLayout";
 import {
   AffiliateBanner,
   BalanceCouponCard,
-  CreateMyCoupon,
+  MyCouponRequest,
   EarningsCard,
   GiftReminder,
   MyCommissionRules,
@@ -60,7 +60,7 @@ function QuickShare({ home, onChanged }: { home: AffiliateHome; onChanged: () =>
       }
     >
       <p className="mb-3 text-sm text-fog">
-        {commissionRuleLabel(rule, formatBRL)}. Quem clicar e comprar em até {program.linkDays} dias conta para você.
+        {commissionRuleLabel(rule, formatBRL)}. {isPermanentLink(program.linkDays) ? "Quem clicar e comprar conta para você, sem prazo." : `Quem clicar e comprar em até ${linkDaysLabel(program.linkDays)} conta para você.`}
         {example && <span className="mt-1 block font-medium text-white">Exemplo: {earningSentence(rule, example)}.</span>}
       </p>
       {home.commissionRules.length > 0 && (
@@ -85,7 +85,7 @@ function QuickShare({ home, onChanged }: { home: AffiliateHome; onChanged: () =>
           <CopyButton text={me.coupon.code} label="Copiar cupom" />
         </div>
       )}
-      {!me.coupon && <CreateMyCoupon suggestion={me.code} onCreated={onChanged} />}
+      {!me.coupon && <MyCouponRequest request={me.couponRequest} suggestion={me.code} onCreated={onChanged} />}
     </PanelSection>
   );
 }

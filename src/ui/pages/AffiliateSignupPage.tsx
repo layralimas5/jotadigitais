@@ -5,7 +5,7 @@ import { container } from "@/app/container";
 import { affiliateSignupSchema, sha256Hex, signUpAffiliate } from "@/application/affiliate-use-cases";
 import type { AffiliateSignupResult } from "@/application/affiliate-ports";
 import { fieldErrorsOf, PASSWORD_RULE_HINT } from "@/application/schemas";
-import { commissionRuleLabel, type AffiliateProgram } from "@/domain/affiliate";
+import { commissionRuleLabel, isPermanentLink, linkDaysLabel, type AffiliateProgram } from "@/domain/affiliate";
 import { INVITE_PARAM, parseInviteToken, type AffiliateInvitePreview } from "@/domain/affiliate-invite";
 import { maskDocumentInput } from "@/domain/brazil";
 import { formatBRL } from "@/domain/money";
@@ -36,7 +36,7 @@ const FIELD_ORDER = ["name", "email", "whatsapp", "document", "pixKey", "passwor
 function Steps({ program }: { program: AffiliateProgram }) {
   const steps = [
     { icon: UserPlus, title: "Cadastre-se grátis", text: "Sem taxa, sem mensalidade e sem compra obrigatória." },
-    { icon: Link2, title: "Divulgue seu link", text: `Cada conta da vitrine tem o seu link. O clique vale por ${program.linkDays} dias.` },
+    { icon: Link2, title: "Divulgue seu link", text: `Cada conta da vitrine tem o seu link. ${isPermanentLink(program.linkDays) ? "O clique não vence." : `O clique vale por ${linkDaysLabel(program.linkDays)}.`}` },
     {
       icon: CircleDollarSign,
       title: "Ganhe por venda paga",

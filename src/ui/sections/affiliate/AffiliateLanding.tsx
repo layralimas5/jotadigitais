@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ShoppingBag, Wallet } from "lucide-react";
-import { affiliateText, type AffiliateProgram } from "@/domain/affiliate";
+import { affiliateText, isPermanentLink, linkDaysLabel, type AffiliateProgram } from "@/domain/affiliate";
 import { EXAMPLE_ACCOUNT_PRICE, earningExamples, incentiveEarning, monthlyEarning } from "@/domain/affiliate-rewards";
 import { formatBRL } from "@/domain/money";
 import { Reveal, RevealItem } from "@/ui/components/Reveal";
@@ -107,7 +107,7 @@ export function AffiliateFaq({ program, guaranteeDays }: { program: AffiliatePro
     { q: "Posso usar o saldo para comprar uma conta?", a: affiliateText(program.texts, "balanceNotice", tokens) },
     {
       q: "E se o cliente esquecer o cupom?",
-      a: `Quem clica no seu link fica marcado por ${program.linkDays} dias. Quem chega pelo seu link de WhatsApp também conta para você. E se mesmo assim a venda escapar, a loja consegue atribuir o pedido a você.`,
+      a: `Quem clica no seu link fica marcado ${isPermanentLink(program.linkDays) ? "sem prazo para vencer" : `por ${linkDaysLabel(program.linkDays)}`}. Quem chega pelo seu link de WhatsApp também conta para você. E se mesmo assim a venda escapar, a loja consegue atribuir o pedido a você.`,
     },
     { q: "Posso divulgar no WhatsApp e no Instagram?", a: "Pode. Você tem link para cada conta, QR Code, cupom e um link que abre o WhatsApp da loja já com o seu código." },
   ];

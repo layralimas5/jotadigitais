@@ -12,10 +12,13 @@ import {
   AFFILIATE_TEXT_LIMITS,
   COMMISSION_KINDS,
   COMMISSION_KIND_LABEL,
+  DEFAULT_LINK_DAYS,
   EMPTY_AFFILIATE_TEXTS,
   MAX_COMMISSION_PERCENT,
+  PERMANENT_LINK_DAYS,
   affiliateText,
   commissionCents,
+  isPermanentLink,
   type AffiliateProgram,
   type AffiliateTextKey,
   type CommissionKind,
@@ -46,6 +49,7 @@ interface ProgramFormValues {
   autoApprove: boolean;
   commissionKind: CommissionKind;
   commissionValue: string;
+  linkPermanent: boolean;
   linkDays: string;
   minWithdrawal: string;
   dailyAutoLimit: string;
@@ -108,7 +112,8 @@ const fromProgram = (program: AffiliateProgram): ProgramFormValues => ({
     program.commission.kind === "percent"
       ? String(program.commission.value)
       : formatCentsInput(program.commission.value),
-  linkDays: String(program.linkDays),
+  linkPermanent: isPermanentLink(program.linkDays),
+  linkDays: String(isPermanentLink(program.linkDays) ? DEFAULT_LINK_DAYS : program.linkDays),
   minWithdrawal: formatCentsInput(program.minWithdrawal),
   dailyAutoLimit: formatCentsInput(program.dailyAutoLimit),
   manualApprovalAbove: formatCentsInput(program.manualApprovalAbove),
@@ -136,7 +141,7 @@ const toRaw = (values: ProgramFormValues) => ({
   enabled: values.enabled,
   autoApprove: values.autoApprove,
   commission: { kind: values.commissionKind, value: commissionValueOf(values) },
-  linkDays: Number(values.linkDays.trim()),
+  linkDays: values.linkPermanent ? PERMANENT_LINK_DAYS : Number(values.linkDays.trim()),
   minWithdrawal: parseMoneyToCents(values.minWithdrawal),
   dailyAutoLimit: parseMoneyToCents(values.dailyAutoLimit),
   manualApprovalAbove: parseMoneyToCents(values.manualApprovalAbove),
@@ -353,18 +358,26 @@ function ProgramForm({
             }
           />
           <CommissionExample values={values} />
-          <TextField
-            label="O link vale por quantos dias"
-            name="linkDays"
-            inputMode="numeric"
-            autoComplete="off"
-            value={values.linkDays}
-            onChange={(event) =>
-              update({ linkDays: event.target.value.replace(/\D/g, "") })
-            }
-            error={errors.linkDays}
-            hint="Conta a partir de quando o cliente abre o link: se ele comprar dentro desse prazo, a venda é do afiliado. O combinado é 30."
+          <ToggleField
+            label="Link permanente"
+            description="Quem abriu o link conta para o afiliado em qualquer compra, sem prazo. Desligue para escolher os dias."
+            checked={values.linkPermanent}
+            onChange={(linkPermanent) => update({ linkPermanent })}
           />
+          {!values.linkPermanent && (
+            <TextField
+              label="O link vale por quantos dias"
+              name="linkDays"
+              inputMode="numeric"
+              autoComplete="off"
+              value={values.linkDays}
+              onChange={(event) =>
+                update({ linkDays: event.target.value.replace(/\D/g, "") })
+              }
+              error={errors.linkDays}
+              hint="Conta a partir de quando o cliente abre o link: se ele comprar dentro desse prazo, a venda é do afiliado."
+            />
+          )}
         </FormSection>
 
         <FormSection

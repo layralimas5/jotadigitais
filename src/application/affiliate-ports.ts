@@ -7,6 +7,7 @@ import type {
   AffiliateClick,
   AffiliateCommission,
   AffiliateCoupon,
+  AffiliateCouponEntry,
   AffiliateMe,
   AffiliateProgram,
   AffiliateProgramData,
@@ -45,8 +46,11 @@ export interface AffiliateAdminRepository {
   listCommissions(): Promise<AffiliateCommission[]>;
   cancelCommission(id: string): Promise<void>;
   listClicks(): Promise<AffiliateClick[]>;
-  listCoupons(affiliateId: string): Promise<AffiliateCoupon[]>;
+  /** Do mais novo para o mais antigo. */
+  listCoupons(affiliateId: string): Promise<AffiliateCouponEntry[]>;
   createCoupon(affiliateId: string, coupon: AffiliateCoupon): Promise<void>;
+  /** Aprova (o cupom passa a valer) ou recusa o cupom que o afiliado pediu. */
+  reviewCoupon(couponId: string, approve: boolean): Promise<void>;
   listAnnouncements(): Promise<AffiliateAnnouncement[]>;
   saveAnnouncement(id: string | null, data: AffiliateAnnouncementData): Promise<AffiliateAnnouncement>;
   removeAnnouncement(id: string): Promise<void>;
@@ -143,13 +147,12 @@ export interface AffiliatePortalService {
   cancelBalanceCoupon(): Promise<void>;
   /** Troca o próprio código do link (até 3 vezes por dia; o antigo continua valendo). Devolve o código gravado. */
   changeMyCode(code: string): Promise<string>;
-  /** Cria o cupom de indicação dele (sem desconto), quando não tem cupom valendo. */
+  /** Pede o cupom de indicação dele (sem desconto), quando não tem cupom valendo. A loja aprova. */
   createMyCoupon(code: string): Promise<AffiliateCoupon>;
 }
 
 export interface TrackedClick {
   clickId: string;
-  linkDays: number;
 }
 
 /** Visitante que chegou por link de afiliado: conta o clique e liga o pedido a ele. */
