@@ -159,6 +159,8 @@ export interface TrackedClick {
 export interface AffiliateTrackingService {
   track(code: string, accountSlug: string | null): Promise<TrackedClick | null>;
   attach(orderCode: string, clickId: string): Promise<boolean>;
+  /** Primeiro nome do afiliado aprovado dono do código, para a mensagem do WhatsApp. Nulo quando o código não vale. */
+  firstNameOf(code: string): Promise<string | null>;
 }
 
 export interface AffiliateDeps {

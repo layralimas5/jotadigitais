@@ -15,6 +15,13 @@ export class AccountUnavailableError extends Error {
 }
 
 /** No "Finalizar": a conta está guardada para outra pessoa que entrou no checkout antes (pré-reserva) até `until`. */
+export class InvalidAccountSwapError extends Error {
+  constructor() {
+    super("Essa conta não tem venda para trocar. Escolha uma conta que já foi vendida.");
+    this.name = "InvalidAccountSwapError";
+  }
+}
+
 export class AccountHeldError extends Error {
   constructor(
     readonly handle: string | null,

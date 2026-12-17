@@ -27,27 +27,29 @@ export default function AffiliateWhatsAppPage() {
   const started = useRef(false);
   // Mensagem editada pelo Jota. Sem resposta (ou erro), vale a mensagem padrão: o WhatsApp abre do mesmo jeito.
   const program = useAsync(() => container.affiliates.portal.getProgram(), "affiliate-program");
-  const [programTimedOut, setProgramTimedOut] = useState(false);
-  const programSettled = program.status !== "loading" || programTimedOut;
+  const affiliateName = useAsync(() => (code ? container.affiliates.tracking.firstNameOf(code) : Promise.resolve(null)), `affiliate-name:${code ?? ""}`);
+  const [timedOut, setTimedOut] = useState(false);
+  const messageSettled = (program.status !== "loading" && affiliateName.status !== "loading") || timedOut;
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setProgramTimedOut(true), TRACK_TIMEOUT_MS);
+    const timer = window.setTimeout(() => setTimedOut(true), TRACK_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
   }, []);
   const template = program.status === "success" ? program.data.whatsappMessage : null;
+  const name = affiliateName.status === "success" ? affiliateName.data : null;
 
   const target = useMemo(() => {
     if (!whatsappUrl) return null;
-    return code ? whatsappMessageUrl(whatsappUrl, affiliateWhatsAppMessage(code, template)) : whatsappUrl;
-  }, [code, template, whatsappUrl]);
+    return code ? whatsappMessageUrl(whatsappUrl, affiliateWhatsAppMessage(code, template, name)) : whatsappUrl;
+  }, [code, name, template, whatsappUrl]);
 
   useEffect(() => {
-    if (!ready || !programSettled || !target || started.current) return;
+    if (!ready || !messageSettled || !target || started.current) return;
     started.current = true;
     const tracking = code ? trackAffiliateCode(code) : Promise.resolve(false);
     const timeout = new Promise((resolve) => window.setTimeout(resolve, TRACK_TIMEOUT_MS));
     void Promise.race([tracking, timeout]).then(() => window.location.replace(target));
-  }, [code, programSettled, ready, target]);
+  }, [code, messageSettled, ready, target]);
 
   return (
     <main id="conteudo" className="grid min-h-[60vh] place-items-center px-4 py-16 text-center">

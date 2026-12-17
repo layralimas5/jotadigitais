@@ -6,7 +6,7 @@ import { findAccount, findDeliveryLogin } from "@/application/admin-use-cases";
 import { DESCRIPTION_KIND_LABEL, descriptionKindOf, type DescriptionKind } from "@/domain/account-description";
 import { EMPTY_DELIVERY_LOGIN, type DeliveryLogin } from "@/domain/delivery-login";
 import { referenceEmailToDeliver } from "@/domain/message-template";
-import type { Order } from "@/domain/order";
+import type { DeliveryTarget } from "@/domain/order";
 import { Button, buttonClasses } from "@/ui/components/Button";
 import { ErrorState } from "@/ui/components/StateViews";
 import { cn } from "@/ui/lib/cn";
@@ -88,7 +88,7 @@ function AccountKindNotice({ accountKind, options }: { accountKind: DescriptionK
 }
 
 interface DeliveryFormProps {
-  order: Order;
+  order: DeliveryTarget;
   login: DeliveryLogin;
   /** Tipo da conta vendida: abre com a mensagem desse tipo, se o Jota salvou uma. */
   accountKind: DescriptionKind | null;
@@ -174,7 +174,8 @@ function DeliveryForm({ order, login, accountKind, device, messages, titleId, on
             Enviar acesso da conta
           </h2>
           <p className="mt-1 truncate text-sm text-mist">
-            {order.customer.name} · <span className="text-fog">{order.accountHandle}</span> · <span className="font-mono">{order.code}</span>
+            {order.customer.name} · <span className="text-fog">{order.accountHandle}</span>
+            {order.code && <> · <span className="font-mono">{order.code}</span></>}
           </p>
         </div>
         <button type="button" onClick={onClose} aria-label="Fechar" className="grid size-9 shrink-0 place-items-center rounded-full text-mist hover:bg-white/[0.06] hover:text-white">
@@ -262,15 +263,15 @@ function DeliveryForm({ order, login, accountKind, device, messages, titleId, on
 }
 
 /** Busca o login da conta e as mensagens antes de montar o card, para ele já abrir com o texto pronto. */
-function DeliveryContent({ order, titleId, onClose }: { order: Order; titleId: string; onClose: () => void }) {
+function DeliveryContent({ order, titleId, onClose }: { order: DeliveryTarget; titleId: string; onClose: () => void }) {
   const { accountId } = order;
   const messages = useDeliveryMessages();
   const defaultDevice = useDefaultAccountDevice();
   const login = useAdminQuery(
     (deps) => (accountId ? findDeliveryLogin(deps, accountId) : Promise.resolve(EMPTY_DELIVERY_LOGIN)),
-    `delivery-login:${order.code}`,
+    `delivery-login:${accountId ?? order.code}`,
   );
-  const account = useAdminQuery((deps) => (accountId ? findAccount(deps, accountId) : Promise.resolve(null)), `delivery-account:${order.code}`);
+  const account = useAdminQuery((deps) => (accountId ? findAccount(deps, accountId) : Promise.resolve(null)), `delivery-account:${accountId ?? order.code}`);
   if (messages.status === "loading" || login.status === "loading" || account.status === "loading") {
     return (
       <p role="status" className="py-12 text-center text-sm text-mist">
@@ -290,7 +291,7 @@ function DeliveryContent({ order, titleId, onClose }: { order: Order; titleId: s
  * Card flutuante para mandar o acesso da conta a quem comprou: a mensagem pronta com o login, as mensagens salvas
  * para trocar com um toque e o editor. `<dialog>` nativo: Esc fecha e o foco volta ao botão.
  */
-export function DeliveryDialog({ order, onClose }: { order: Order | null; onClose: () => void }) {
+export function DeliveryDialog({ order, onClose }: { order: DeliveryTarget | null; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -308,7 +309,7 @@ export function DeliveryDialog({ order, onClose }: { order: Order | null; onClos
       aria-labelledby={titleId}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] lg:has-[[data-editing]]:w-[min(64rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl border border-line-strong bg-surface p-6 text-white backdrop:bg-black/70 backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:p-4 max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:open:animate-[sheet-up_0.25s_var(--ease-out-expo)]"
     >
-      {order && <DeliveryContent key={order.code} order={order} titleId={titleId} onClose={onClose} />}
+      {order && <DeliveryContent key={order.code ?? order.accountId} order={order} titleId={titleId} onClose={onClose} />}
     </dialog>
   );
 }

@@ -303,7 +303,7 @@ export const affiliateWhatsAppPath = (code: string) => `/indicacao/${encodeURICo
 export const affiliateWhatsAppLink = (origin: string, code: string) => `${origin.replace(/\/$/, "")}${affiliateWhatsAppPath(code)}`;
 
 /** Mensagem padrão que o cliente manda. O "código: x" é o que o sistema lê na conversa para saber quem indicou. */
-export const DEFAULT_AFFILIATE_WHATSAPP_MESSAGE = "Olá! Vim por indicação e quero ver as contas disponíveis (código: {codigo}).";
+export const DEFAULT_AFFILIATE_WHATSAPP_MESSAGE = "Olá! Vim por indicação de {afiliado} e quero ver as contas disponíveis (código: {codigo}).";
 
 export const AFFILIATE_WHATSAPP_MESSAGE_MAX = 500;
 
@@ -312,10 +312,16 @@ export const WHATSAPP_MESSAGE_CODE_PATTERN = /c[oó]digo[:\s]+\{codigo\}/i;
 
 export const hasWhatsAppCodeMarker = (message: string) => WHATSAPP_MESSAGE_CODE_PATTERN.test(message);
 
-/** Mensagem do link de WhatsApp com o código no lugar de {codigo}. Sem mensagem própria (ou inválida), a padrão. */
-export function affiliateWhatsAppMessage(code: string, template: string | null = null): string {
+/** O que entra em {afiliado} quando o nome não veio (afiliado ainda não aprovado ou falha de rede). */
+const UNKNOWN_AFFILIATE_NAME = "um afiliado";
+
+/**
+ * Mensagem do link de WhatsApp com o código no lugar de {codigo} e o primeiro nome do afiliado no de {afiliado}. Sem
+ * mensagem própria (ou inválida), a padrão.
+ */
+export function affiliateWhatsAppMessage(code: string, template: string | null = null, affiliateName: string | null = null): string {
   const chosen = template?.trim() && hasWhatsAppCodeMarker(template) ? template.trim() : DEFAULT_AFFILIATE_WHATSAPP_MESSAGE;
-  return chosen.replace(/\{codigo\}/gi, code);
+  return chosen.replace(/\{codigo\}/gi, () => code).replace(/\{afiliado\}/gi, () => affiliateName ?? UNKNOWN_AFFILIATE_NAME);
 }
 
 export interface AffiliateWhatsAppLead {

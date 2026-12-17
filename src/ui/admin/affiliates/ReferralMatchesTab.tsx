@@ -236,7 +236,7 @@ export function ReferralMatchesTab({ board, onChanged }: { board: ReferralMatchB
     return (
       <EmptyState
         title="Nenhuma indicação para conferir"
-        description="Quando um cliente escrever o nome de um afiliado aprovado em “Quem indicou?”, a venda aparece aqui para você aprovar a comissão. Só entram vendas feitas depois que o afiliado foi aprovado."
+        description="Quando o cliente escreve certo o nome do afiliado em “Quem indicou?”, a comissão entra sozinha. Aqui só aparecem as vendas em que o nome veio com erro ou serve para mais de uma pessoa."
       />
     );
   }
@@ -244,8 +244,8 @@ export function ReferralMatchesTab({ board, onChanged }: { board: ReferralMatchB
   return (
     <div className="space-y-5">
       <p className="text-sm text-mist">
-        Nada é creditado sem você: as vendas com o nome igual já vêm marcadas. Confira as outras, tire as que não são do afiliado e aprove de uma
-        vez. Só aparecem vendas feitas depois que o afiliado foi aprovado.
+        Nome escrito certo em “Quem indicou?” já vira comissão sozinho. Estas vendas ficaram para você conferir: o nome veio com erro, serve para
+        mais de uma pessoa ou a compra é de antes dessa regra. Tire as que não são do afiliado e aprove de uma vez.
       </p>
       {approve.error && <InlineError message={approve.error.message} />}
       {dismiss.error && <InlineError message={dismiss.error.message} />}

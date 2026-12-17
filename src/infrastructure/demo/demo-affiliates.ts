@@ -1284,6 +1284,10 @@ export class DemoAffiliatePortalService implements AffiliatePortalService {
 export class DemoAffiliateTrackingService implements AffiliateTrackingService {
   constructor(private readonly db: DemoDatabase) {}
 
+  async firstNameOf(code: string): Promise<string | null> {
+    return approvedByCode(stateOf(this.db.read()), code)?.name.trim().split(/\s+/)[0] ?? null;
+  }
+
   async track(code: string, accountSlug: string | null): Promise<TrackedClick | null> {
     return this.db.write((state) => {
       const affiliates = stateOf(state);

@@ -5,8 +5,7 @@ import { stockCategoryOf } from "@/domain/stock";
 import { AccountNotFoundError, AccountUnavailableError, OrderNotFoundError } from "@/domain/errors";
 import type { CheckoutHold } from "@/domain/checkout-hold";
 import type { CouponPreview } from "@/domain/coupon";
-import type { Country } from "@/domain/country";
-import { countriesInStock } from "./catalog";
+import { countriesInStock, type CountryStock } from "./catalog";
 import { MAX_CART_ITEMS, type Order } from "@/domain/order";
 import { checkSplit, isSplitPlan } from "@/domain/payment";
 import type { TagColors } from "@/domain/tag-color";
@@ -112,7 +111,7 @@ export async function listAccounts(deps: UseCaseDeps, filter: AccountFilter): Pr
  * Países do filtro da vitrine: só os que têm conta anunciada (vendida não conta, porque sai da vitrine).
  * Vem do estoque inteiro, não da lista filtrada, para escolher um país não esconder os outros.
  */
-export async function listStockCountries(deps: UseCaseDeps): Promise<Country[]> {
+export async function listStockCountries(deps: UseCaseDeps): Promise<CountryStock[]> {
   return countriesInStock(await listAccounts(deps, {}));
 }
 

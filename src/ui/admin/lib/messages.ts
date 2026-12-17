@@ -4,7 +4,7 @@ import { EMPTY_DELIVERY_LOGIN, type DeliveryLogin } from "@/domain/delivery-logi
 import { fillDeliveryTemplate, fillTemplate, type DeliveryLines, type MessageTemplateKey, type MessageTemplates } from "@/domain/message-template";
 import type { LoyaltyWallet } from "@/domain/loyalty";
 import { formatBRL } from "@/domain/money";
-import type { Order, OrderStatus } from "@/domain/order";
+import type { DeliveryTarget, Order, OrderStatus } from "@/domain/order";
 import { PLATFORM_LABEL } from "@/domain/platform";
 import { formatDate } from "./dates";
 import { firstNameOf } from "./whatsapp";
@@ -44,16 +44,20 @@ export function buyerMessage(templates: MessageTemplates, order: Order, login: D
 /**
  * Mensagem de entrega (a padrão ou uma salva) com o e-mail e o login do perfil, para mandar depois do pagamento.
  * Com aparelho ou códigos reserva na ficha da conta, leva também a frase de cada um; conta do Instagram leva a da
- * garantia.
+ * garantia. Venda por fora não tem pedido: o "(pedido ...)" sai do texto.
  */
-export function deliveryMessage(body: string, order: Order, login: DeliveryLogin, context: DeliveryContext): string {
+export function deliveryMessage(body: string, order: DeliveryTarget, login: DeliveryLogin, context: DeliveryContext): string {
   const values = { ...orderValuesOf(order), dispositivo: deviceLabelOf(context.device ?? null), dias: String(context.guaranteeDays) };
-  return fillDeliveryTemplate(body, values, login, context.lines, order.accountPlatform);
+  const text = order.code === null ? body.replace(ORDER_CODE_MENTION, "") : body;
+  return fillDeliveryTemplate(text, values, login, context.lines, order.accountPlatform);
 }
 
-const orderValuesOf = (order: Order) => ({
+/** "(pedido {pedido})" inteiro ou, escrito de outro jeito, só a variável. */
+const ORDER_CODE_MENTION = /[ \t]*\(pedido:? \{pedido\}\)|\{pedido\}/gi;
+
+const orderValuesOf = (order: DeliveryTarget) => ({
   nome: firstNameOf(order.customer.name),
-  pedido: order.code,
+  pedido: order.code ?? "",
   conta: order.accountHandle,
   valor: formatBRL(order.total),
   rede: PLATFORM_LABEL[order.accountPlatform],

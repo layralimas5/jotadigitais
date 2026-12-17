@@ -1140,4 +1140,10 @@ export class SupabaseAffiliateTrackingService implements AffiliateTrackingServic
     if (error) fail(error);
     return z.boolean().parse(data);
   }
+
+  async firstNameOf(code: string): Promise<string | null> {
+    const { data, error } = await this.client.rpc("affiliate_first_name", { p_code: code });
+    if (error) fail(error);
+    return z.string().nullable().parse(data);
+  }
 }

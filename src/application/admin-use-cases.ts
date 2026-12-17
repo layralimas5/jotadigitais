@@ -15,6 +15,7 @@ import type { DashboardSource } from "@/domain/dashboard";
 import { accessOf, type AccountAccess, type EmailAccount, type EmailAccountListItem } from "@/domain/email-account";
 import { CannotChangeAccessError, CannotRemoveAdminUserError, InvalidTransitionError, NoReferralPayoutDueError, PartnerNotFoundError, PricingTierTakenError, SiteVideoError } from "@/domain/errors";
 import { REFERRAL_PAYOUT_POINTS } from "@/domain/referral";
+import type { AccountSwapResult } from "@/domain/outside-sale";
 import { ACCOUNT_EXPENSE_CATEGORY, accountBalanceOf, type AccountBalance, type Expense, type Revenue } from "@/domain/finance";
 import type { Cents } from "@/domain/money";
 import { normalizeStageOrder, type Lead, type LeadStage } from "@/domain/lead";
@@ -134,6 +135,8 @@ import {
   parseOrThrow,
   partnerDataSchema,
   profileSchema,
+  accountSwapSchema,
+  outsideSaleSchema,
   revenueDataSchema,
   signInSchema,
   siteContentSchema,
@@ -223,6 +226,14 @@ export function findAccount(deps: AdminDeps, id: string): Promise<Account | null
 export function saveAccount(deps: AdminDeps, id: string | null, raw: unknown): Promise<Account> {
   const data = parseOrThrow(accountDataSchema, raw);
   return id ? deps.accounts.update(id, data) : deps.accounts.create(data);
+}
+
+export function sellAccountOutside(deps: AdminDeps, raw: unknown): Promise<void> {
+  return deps.accounts.sellOutside(parseOrThrow(outsideSaleSchema, raw));
+}
+
+export function swapCustomerAccount(deps: AdminDeps, raw: unknown): Promise<AccountSwapResult> {
+  return deps.accounts.swap(parseOrThrow(accountSwapSchema, raw));
 }
 
 export function deleteAccount(deps: AdminDeps, id: string): Promise<void> {

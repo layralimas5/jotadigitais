@@ -23,6 +23,7 @@ import type {
   OrderRepository,
   TestimonialRepository,
 } from "@/application/ports";
+import type { AccountSwap, AccountSwapResult, OutsideSale } from "@/domain/outside-sale";
 import { effectiveStatus, isPurchasable, type Account, type AccountData } from "@/domain/account";
 import { DEFAULT_COUNTRY, SEED_COUNTRIES, countryCodeFrom, fallbackCountryName, type Country } from "@/domain/country";
 import { sameEmail, type AdminRole, type AdminUser, type AdminUserAccess, type NewAdminUser, type StaffPermission } from "@/domain/admin-user";
@@ -41,6 +42,7 @@ import {
   PartnerNotFoundError,
   EmailAccountNotFoundError,
   EmailAccountTakenError,
+  InvalidAccountSwapError,
   RevenueNotFoundError,
   SlugTakenError,
   TooManyOpenOrdersError,
@@ -126,6 +128,20 @@ function assertSlugFree(state: DemoState, slug: string, ignoreId: string | null)
   if (state.accounts.some((account) => account.slug === slug && account.id !== ignoreId)) throw new SlugTakenError(slug);
 }
 
+/** Espelha `lock_account_to_hand_over`: nem vendida, nem presa a um pedido do site. */
+function accountToHandOver(state: DemoState, id: string): Account {
+  const account = state.accounts.find((item) => item.id === id);
+  if (!account) throw new AccountNotFoundError(id);
+  const taken = state.orders.some(
+    (order) =>
+      order.accountId === id &&
+      ((order.status === "paid" && !isRefunded(order) && account.status === "reserved") ||
+        (order.status === "awaiting_payment" && Date.parse(order.expiresAt) > Date.now())),
+  );
+  if (account.status === "sold" || taken) throw new AccountUnavailableError(account.handle);
+  return account;
+}
+
 export class DemoAccountRepository implements AccountRepository, AdminAccountRepository {
   constructor(private readonly db: DemoDatabase) {}
 
@@ -193,6 +209,82 @@ export class DemoAccountRepository implements AccountRepository, AdminAccountRep
     this.db.write((state) => {
       state.accounts = state.accounts.filter((account) => account.id !== id);
       for (const order of state.orders) if (order.accountId === id) order.accountId = null;
+    });
+  }
+
+  async sellOutside(sale: OutsideSale): Promise<void> {
+    await simulateLatency();
+    this.db.write((state) => {
+      const account = accountToHandOver(state, sale.accountId);
+      const records = state.customers ?? [];
+      const known = records.find((record) => record.whatsapp === sale.customerWhatsapp);
+      const now = new Date();
+      const buyer: CustomerRecord = known ?? {
+        id: newId("cust"),
+        createdAt: now.toISOString(),
+        name: sale.customerName,
+        whatsapp: sale.customerWhatsapp,
+        document: null,
+        birthDate: null,
+        email: null,
+        instagram: null,
+        city: null,
+        state: null,
+        source: null,
+        referredBy: null,
+        interest: null,
+        notes: null,
+      };
+      if (!known) state.customers = [buyer, ...records];
+      const revenue: Revenue = {
+        id: newId("rev"),
+        createdAt: now.toISOString(),
+        description: `Venda por fora: ${account.handle}`,
+        category: "account_sale",
+        amount: sale.amount,
+        date: toLocalIsoDate(now),
+        paymentMethod: sale.paymentMethod,
+        customerId: buyer.id,
+        accountId: account.id,
+        notes: null,
+      };
+      state.revenues = [revenue, ...(state.revenues ?? [])];
+      account.status = "sold";
+      account.reservedUntil = null;
+    });
+  }
+
+  /** Espelha `swap_customer_account`: o pedido ou a receita passa para a conta nova. */
+  async swap({ oldAccountId, newAccountId, restock }: AccountSwap): Promise<AccountSwapResult> {
+    await simulateLatency();
+    return this.db.write((state) => {
+      const oldAccount = state.accounts.find((account) => account.id === oldAccountId);
+      if (!oldAccount) throw new AccountNotFoundError(oldAccountId);
+      const newAccount = accountToHandOver(state, newAccountId);
+      const lastOrder = state.orders
+        .filter((item) => item.accountId === oldAccountId && (item.status === "paid" || item.status === "delivered") && !isRefunded(item))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      const lastRevenue = (state.revenues ?? [])
+        .filter((item) => item.accountId === oldAccountId && item.category === "account_sale")
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      // Conta que já passou por mais de um cliente: quem está com ela agora é o da venda mais nova.
+      const soldOutsideLast = Boolean(lastRevenue && (!lastOrder || lastRevenue.createdAt >= lastOrder.createdAt));
+      const order = soldOutsideLast ? undefined : lastOrder;
+      const revenue = soldOutsideLast ? lastRevenue : undefined;
+      if (!order && !revenue && oldAccount.status !== "sold") throw new InvalidAccountSwapError();
+      if (order) {
+        order.accountId = newAccount.id;
+        order.accountHandle = newAccount.handle;
+        order.accountName = newAccount.displayName;
+        order.accountPlatform = newAccount.platform;
+      }
+      if (revenue) revenue.accountId = newAccount.id;
+      newAccount.status = order?.status === "paid" ? "reserved" : "sold";
+      oldAccount.status = restock ? "available" : "sold";
+      newAccount.reservedUntil = null;
+      oldAccount.reservedUntil = null;
+      const buyer = order?.customer ?? (state.customers ?? []).find((record) => record.id === revenue?.customerId);
+      return { customerName: buyer?.name ?? null, customerWhatsapp: buyer?.whatsapp ?? null, orderCode: order?.code ?? null };
     });
   }
 

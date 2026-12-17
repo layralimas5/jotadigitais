@@ -775,6 +775,23 @@ export const revenueDataSchema = z.object({
   notes: optionalText(1000),
 });
 
+/** Venda por fora do site, lançada na lista de contas. */
+export const outsideSaleSchema = z.object({
+  accountId: z.string().min(1),
+  customerName: personName,
+  customerWhatsapp: requiredWhatsapp,
+  amount: moneyAmount,
+  paymentMethod: z.enum(EXPENSE_PAYMENT_METHODS),
+});
+
+export const accountSwapSchema = z
+  .object({
+    oldAccountId: z.string().min(1, "Escolha a conta que o cliente vai devolver."),
+    newAccountId: z.string().min(1),
+    restock: z.boolean(),
+  })
+  .refine((swap) => swap.oldAccountId !== swap.newAccountId, { path: ["oldAccountId"], message: "Escolha uma conta diferente." });
+
 // ---------------------------------------------------------------------------
 // Login do painel
 // ---------------------------------------------------------------------------

@@ -6,7 +6,8 @@ import type { StockCategory } from "./stock";
 /**
  * "Quem indicou?" do checkout x afiliados aprovados. O cliente escreve o nome de mil jeitos ("@thaisfavero",
  * "Thaís", "THAIS FAVORO", "Grupo da Thaís"): aqui o sistema reconhece de quem é a venda e diz o quanto tem certeza.
- * Nada é creditado sozinho (qualquer um digita um nome): as vendas reconhecidas vão para o Jota aprovar.
+ * Nome sem dúvida já vira comissão no banco quando o pedido é pago (`referral_affiliate_for`); aqui entram as vendas
+ * que sobraram (erro de digitação, nome repetido, duas pessoas), para o Jota aprovar.
  *
  * Sem import de valor de propósito: o teste (scripts/referral-match-check.ts) roda este arquivo direto no Node.
  */
