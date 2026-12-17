@@ -491,7 +491,7 @@ function ProgramForm({
             value={values.whatsappMessage}
             onChange={(event) => update({ whatsappMessage: event.target.value })}
             error={errors.whatsappMessage}
-            hint="O cliente que abre o link de WhatsApp do afiliado já encontra esta mensagem escrita. Deixe “código: {codigo}”: é por ele que a loja sabe quem indicou. Em branco, vale a mensagem de exemplo."
+            hint="O cliente que abre o link de WhatsApp do afiliado já encontra esta mensagem escrita. Use {afiliado} para o primeiro nome de quem indicou. Deixe “código: {codigo}”: é por ele que a loja sabe de quem é a venda. Em branco, vale a mensagem de exemplo."
           />
           <TextAreaField
             label="Recado de boas-vindas (opcional)"

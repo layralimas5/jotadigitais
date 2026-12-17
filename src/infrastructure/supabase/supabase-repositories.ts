@@ -30,6 +30,7 @@ import type {
 import type { Account, AccountData } from "@/domain/account";
 import type { LegalConsent, LegalDocumentSlug } from "@/domain/legal/legal-document";
 import type { LegalPublishInput } from "@/domain/legal/legal-editing";
+import type { AccountSwap, AccountSwapResult, OutsideSale } from "@/domain/outside-sale";
 import { STAFF_PERMISSIONS, type AdminUser, type AdminUserAccess, type NewAdminUser } from "@/domain/admin-user";
 import { deadlineIn } from "@/domain/checkout-hold";
 import {
@@ -42,6 +43,7 @@ import {
   CustomerEmailTakenError,
   CustomerNotFoundError,
   ExpenseNotFoundError,
+  InvalidAccountSwapError,
   RevenueNotFoundError,
   InvalidTransitionError,
   LeadNotFoundError,
@@ -193,6 +195,12 @@ function sanitizeQuery(query: string): string {
   return query.replace(/[,()*%\\]/g, " ").trim();
 }
 
+const accountSwapRow = z.object({
+  customer_name: z.string().nullable(),
+  customer_whatsapp: z.string().nullable(),
+  order_code: z.string().nullable(),
+});
+
 export class SupabaseAccountRepository implements AccountRepository, AdminAccountRepository {
   /** A vitrine (chave anon) usa PUBLIC_ACCOUNT_COLUMNS; o painel, todas as colunas. */
   constructor(
@@ -267,6 +275,29 @@ export class SupabaseAccountRepository implements AccountRepository, AdminAccoun
     const { data, error } = await this.client.rpc("delete_account_tag", { p_tag: tag });
     if (error) fail(error);
     return typeof data === "number" ? data : 0;
+  }
+
+  async sellOutside(sale: OutsideSale): Promise<void> {
+    const { error } = await this.client.rpc("register_outside_sale", {
+      p_account_id: sale.accountId,
+      p_customer_name: sale.customerName,
+      p_customer_whatsapp: sale.customerWhatsapp,
+      p_amount_cents: sale.amount,
+      p_payment_method: sale.paymentMethod,
+    });
+    if (error) failFromRpc(error);
+  }
+
+  async swap(swap: AccountSwap): Promise<AccountSwapResult> {
+    const { data, error } = await this.client.rpc("swap_customer_account", {
+      p_old_account_id: swap.oldAccountId,
+      p_new_account_id: swap.newAccountId,
+      p_restock: swap.restock,
+    });
+    if (error?.message.includes("invalid_swap")) throw new InvalidAccountSwapError();
+    if (error) failFromRpc(error);
+    const row = accountSwapRow.parse(data);
+    return { customerName: row.customer_name, customerWhatsapp: row.customer_whatsapp, orderCode: row.order_code };
   }
 
   private failOnWrite(error: PostgrestError, slug: string): never {

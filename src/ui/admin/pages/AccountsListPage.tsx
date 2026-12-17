@@ -1,14 +1,15 @@
 import { PreviousPrice } from "@/ui/components/account/PreviousPrice";
-import { BadgeDollarSign, ChevronDown, ExternalLink, MessageCircle, Plus, Search, Tags } from "lucide-react";
+import { BadgeDollarSign, ChevronDown, ExternalLink, KeyRound, MessageCircle, Plus, Search, Tags } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { normalizeSearch } from "@/application/catalog";
 import { deleteAccounts, listAllAccounts, saveAccount } from "@/application/admin-use-cases";
 import { ACCOUNT_STATUSES, formatCount, isMonetized, type Account, type AccountStatus } from "@/domain/account";
-import { canEditAnnouncedAccounts } from "@/domain/admin-user";
+import { canEditAnnouncedAccounts, canUseStoreArea } from "@/domain/admin-user";
 import { sortCountries, type Country } from "@/domain/country";
 import { formatBRL } from "@/domain/money";
 import { STOCK_CATEGORY_LABEL, countStockByCategory, stockCategoryOf, type StockCategory } from "@/domain/stock";
+import type { DeliveryTarget } from "@/domain/order";
 import { PLATFORMS, PLATFORM_LABEL, type Platform } from "@/domain/platform";
 import { ButtonLink } from "@/ui/components/Button";
 import { AccountAvatar } from "@/ui/components/account/AccountAvatar";
@@ -17,11 +18,13 @@ import { EmptyState, ErrorState } from "@/ui/components/StateViews";
 import { ACCOUNT_STATUS_LABEL, audienceLabel } from "@/ui/lib/account-presenter";
 import { cn } from "@/ui/lib/cn";
 import { ShareAccountDialog, type MessageMode } from "../accounts/ShareAccountDialog";
+import { HandOverDialog } from "../accounts/HandOverDialog";
 import { announcedAccountIdOf } from "../accounts/announce";
 import { StockByCategory } from "../accounts/StockByCategory";
 import { StorefrontSwitch } from "../accounts/StorefrontSwitch";
 import { DeleteDialog, MobileSelectAll, RowTrashButton, SelectAllCheckbox, SelectCheckbox, SelectionBar } from "../components/BulkSelection";
 import { Fab, LoadingBlock, PageHeader } from "../components/AdminUi";
+import { DeliveryDialog } from "../delivery/DeliveryDialog";
 import { FilterSelect } from "../components/FilterSelect";
 import { Pagination } from "../components/Pagination";
 import { useViewAccess } from "../admin-view";
@@ -119,6 +122,23 @@ function ShareButton({ account, onShare }: { account: Account; onShare: (account
   );
 }
 
+/** Venda por fora ou troca de conta. Conta vendida não tem o que entregar. */
+function HandOverButton({ account, onHandOver }: { account: Account; onHandOver: ((account: Account) => void) | null }) {
+  if (!onHandOver || account.status === "sold") return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onHandOver(account)}
+      aria-haspopup="dialog"
+      aria-label={`Vender por fora ou trocar: ${account.handle}`}
+      title="Vender por fora ou trocar"
+      className="relative z-10 grid size-9 place-items-center rounded-full text-mist hover:bg-white/[0.06] hover:text-white"
+    >
+      <KeyRound aria-hidden className="size-4" />
+    </button>
+  );
+}
+
 function SiteLink({ account }: { account: Account }) {
   return (
     <a
@@ -138,6 +158,8 @@ interface ListProps {
   onStatusChange: StatusChange;
   onShare: (account: Account) => void;
   onDelete: (account: Account) => void;
+  /** Nulo para quem não cuida de pedidos e financeiro. */
+  onHandOver: ((account: Account) => void) | null;
   selection: Selection;
   busy: boolean;
   /** Ajudante não apaga conta anunciada: sem caixinha de seleção nem lixeira. */
@@ -146,7 +168,7 @@ interface ListProps {
 
 const selectedRow = "bg-electric/[0.06] hover:bg-electric/[0.08]";
 
-function AccountsTable({ accounts, onStatusChange, onShare, onDelete, selection, busy, canDelete }: ListProps) {
+function AccountsTable({ accounts, onStatusChange, onShare, onDelete, onHandOver, selection, busy, canDelete }: ListProps) {
   return (
     <div className="hidden overflow-hidden rounded-3xl border border-line lg:block">
       <table className="w-full text-left text-sm">
@@ -190,6 +212,7 @@ function AccountsTable({ accounts, onStatusChange, onShare, onDelete, selection,
               <td className="px-4 py-3"><StatusSelect account={account} onChange={onStatusChange} disabled={busy} /></td>
               <td className="px-4 py-3">
                 <span className="flex justify-end">
+                  <HandOverButton account={account} onHandOver={onHandOver} />
                   <ShareButton account={account} onShare={onShare} />
                   <SiteLink account={account} />
                   {canDelete && <RowTrashButton label={`Apagar ${account.handle}`} onClick={() => onDelete(account)} />}
@@ -203,7 +226,7 @@ function AccountsTable({ accounts, onStatusChange, onShare, onDelete, selection,
   );
 }
 
-function AccountsCards({ accounts, onStatusChange, onShare, selection, busy, canDelete }: ListProps) {
+function AccountsCards({ accounts, onStatusChange, onShare, onHandOver, selection, busy, canDelete }: ListProps) {
   return (
     <ul className="grid grid-cols-1 gap-2.5 lg:hidden">
       {accounts.map((account) => (
@@ -227,6 +250,7 @@ function AccountsCards({ accounts, onStatusChange, onShare, selection, busy, can
               <AccountIdentity account={account} />
             </div>
             <span className="flex shrink-0">
+              <HandOverButton account={account} onHandOver={onHandOver} />
               <ShareButton account={account} onShare={onShare} />
               <SiteLink account={account} />
             </span>
@@ -271,7 +295,11 @@ export default function AccountsListPage() {
   const [monetization, setMonetization] = useState<MonetizationFilter>("all");
   const [country, setCountry] = useState<string>("all");
   const [announcer, setAnnouncer] = useState<string>("all");
-  const canDelete = canEditAnnouncedAccounts(useViewAccess());
+  const access = useViewAccess();
+  const canDelete = canEditAnnouncedAccounts(access);
+  const canHandOver = access !== null && canUseStoreArea(access, "orders") && canUseStoreArea(access, "finance");
+  const [handingOver, setHandingOver] = useState<Account | null>(null);
+  const [delivering, setDelivering] = useState<DeliveryTarget | null>(null);
   const [category, setCategory] = useState<StockCategory | null>(null);
   const [sharing, setSharing] = useState<Account | null>(null);
   const [shareMode, setShareMode] = useState<MessageMode | undefined>(undefined);
@@ -342,6 +370,7 @@ export default function AccountsListPage() {
     onStatusChange,
     onShare: setSharing,
     onDelete: (account) => trash.ask([account]),
+    onHandOver: canHandOver ? setHandingOver : null,
     selection,
     busy: changeStatus.pending,
     canDelete,
@@ -459,6 +488,17 @@ export default function AccountsListPage() {
           <Pagination pagination={pagination} noun={ACCOUNT_NOUN} />
         </div>
       )}
+      <HandOverDialog
+        account={handingOver}
+        accounts={accounts.status === "success" ? accounts.data : []}
+        onClose={() => setHandingOver(null)}
+        onDone={(target) => {
+          setHandingOver(null);
+          setDelivering(target);
+          accounts.reload();
+        }}
+      />
+      <DeliveryDialog order={delivering} onClose={() => setDelivering(null)} />
       <ShareAccountDialog
         account={sharing}
         initialMode={shareMode}

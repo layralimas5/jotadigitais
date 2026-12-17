@@ -298,7 +298,7 @@ function PartnersListTab({ storeFeatures }: { storeFeatures: StoreFeaturesState 
 const TAB_DESCRIPTION: Record<PartnersTab, string> = {
   parceiros: "Quem fornece contas para a loja. A comissão é calculada sobre as vendas finalizadas das contas de cada um.",
   afiliados: "Quem divulga as contas com link, cupom ou pelo nome no “Quem indicou?”. A comissão nasce na venda paga e libera quando a garantia acaba.",
-  indicacoes: "Vendas em que o cliente escreveu o nome de um afiliado em “Quem indicou?” no checkout. Confira e aprove a comissão de uma vez.",
+  indicacoes: "Vendas em que o nome escrito em “Quem indicou?” deixou dúvida. Nome certo já vira comissão sozinho; aqui você confere o resto.",
   pagamentos: "Comissão liberada (garantia acabou) já pode ser paga, sem esperar juntar vendas. Faça o Pix e marque \"Paguei\": o afiliado vê no painel na hora.",
   brindes: "Brindes para os afiliados. Eles tocam em Receber no painel e o pedido aparece aqui para você entregar.",
   programa: "Regras do programa de afiliados: comissão padrão, regras por tipo de conta, prazo do link, textos e os termos que o afiliado aceita.",

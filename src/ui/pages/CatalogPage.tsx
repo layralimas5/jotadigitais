@@ -14,6 +14,7 @@ import { StorefrontClosed, useStorefrontClosed } from "@/ui/components/stock-ale
 import { useDocumentMeta } from "@/ui/hooks/useDocumentMeta";
 import { useAccounts } from "@/ui/hooks/useStore";
 import { CatalogFilters } from "@/ui/sections/catalog/CatalogFilters";
+import { CountryPicker } from "@/ui/sections/catalog/CountryPicker";
 import { CatalogIntro } from "@/ui/sections/catalog/CatalogIntro";
 import { CategoryPicker } from "@/ui/sections/catalog/CategoryPicker";
 import { ResultsHeader } from "@/ui/sections/catalog/ResultsHeader";
@@ -110,7 +111,8 @@ export default function CatalogPage() {
             />
 
             <section aria-labelledby="contas-title" className="mt-8 sm:mt-12">
-              <CatalogFilters country={country} range={range} sort={sort} update={update} />
+              <CountryPicker selected={country} onSelect={(code) => update("pais", code)} />
+              <CatalogFilters range={range} sort={sort} update={update} />
 
               <ResultsHeader
                 ref={resultsRef}

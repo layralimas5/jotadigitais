@@ -36,11 +36,23 @@ export function sortAccounts(accounts: Account[], sort: AccountSort = "recent"):
   return [...accounts].sort((a, b) => statusWeight[a.status] - statusWeight[b.status] || compare(a, b));
 }
 
-/** Países que têm conta na vitrine, sem repetir; Brasil primeiro. */
-export function countriesInStock(accounts: readonly Account[]): Country[] {
-  const byCode = new Map<string, Country>();
-  for (const account of accounts) byCode.set(account.country, { code: account.country, name: account.countryName });
-  return sortCountries([...byCode.values()]);
+export interface CountryStock extends Country {
+  /** Contas disponíveis agora (reservada não conta). */
+  available: number;
+}
+
+/** Países que têm conta na vitrine e quantas estão disponíveis em cada um; Brasil primeiro. */
+export function countriesInStock(accounts: readonly Account[]): CountryStock[] {
+  const availableByCode = new Map<string, number>();
+  const names = new Map<string, string>();
+  for (const { country, countryName, status } of accounts) {
+    names.set(country, countryName);
+    availableByCode.set(country, (availableByCode.get(country) ?? 0) + Number(status === "available"));
+  }
+  return sortCountries([...names].map(([code, name]) => ({ code, name }))).map((country) => ({
+    ...country,
+    available: availableByCode.get(country.code) ?? 0,
+  }));
 }
 
 export function normalizeSearch(text: string): string {

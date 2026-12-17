@@ -11,6 +11,7 @@ import type { CustomerRecord, CustomerRecordData, HiddenCustomer } from "@/domai
 import type { LoyaltyWallet } from "@/domain/loyalty";
 import type { LegalConsent } from "@/domain/legal/legal-document";
 import type { LegalPublishInput } from "@/domain/legal/legal-editing";
+import type { AccountSwap, AccountSwapResult, OutsideSale } from "@/domain/outside-sale";
 import type { Expense, ExpenseData, Revenue, RevenueData } from "@/domain/finance";
 import type { Lead, LeadData, LeadStage } from "@/domain/lead";
 import type { AccountKind } from "@/domain/account-kind";
@@ -385,6 +386,10 @@ export interface AdminAccountRepository {
   remove(id: string): Promise<void>;
   /** Tira a tag criada de todas as contas (e apaga a cor e a mensagem dela). Devolve quantas contas mudaram. */
   deleteTag(tag: string): Promise<number>;
+  /** Venda fechada fora do site: a conta vira vendida, o cliente entra na lista e o valor entra no financeiro. */
+  sellOutside(sale: OutsideSale): Promise<void>;
+  /** Troca a conta de um cliente por outra, sem lançar receita de novo. Devolve quem recebe a conta nova. */
+  swap(swap: AccountSwap): Promise<AccountSwapResult>;
 }
 
 export interface AdminTestimonialRepository {

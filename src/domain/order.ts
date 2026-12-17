@@ -35,6 +35,19 @@ export interface Customer {
   referredBy: string | null;
 }
 
+/**
+ * Para quem vai o acesso de uma conta e qual conta é. Todo pedido serve; venda por fora e troca de conta montam um
+ * sem passar pelo site, e aí `code` é nulo.
+ */
+export interface DeliveryTarget {
+  code: string | null;
+  accountId: string | null;
+  accountHandle: string;
+  accountPlatform: Platform;
+  customer: Pick<Customer, "name" | "whatsapp">;
+  total: Cents;
+}
+
 /** Uma conta do carrinho, como a página pública do pedido mostra (sem dado pessoal). */
 export interface OrderCartItem {
   code: string;
