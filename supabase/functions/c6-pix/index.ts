@@ -88,13 +88,25 @@ async function accessToken(): Promise<string> {
   return value;
 }
 
+/** O C6 aceita 5 chamadas por segundo na conta toda (Spike arrest, 429). Dia de remessa passa disso. */
+const RATE_LIMITED = 429;
+const RATE_LIMIT_RETRIES = 3;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+class RateLimitedError extends Error {}
+
 async function c6(method: "GET" | "PUT", path: string, body?: unknown): Promise<Response> {
-  return fetch(`${API}${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    client: c6Client(),
-  });
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(`${API}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      client: c6Client(),
+    });
+    if (response.status !== RATE_LIMITED || attempt >= RATE_LIMIT_RETRIES) return response;
+    await response.body?.cancel();
+    await sleep(400 * (attempt + 1) + Math.random() * 400);
+  }
 }
 
 interface Cob {
@@ -106,6 +118,10 @@ interface Cob {
 
 async function getCob(txid: string): Promise<Cob> {
   const response = await c6("GET", `/v2/pix/cob/${txid}`);
+  if (response.status === RATE_LIMITED) {
+    await response.body?.cancel();
+    throw new RateLimitedError(`Consulta da cobrança ${txid}: limite do C6 mesmo depois de ${RATE_LIMIT_RETRIES} tentativas.`);
+  }
   if (!response.ok) throw new GatewayError(`Consulta da cobrança ${txid} falhou (${response.status}): ${await response.text()}`);
   return (await response.json()) as Cob;
 }
@@ -218,7 +234,13 @@ async function checkCharge(service: SupabaseClient, body: Record<string, unknown
   if (!part) return failWith("not_found");
   if (part.status === "paid") return json({ paid: true });
   if (part.status !== "pending" || !part.pix_txid) return json({ paid: false });
-  return json({ paid: await settle(service, part.id, part.pix_txid) });
+  try {
+    return json({ paid: await settle(service, part.id, part.pix_txid) });
+  } catch (reason) {
+    // A página do pedido confere de novo em 5 s; a conferência do servidor também cobre.
+    if (reason instanceof RateLimitedError) return json({ paid: false });
+    throw reason;
+  }
 }
 
 /** O aviso do C6 pode vir como no Bacen ({ pix: [...] }) ou com o JSON dentro de "information". */
@@ -251,6 +273,7 @@ async function webhook(service: SupabaseClient, body: Record<string, unknown>): 
 
 /** A cobrança do C6 vence em até 2 h (o prazo da reserva); 3 h cobre o pagamento feito no último minuto. */
 const RECONCILE_WINDOW_MS = 3 * 60 * 60 * 1000;
+const RECONCILE_SPACING_MS = 500;
 
 /**
  * Rede de segurança no servidor, chamada pelo pg_cron a cada minuto: confere no C6 todos os Pix pendentes.
@@ -270,7 +293,9 @@ async function reconcile(service: SupabaseClient): Promise<Response> {
   if (error) throw error;
 
   const confirmed: string[] = [];
-  for (const part of data ?? []) {
+  for (const [index, part] of (data ?? []).entries()) {
+    // Espaçado para sobrar folga às páginas dos clientes dentro do limite de 5 por segundo do C6.
+    if (index > 0) await sleep(RECONCILE_SPACING_MS);
     try {
       if (await settle(service, part.id, part.pix_txid)) confirmed.push(part.orders.code);
     } catch (reason) {
