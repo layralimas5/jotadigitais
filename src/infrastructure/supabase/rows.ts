@@ -235,9 +235,14 @@ const ORDER_PAYMENT_COLUMNS =
   "id, position, method, amount_cents, status, checkout_url, paid_at, requested_installments, transaction_nsu, installments, paid_amount_cents, receipt_url, pix_code:pix_copy_paste, pix_end_to_end_id";
 
 export const ORDER_COLUMNS =
-  // O CPF/CNPJ fica cifrado no banco; customer_document_plain devolve o número aberto só para administrador.
-  "code, account_id, account_handle, account_name, account_platform, customer_name, customer_email, customer_whatsapp, customer_document:customer_document_plain, customer_birth_date, customer_instagram, customer_city, customer_state, customer_source, customer_referred_by, payment_method, total_cents, coupon_code, discount_cents, loyalty_credit_cents, status, expires_at, created_at, delivered_at, refunded_at, refund_amount_cents, refund_note, refund_credit_code, cart_code, " +
+  // Sem o CPF/CNPJ: abrir o documento cifrado (cofre + pgp_sym_decrypt) custava ~1 ms por pedido em toda lista do
+  // painel. A ficha do cliente pede o dele à parte (ORDER_DOCUMENT_COLUMNS).
+  "code, account_id, account_handle, account_name, account_platform, customer_name, customer_email, customer_whatsapp, customer_birth_date, customer_instagram, customer_city, customer_state, customer_source, customer_referred_by, payment_method, total_cents, coupon_code, discount_cents, loyalty_credit_cents, status, expires_at, created_at, delivered_at, refunded_at, refund_amount_cents, refund_note, refund_credit_code, cart_code, " +
   `payments:order_payments(${ORDER_PAYMENT_COLUMNS})`;
+
+// customer_document_plain devolve o número aberto só para administrador.
+export const ORDER_DOCUMENT_COLUMNS = "code, document:customer_document_plain";
+export const orderDocumentRowSchema = z.object({ code: z.string(), document: z.string().nullable() });
 
 export function toOrder(raw: unknown): Order {
   const row = orderRowSchema.parse(raw);

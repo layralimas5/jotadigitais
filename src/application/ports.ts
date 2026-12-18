@@ -403,7 +403,10 @@ export interface AdminTestimonialRepository {
 }
 
 export interface AdminOrderRepository {
+  /** Sem o CPF/CNPJ (`customer.document` vem nulo): abrir o documento cifrado custa caro em cada pedido. */
   listAll(): Promise<Order[]>;
+  /** CPF/CNPJ aberto destes pedidos, só para administrador. Pedido sem documento fica fora do mapa. */
+  documentsOf(codes: readonly string[]): Promise<ReadonlyMap<string, string>>;
   updateStatus(code: string, status: OrderStatus): Promise<void>;
   /** O Jota viu o Pix cair na conta. Com todas as partes pagas, o pedido vira "pago". */
   confirmPixPayment(paymentId: string): Promise<void>;

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { listCustomers, listPartners } from "@/application/admin-use-cases";
+import { findCustomer, listPartners } from "@/application/admin-use-cases";
 import { ageOn } from "@/domain/brazil";
 import { formatDocument, type CustomerSummary } from "@/domain/customer";
 import { REVENUE_CATEGORY_LABEL, toLocalIsoDate } from "@/domain/finance";
@@ -288,15 +288,14 @@ function CustomerProfile({ customer, partners }: { customer: CustomerSummary; pa
 
 export default function CustomerDetailPage() {
   const { key = "" } = useParams();
-  const customers = useAdminQuery(listCustomers, "admin-customers");
+  const customerKey = key.trim().toLowerCase();
+  const customer = useAdminQuery((deps) => findCustomer(deps, customerKey), `admin-customer-${customerKey}`);
   // Sem a lista de parceiros a ficha ainda mostra o nome digitado, só sem o link para o parceiro.
   const partners = useAdminQuery(listPartners, "admin-partner-list");
 
-  if (customers.status === "loading") return <LoadingBlock />;
-  if (customers.status === "error") return <ErrorState message={customers.error.message} onRetry={customers.reload} />;
-
-  const customer = customers.data.find((item) => item.key === key.trim().toLowerCase());
-  if (!customer) {
+  if (customer.status === "loading") return <LoadingBlock />;
+  if (customer.status === "error") return <ErrorState message={customer.error.message} onRetry={customer.reload} />;
+  if (!customer.data) {
     return (
       <EmptyState
         title="Cliente não encontrado"
@@ -305,5 +304,5 @@ export default function CustomerDetailPage() {
       />
     );
   }
-  return <CustomerProfile customer={customer} partners={partners.status === "success" ? partners.data : []} />;
+  return <CustomerProfile customer={customer.data} partners={partners.status === "success" ? partners.data : []} />;
 }
