@@ -373,12 +373,14 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
     return true;
   });
 
+  const announcing = values.status === "available";
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (locked) return;
     const formElement = event.currentTarget;
     const result = form.validate();
-    const nextAccessErrors = showAccess ? validateAccess(accessValues) : {};
+    const nextAccessErrors = showAccess ? validateAccess(accessValues, { announcing }) : {};
     setAccessErrors(nextAccessErrors);
     const accessInvalid = Object.values(nextAccessErrors).some(Boolean);
     if (!result.data || accessInvalid) {
@@ -574,9 +576,10 @@ function AccountEditor({ account, initialAccess }: AccountEditorProps) {
                 platform={values.platform}
                 values={accessValues}
                 errors={accessErrors}
+                announcing={announcing}
                 onChange={(next) => {
                   setAccessValues(next);
-                  if (Object.values(accessErrors).some(Boolean)) setAccessErrors(validateAccess(next));
+                  if (Object.values(accessErrors).some(Boolean)) setAccessErrors(validateAccess(next, { announcing }));
                 }}
               />
             )}

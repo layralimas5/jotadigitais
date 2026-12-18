@@ -88,6 +88,7 @@ const programRowSchema = z.object({
   manual_approval_above_cents: z.number(),
   terms: z.string(),
   welcome_text: z.string().nullable(),
+  intro_video_url: z.string().nullable(),
   payout_batch_size: z.number(),
   banner_title: z.string().nullable(),
   banner_text: z.string().nullable(),
@@ -101,7 +102,7 @@ const programRowSchema = z.object({
 });
 
 const PROGRAM_COLUMNS =
-  "enabled, auto_approve, commission_kind, commission_value, link_days, min_withdrawal_cents, daily_auto_limit_cents, manual_approval_above_cents, terms, welcome_text, payout_batch_size, banner_title, banner_text, incentive_text, earn_rule_text, payout_info_text, balance_notice_text, invite_message, whatsapp_message, updated_at";
+  "enabled, auto_approve, commission_kind, commission_value, link_days, min_withdrawal_cents, daily_auto_limit_cents, manual_approval_above_cents, terms, welcome_text, intro_video_url, payout_batch_size, banner_title, banner_text, incentive_text, earn_rule_text, payout_info_text, balance_notice_text, invite_message, whatsapp_message, updated_at";
 
 function toProgram(raw: unknown): AffiliateProgram {
   const row = programRowSchema.parse(raw);
@@ -115,6 +116,7 @@ function toProgram(raw: unknown): AffiliateProgram {
     manualApprovalAbove: row.manual_approval_above_cents,
     terms: row.terms,
     welcomeText: row.welcome_text,
+    introVideoUrl: row.intro_video_url,
     // A coluna antiga do lote virou o número de vendas do exemplo da página "Seja afiliado".
     incentiveSales: row.payout_batch_size,
     bannerTitle: row.banner_title,
@@ -142,6 +144,7 @@ const toProgramRow = (data: AffiliateProgramData) => ({
   manual_approval_above_cents: data.manualApprovalAbove,
   terms: data.terms,
   welcome_text: data.welcomeText,
+  intro_video_url: data.introVideoUrl,
   payout_batch_size: data.incentiveSales,
   banner_title: data.bannerTitle,
   banner_text: data.bannerText,

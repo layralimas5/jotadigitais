@@ -3,7 +3,7 @@ import { ButtonLink } from "@/ui/components/Button";
 import { EmptyState, ErrorState } from "@/ui/components/StateViews";
 import { useDocumentMeta } from "@/ui/hooks/useDocumentMeta";
 import { StudentPublicShell, StudentSpinner } from "../components/StudentUi";
-import { VideoPlayer } from "../components/VideoPlayer";
+import { VideoPlayer } from "@/ui/components/VideoPlayer";
 import { formatDuration } from "../format";
 import { useCourseSamples, useCourseSettings } from "../hooks";
 import { STUDENT_LOGIN_PATH } from "../session";

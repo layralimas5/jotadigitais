@@ -6,6 +6,7 @@ import { earningExamples, earningSentence } from "@/domain/affiliate-rewards";
 import { formatBRL } from "@/domain/money";
 import { CommissionList } from "@/ui/components/affiliate/CommissionList";
 import { ErrorState } from "@/ui/components/StateViews";
+import { VideoPlayer } from "@/ui/components/VideoPlayer";
 import { useDocumentMeta } from "@/ui/hooks/useDocumentMeta";
 import { cn } from "@/ui/lib/cn";
 import { AffiliateSpinner } from "../AffiliateLayout";
@@ -157,6 +158,13 @@ export default function AffiliateHomePage() {
         <h1 className="font-display text-2xl font-semibold text-white sm:text-3xl">Olá, {me.name.split(" ")[0]}</h1>
         {data.program.welcomeText && approved && <p className="mt-2 max-w-2xl text-sm whitespace-pre-line text-fog">{data.program.welcomeText}</p>}
       </div>
+      {data.program.introVideoUrl && (
+        <PanelSection title="Comece por aqui">
+          <div className="max-w-3xl">
+            <VideoPlayer url={data.program.introVideoUrl} title="Como funciona o programa de afiliados" />
+          </div>
+        </PanelSection>
+      )}
       <GiftReminder count={data.giftsToClaim} />
       {approved && <AffiliateBanner home={data} />}
       <Stats home={data} />

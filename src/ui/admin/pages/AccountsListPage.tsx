@@ -3,7 +3,7 @@ import { BadgeDollarSign, ChevronDown, ExternalLink, KeyRound, MessageCircle, Pl
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { normalizeSearch } from "@/application/catalog";
-import { deleteAccounts, listAllAccounts, saveAccount } from "@/application/admin-use-cases";
+import { deleteAccounts, findDeliveryLogin, listAllAccounts, saveAccount } from "@/application/admin-use-cases";
 import { ACCOUNT_STATUSES, formatCount, isMonetized, type Account, type AccountStatus } from "@/domain/account";
 import { canEditAnnouncedAccounts, canUseStoreArea } from "@/domain/admin-user";
 import { sortCountries, type Country } from "@/domain/country";
@@ -25,6 +25,7 @@ import { StorefrontSwitch } from "../accounts/StorefrontSwitch";
 import { DeleteDialog, MobileSelectAll, RowTrashButton, SelectAllCheckbox, SelectCheckbox, SelectionBar } from "../components/BulkSelection";
 import { Fab, LoadingBlock, PageHeader } from "../components/AdminUi";
 import { DeliveryDialog } from "../delivery/DeliveryDialog";
+import { useCanEditAccess } from "../accounts/AccountAccessSection";
 import { FilterSelect } from "../components/FilterSelect";
 import { Pagination } from "../components/Pagination";
 import { useViewAccess } from "../admin-view";
@@ -276,12 +277,22 @@ function AccountsCards({ accounts, onStatusChange, onShare, onHandOver, selectio
 export default function AccountsListPage() {
   const accounts = useAdminQuery(listAllAccounts, "admin-accounts");
   const toast = useToast();
-  const changeStatus = useMutation((deps, account: Account, status: AccountStatus) =>
-    saveAccount(deps, account.id, { ...account, status }),
-  );
+  // Quem não vê os logins (ajudante sem a aba E-mails) não tem como conferir a senha: o admin confere na ficha.
+  const canCheckPassword = useCanEditAccess();
+  const changeStatus = useMutation(async (deps, account: Account, status: AccountStatus): Promise<Account | "missing_password"> => {
+    if (status === "available" && canCheckPassword) {
+      const login = await findDeliveryLogin(deps, account.id);
+      if (!login.profile?.password?.trim()) return "missing_password";
+    }
+    return saveAccount(deps, account.id, { ...account, status });
+  });
 
   const onStatusChange: StatusChange = async (account, status) => {
     const saved = await changeStatus.run(account, status);
+    if (saved === "missing_password") {
+      toast.show(`${account.handle} está sem a senha do perfil. Preencha na ficha da conta para deixar Disponível.`, "error");
+      return;
+    }
     if (!saved) {
       toast.show("Não foi possível mudar o status.", "error");
       return;

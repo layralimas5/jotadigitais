@@ -63,6 +63,8 @@ export interface AffiliateProgramData {
   manualApprovalAbove: Cents;
   terms: string;
   welcomeText: string | null;
+  /** Vídeo explicativo no topo do painel do afiliado (YouTube, Vimeo, Google Drive ou Panda). */
+  introVideoUrl: string | null;
   /**
    * Quantas vendas entram no exemplo de ganho da página "Seja afiliado" ("a cada 10 vendas você recebe R$ X").
    * No banco é a coluna payout_batch_size: até a entrega 3 ela era o lote de pagamento, que deixou de existir
@@ -141,6 +143,7 @@ export const DEFAULT_AFFILIATE_PROGRAM: AffiliateProgram = {
   manualApprovalAbove: 20000,
   terms: "",
   welcomeText: null,
+  introVideoUrl: null,
   incentiveSales: 10,
   bannerTitle: null,
   bannerText: null,
