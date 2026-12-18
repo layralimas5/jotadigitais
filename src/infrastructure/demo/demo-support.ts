@@ -107,6 +107,11 @@ export class DemoSupportTicketRepository implements SupportTicketRepository {
       .filter((ticket) => isVisibleTo(ticket, role));
   }
 
+  /** Sem banco para poupar: a mesma lista completa. */
+  listForAttention(): Promise<SupportTicket[]> {
+    return this.listAll();
+  }
+
   async findById(id: string): Promise<SupportTicket | null> {
     return (await this.listAll()).find((ticket) => ticket.id === id) ?? null;
   }

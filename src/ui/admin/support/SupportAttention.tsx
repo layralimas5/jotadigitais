@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { listSupportTickets } from "@/application/support-use-cases";
+import { listSupportAttention } from "@/application/support-use-cases";
 import { newSupportActivity, snapshotOf, type SupportActivity, type SupportSnapshot } from "@/domain/support-activity";
 import { needsActionFrom, type SupportRole, type SupportTicket } from "@/domain/support-ticket";
 import { useAdminView } from "../admin-view";
@@ -25,6 +25,8 @@ function useAppIconBadge(count: number, enabled: boolean) {
     update.catch((error: unknown) => console.warn("Número no ícone do app não atualizou", error));
   }, [count, enabled]);
 }
+
+const isSupportPath = (pathname: string): boolean => pathname.startsWith("/admin/suporte");
 
 const ticketIdOf = (pathname: string): string | null => /^\/admin\/suporte\/([^/]+)$/.exec(pathname)?.[1] ?? null;
 
@@ -56,7 +58,7 @@ function useSupportActivityToasts(tickets: readonly SupportTicket[] | null, role
 }
 
 export function SupportAttentionProvider({ role, children }: { role: SupportRole; children: ReactNode }) {
-  const tickets = useAdminQuery((deps) => listSupportTickets(deps, role), `support-attention-${role}`);
+  const tickets = useAdminQuery((deps) => listSupportAttention(deps, role), `support-attention-${role}`);
   const reloadWhenVisible = useCallback(() => {
     if (document.visibilityState === "visible") tickets.reload();
   }, [tickets.reload]);
@@ -64,14 +66,18 @@ export function SupportAttentionProvider({ role, children }: { role: SupportRole
   // Chegou push no aparelho com o painel aberto: lê na hora em vez de esperar a próxima volta.
   usePushReceived(tickets.reload);
   const { mode } = useAdminView();
-  // Depois de responder ou mudar a situação a pessoa troca de tela: o número acompanha na hora.
+  // Responder, mudar a situação ou abrir chamado acontece nas telas do suporte: ao sair de uma delas o número
+  // acompanha na hora. Nas outras trocas de tela vale a volta de 20 s (antes cada clique no menu relia tudo).
   const { pathname } = useLocation();
   const reloadRef = useRef(tickets.reload);
+  const previousPathname = useRef(pathname);
   useEffect(() => {
     reloadRef.current = tickets.reload;
   });
   useEffect(() => {
-    reloadRef.current();
+    const left = previousPathname.current;
+    previousPathname.current = pathname;
+    if (left !== pathname && isSupportPath(left)) reloadRef.current();
   }, [pathname]);
   const data = tickets.status === "success" ? tickets.data : null;
   const count = useMemo(() => (data ? data.filter((ticket) => needsActionFrom(ticket, role)).length : 0), [data, role]);

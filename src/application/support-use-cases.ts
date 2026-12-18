@@ -62,8 +62,16 @@ function checkUploads(uploads: readonly SupportUpload[]): void {
 }
 
 /** O banco já esconde os internos do Jota; o filtro aqui cobre o "ver como o Jota" da desenvolvedora. */
+const visibleSorted = (tickets: readonly SupportTicket[], role: AdminRole): SupportTicket[] =>
+  sortTickets(nestMergedTickets(tickets.filter((ticket) => isVisibleTo(ticket, role))));
+
 export async function listSupportTickets(deps: AdminDeps, role: AdminRole): Promise<SupportTicket[]> {
-  return sortTickets(nestMergedTickets((await deps.support.listAll()).filter((ticket) => isVisibleTo(ticket, role))));
+  return visibleSorted(await deps.support.listAll(), role);
+}
+
+/** A mesma lista na leitura leve: só para o aviso de chamados, que consulta a cada 20 s. */
+export async function listSupportAttention(deps: AdminDeps, role: AdminRole): Promise<SupportTicket[]> {
+  return visibleSorted(await deps.support.listForAttention(), role);
 }
 
 /** Números do suporte para o dashboard de quem mantém o sistema. */

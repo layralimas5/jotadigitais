@@ -597,6 +597,11 @@ export interface StaffChatRepository {
 export interface SupportTicketRepository {
   /** Sem endereço dos anexos: a lista só precisa saber quantos são. */
   listAll(): Promise<SupportTicket[]>;
+  /**
+   * Leve, para o aviso de chamados que roda a cada 20 s: situação, autor e respostas (com quem escreveu), sem
+   * reações, anexos, histórico, visualizações, checklist e cutucadas (vêm vazios).
+   */
+  listForAttention(): Promise<SupportTicket[]>;
   /** Com endereço temporário de cada anexo, para ver na conversa. */
   findById(id: string): Promise<SupportTicket | null>;
   /** Salva o texto e depois sobe os anexos; arquivo que falhar volta em `failedUploads`. */
