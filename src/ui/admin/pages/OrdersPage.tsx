@@ -112,9 +112,10 @@ function PaymentProof({ payment }: { payment: OrderPayment }) {
     card?.installments ? `${card.installments}x` : null,
     card?.paidAmount && card.paidAmount !== payment.amount ? `Cobrado ${formatBRL(card.paidAmount)} (com juros)` : null,
     pix ? "Pago via Pix (C6, confirmado sozinho)" : null,
+    payment.method === "pix" && card ? "Pago via Pix (InfinitePay, confirmado sozinho)" : null,
     pix ? `ID do Pix ${pix.endToEndId}` : null,
     pix?.paidAmount && pix.paidAmount !== payment.amount ? `Recebido ${formatBRL(pix.paidAmount)}` : null,
-    payment.method === "pix" && !pix ? "Confirmado por você" : null,
+    payment.method === "pix" && !pix && !card ? "Confirmado por você" : null,
   ].filter(Boolean);
   if (details.length === 0 && !card?.receiptUrl) return null;
   return (
@@ -154,7 +155,7 @@ function PaymentParts({ order, busy, onConfirmPix }: PaymentPartsProps) {
             {paymentPartLabel(payment, order.payments)}
             <span className="text-white tabular-nums">{formatBRL(payment.amount)}</span>
             <span className={cn("text-xs font-semibold", PART_STATUS_TONE[payment.status])}>· {PART_STATUS_LABEL[payment.status]}</span>
-            {payment.status === "pending" && (payment.method === "card" || payment.pixCode) && (
+            {payment.status === "pending" && (payment.method === "card" || payment.pixCode || payment.checkoutUrl) && (
               <span className="text-xs text-mist">(confirma sozinho)</span>
             )}
           </span>

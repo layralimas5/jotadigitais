@@ -510,12 +510,13 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
   }
 }
 
-const SETTINGS_COLUMNS = "whatsapp_number, instagram_handle, guarantee_days, pix_key, pix_receiver_name, pix_receiver_city";
+const SETTINGS_COLUMNS = "whatsapp_number, instagram_handle, guarantee_days, pix_provider, pix_key, pix_receiver_name, pix_receiver_city";
 
 interface StoreSettingsRow {
   whatsapp_number: string | null;
   instagram_handle: string;
   guarantee_days: number;
+  pix_provider: string;
   pix_key: string | null;
   pix_receiver_name: string | null;
   pix_receiver_city: string | null;
@@ -525,6 +526,7 @@ const toStoreSettings = (row: StoreSettingsRow): StoreSettings => ({
   whatsappNumber: row.whatsapp_number,
   instagramHandle: row.instagram_handle,
   guaranteeDays: row.guarantee_days,
+  pixProvider: row.pix_provider === "infinitepay" ? "infinitepay" : "c6",
   pixKey: row.pix_key,
   pixReceiverName: row.pix_receiver_name,
   pixReceiverCity: row.pix_receiver_city,
@@ -588,6 +590,7 @@ export class SupabaseStoreSettingsRepository implements AdminStoreSettingsReposi
         whatsapp_number: settings.whatsappNumber,
         instagram_handle: settings.instagramHandle,
         guarantee_days: settings.guaranteeDays,
+        pix_provider: settings.pixProvider,
         pix_key: settings.pixKey,
         pix_receiver_name: settings.pixReceiverName,
         pix_receiver_city: settings.pixReceiverCity,

@@ -1,10 +1,10 @@
-import { AtSign, ChevronRight, ExternalLink, FileText, ImageIcon, MessageCircle, QrCode, ShieldCheck } from "lucide-react";
+import { AtSign, ChevronRight, CreditCard, ExternalLink, FileText, ImageIcon, Landmark, MessageCircle, QrCode, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { getStoreSettings, saveStoreSettings } from "@/application/admin-use-cases";
 import { fieldErrorsOf, storeSettingsSchema } from "@/application/schemas";
-import { acceptsPix, instagramUrlOf, whatsappUrlOf, type StoreSettings } from "@/domain/store-settings";
-import { TextField } from "@/ui/components/form/Fields";
+import { acceptsPix, instagramUrlOf, pixViaInfinitePay, whatsappUrlOf, type PixProvider, type StoreSettings } from "@/domain/store-settings";
+import { ChoiceCard, TextField } from "@/ui/components/form/Fields";
 import { ErrorState } from "@/ui/components/StateViews";
 import { FormSection, LoadingBlock } from "../components/AdminUi";
 import { FormFooter } from "../components/FormFooter";
@@ -16,6 +16,7 @@ interface SettingsForm {
   whatsappNumber: string;
   instagramHandle: string;
   guaranteeDays: string;
+  pixProvider: PixProvider;
   pixKey: string;
   pixReceiverName: string;
   pixReceiverCity: string;
@@ -27,6 +28,7 @@ const toForm = (settings: StoreSettings): SettingsForm => ({
   whatsappNumber: settings.whatsappNumber ?? "",
   instagramHandle: settings.instagramHandle,
   guaranteeDays: String(settings.guaranteeDays),
+  pixProvider: settings.pixProvider,
   pixKey: settings.pixKey ?? "",
   pixReceiverName: settings.pixReceiverName ?? "",
   pixReceiverCity: settings.pixReceiverCity ?? "",
@@ -184,10 +186,30 @@ function SettingsEditor({ settings }: { settings: StoreSettings }) {
           />
         </FormSection>
 
-        <FormSection
-          title="Pix (C6 Bank)"
-          description="O Pix é cobrado pelo C6 e confirmado sozinho. Se o C6 não responder, o checkout usa estes dados para gerar o QR Code. Sem os três campos, o Pix some das formas de pagamento."
-        >
+        <FormSection title="Pix" description="Escolha quem recebe o Pix do site. Os dois confirmam o pagamento sozinhos.">
+          <fieldset>
+            <legend className="sr-only">Quem recebe o Pix</legend>
+            <div className="grid gap-3 xl:grid-cols-2">
+              <ChoiceCard
+                name="pixProvider"
+                value="c6"
+                checked={form.pixProvider === "c6"}
+                onChange={() => update({ pixProvider: "c6" })}
+                title="C6 Bank"
+                description="QR Code na página do pedido, com a chave abaixo. Sem os três campos, o Pix some do site."
+                icon={<Landmark aria-hidden className="size-5" />}
+              />
+              <ChoiceCard
+                name="pixProvider"
+                value="infinitepay"
+                checked={form.pixProvider === "infinitepay"}
+                onChange={() => update({ pixProvider: "infinitepay" })}
+                title="InfinitePay"
+                description="O cliente paga o Pix na tela da InfinitePay, igual ao cartão. Use enquanto o C6 estiver bloqueado."
+                icon={<CreditCard aria-hidden className="size-5" />}
+              />
+            </div>
+          </fieldset>
           <TextField
             label="Chave Pix"
             name="pixKey"
@@ -199,7 +221,11 @@ function SettingsEditor({ settings }: { settings: StoreSettings }) {
             value={form.pixKey}
             onChange={(event) => update({ pixKey: event.target.value })}
             error={errors.pixKey}
-            hint="A chave cadastrada na conta C6, exatamente como está no app. Celular vai com +55 e DDD."
+            hint={
+              form.pixProvider === "c6"
+                ? "A chave cadastrada na conta C6, exatamente como está no app. Celular vai com +55 e DDD."
+                : "Só vale com o C6. Pode deixar preenchida para voltar ao C6 depois."
+            }
           />
           <div className="grid gap-4 xl:grid-cols-2">
             <TextField
@@ -240,7 +266,13 @@ function SettingsEditor({ settings }: { settings: StoreSettings }) {
               </li>
               <li className="flex items-center gap-3 text-sm text-fog">
                 <QrCode aria-hidden className="size-4 text-electric" />
-                {acceptsPix(preview) ? "Pix no checkout" : <span className="text-mist">Pix desligado (faltam dados)</span>}
+                {pixViaInfinitePay(preview) ? (
+                  "Pix no checkout, pela InfinitePay"
+                ) : acceptsPix(preview) ? (
+                  "Pix no checkout, pelo C6"
+                ) : (
+                  <span className="text-mist">Pix desligado (faltam dados)</span>
+                )}
               </li>
             </ul>
           ) : (

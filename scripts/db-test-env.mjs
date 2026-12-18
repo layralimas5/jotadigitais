@@ -15,6 +15,10 @@ export const SUPABASE_STUBS = `
   create function auth.jwt() returns jsonb language sql stable as $$
     select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
   $$;
+  -- No Supabase vem do token; aqui, sem papel no token, vale o papel do "set role" do teste.
+  create function auth.role() returns text language sql stable as $$
+    select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', current_user::text)
+  $$;
   create schema extensions;
   create schema vault;
   create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text, description text);
@@ -44,7 +48,7 @@ export const SUPABASE_STUBS = `
   create schema supabase_migrations;
   create table supabase_migrations.schema_migrations (version text primary key, name text, statements text[]);
   grant usage on schema public, auth, storage to anon, authenticated;
-  grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
+  grant execute on function auth.uid(), auth.jwt(), auth.role() to anon, authenticated;
   grant select, insert, update, delete on storage.objects to anon, authenticated;
   -- Como nos projetos novos do Supabase: tabela nenhuma nasce liberada; o acesso vem da migration table_grants.
   alter default privileges in schema public grant all on functions to anon, authenticated;

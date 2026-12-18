@@ -11,7 +11,7 @@ const ERROR_MESSAGE: Record<string, string> = {
   gateway: "A InfinitePay não respondeu agora. Tente de novo em instantes.",
 };
 
-const FALLBACK = "Não foi possível abrir o pagamento no cartão. Tente de novo ou fale com o suporte.";
+const FALLBACK = "Não foi possível abrir o pagamento. Tente de novo ou fale com o suporte.";
 
 async function errorCodeOf(error: unknown): Promise<string | null> {
   if (!(error instanceof FunctionsHttpError)) return null;
@@ -23,7 +23,7 @@ async function errorCodeOf(error: unknown): Promise<string | null> {
   }
 }
 
-/** Cartão pela InfinitePay e Pix pelo C6, sempre pelas Edge Functions: o navegador nunca fala direto com as APIs. */
+/** Cartão pela InfinitePay e Pix pelo C6 (ou pela InfinitePay, se o Jota escolher), sempre pelas Edge Functions: o navegador nunca fala direto com as APIs. */
 export class SupabasePaymentGateway implements PaymentGateway {
   constructor(private readonly client: SupabaseClient) {}
 
@@ -33,7 +33,7 @@ export class SupabasePaymentGateway implements PaymentGateway {
     });
     if (error) {
       const code = await errorCodeOf(error);
-      console.error("Falha ao abrir o checkout de cartão", code ?? error);
+      console.error("Falha ao abrir o checkout da InfinitePay", code ?? error);
       throw new Error((code && ERROR_MESSAGE[code]) ?? FALLBACK);
     }
     if (!data?.url) throw new Error(FALLBACK);

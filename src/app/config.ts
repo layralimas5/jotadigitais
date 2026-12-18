@@ -11,6 +11,7 @@ export const defaultStoreSettings: StoreSettings = {
   whatsappNumber: (import.meta.env.VITE_WHATSAPP_NUMBER ?? "").replace(/\D/g, "") || null,
   instagramHandle: "@jotadigitais",
   guaranteeDays: 7,
+  pixProvider: "c6",
   pixKey: null,
   pixReceiverName: null,
   pixReceiverCity: null,

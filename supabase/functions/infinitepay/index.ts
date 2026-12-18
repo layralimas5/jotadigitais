@@ -1,4 +1,5 @@
-// Cobrança no cartão pela InfinitePay (Checkout Integrado). Roda no Supabase (Deno) com a chave de serviço.
+// Cobrança no cartão pela InfinitePay (Checkout Integrado), e do Pix quando o Jota escolhe a InfinitePay para o Pix
+// (store_settings.pix_provider). Roda no Supabase (Deno) com a chave de serviço.
 //
 // Ações (POST com JSON):
 //   { action: "checkout", code, paymentId }                 -> cria (ou reaproveita) o link de pagamento da parte
@@ -73,6 +74,13 @@ interface PaymentRow {
   };
 }
 
+/** Pix provisório: com o C6 fora, o Jota manda o Pix para o checkout da InfinitePay em Site > Contato. */
+async function pixViaInfinitePay(service: SupabaseClient): Promise<boolean> {
+  const { data, error } = await service.rpc("pix_via_infinitepay");
+  if (error) throw error;
+  return data === true;
+}
+
 async function createCheckout(service: SupabaseClient, body: Record<string, unknown>): Promise<Response> {
   const code = text(body.code, 20)?.toUpperCase();
   const paymentId = text(body.paymentId, 36);
@@ -91,7 +99,8 @@ async function createCheckout(service: SupabaseClient, body: Record<string, unkn
 
   const order = data.orders;
   const open = order.status === "awaiting_payment" && new Date(order.expires_at).getTime() > Date.now();
-  if (data.method !== "card" || data.status !== "pending" || !open) return failWith("unavailable");
+  const payable = data.method === "card" || (data.method === "pix" && (await pixViaInfinitePay(service)));
+  if (!payable || data.status !== "pending" || !open) return failWith("unavailable");
 
   // O link da InfinitePay não vence: quem foi para a tela do cartão ganha mais tempo de reserva.
   const { error: holdError } = await service.rpc("extend_card_hold", { p_payment_id: data.id });

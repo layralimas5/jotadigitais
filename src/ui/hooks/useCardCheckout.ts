@@ -5,7 +5,7 @@ import { confirmCardReturn, startCardPayment } from "@/application/use-cases";
 
 const { store } = container;
 
-/** Abre o checkout de cartão da InfinitePay para uma parte do pedido. */
+/** Abre o checkout da InfinitePay para uma parte do pedido (cartão, ou Pix quando o Pix vai pela InfinitePay). */
 export function useCardCheckout() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export function useCardCheckout() {
       const url = await startCardPayment(store, orderCode, paymentId);
       window.location.assign(url);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível abrir o pagamento no cartão.");
+      setError(reason instanceof Error ? reason.message : "Não foi possível abrir o pagamento.");
       setPending(false);
     }
   }, []);
