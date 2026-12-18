@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CheckCircle2, ChevronDown, Crosshair, FilterX, Layers, ListTodo, MessageSquare, Paperclip, Plus, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { listSupportLabels, listSupportTickets } from "@/application/support-use-cases";
 import {
@@ -505,7 +505,11 @@ export default function SupportPage() {
   const role = supportRoleOf(useViewRole() ?? "admin");
   const tickets = useAdminQuery((deps) => listSupportTickets(deps, role), `admin-support-${role}`);
   const labels = useAdminQuery(listSupportLabels, "admin-support-labels");
-  usePolling(tickets.reload, REFRESH_MS);
+  // Com a aba escondida não consulta: a volta para a aba já relê na hora (usePolling).
+  const reloadWhenVisible = useCallback(() => {
+    if (document.visibilityState === "visible") tickets.reload();
+  }, [tickets.reload]);
+  usePolling(reloadWhenVisible, REFRESH_MS);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const openedTicketId = openedTicketIdOf(useLocation().state);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(openedTicketId ? [openedTicketId] : []));

@@ -403,7 +403,10 @@ export interface AdminTestimonialRepository {
 }
 
 export interface AdminOrderRepository {
+  /** Sem o CPF/CNPJ (`customer.document` vem nulo): abrir o documento cifrado custa caro em cada pedido. */
   listAll(): Promise<Order[]>;
+  /** CPF/CNPJ aberto destes pedidos, só para administrador. Pedido sem documento fica fora do mapa. */
+  documentsOf(codes: readonly string[]): Promise<ReadonlyMap<string, string>>;
   updateStatus(code: string, status: OrderStatus): Promise<void>;
   /** O Jota viu o Pix cair na conta. Com todas as partes pagas, o pedido vira "pago". */
   confirmPixPayment(paymentId: string): Promise<void>;
@@ -597,6 +600,11 @@ export interface StaffChatRepository {
 export interface SupportTicketRepository {
   /** Sem endereço dos anexos: a lista só precisa saber quantos são. */
   listAll(): Promise<SupportTicket[]>;
+  /**
+   * Leve, para o aviso de chamados que roda a cada 20 s: situação, autor e respostas (com quem escreveu), sem
+   * reações, anexos, histórico, visualizações, checklist e cutucadas (vêm vazios).
+   */
+  listForAttention(): Promise<SupportTicket[]>;
   /** Com endereço temporário de cada anexo, para ver na conversa. */
   findById(id: string): Promise<SupportTicket | null>;
   /** Salva o texto e depois sobe os anexos; arquivo que falhar volta em `failedUploads`. */

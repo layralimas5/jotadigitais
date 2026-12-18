@@ -88,6 +88,8 @@ import type { Testimonial, TestimonialData } from "@/domain/testimonial";
 import {
   ACCOUNT_COLUMNS,
   ORDER_COLUMNS,
+  ORDER_DOCUMENT_COLUMNS,
+  orderDocumentRowSchema,
   TESTIMONIAL_COLUMNS,
   toAccount,
   toAccountRow,
@@ -460,6 +462,18 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
       .order("created_at", { ascending: false });
     if (error) fail(error);
     return data.map(toOrder);
+  }
+
+  async documentsOf(codes: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (codes.length === 0) return new Map();
+    const { data, error } = await this.client.from("orders").select(ORDER_DOCUMENT_COLUMNS).in("code", [...codes]);
+    if (error) fail(error);
+    return new Map(
+      data.flatMap((raw) => {
+        const row = orderDocumentRowSchema.parse(raw);
+        return row.document ? [[row.code, row.document] as const] : [];
+      }),
+    );
   }
 
   async updateStatus(code: string, status: OrderStatus): Promise<void> {

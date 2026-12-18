@@ -65,7 +65,12 @@ const EVENT_COLUMNS = `id, from_status, to_status, created_at, ${AUTHOR}`;
 const VIEW_COLUMNS = "seen_at, viewer:admin_users(role)";
 const CHECKLIST_COLUMNS = "id, body, done, position, done_at";
 const NUDGE_COLUMNS = "created_at";
-const TICKET_COLUMNS = `id, title, description, kind, area, priority, internal, status, label_id, merged_into, merged_at, created_at, updated_at, resolved_at, author:admin_users!support_tickets_created_by_fkey(name, role, avatar_url), replies:support_replies(${REPLY_COLUMNS}), attachments:support_attachments(${ATTACHMENT_COLUMNS}), events:support_status_events(${EVENT_COLUMNS}), views:support_ticket_views(${VIEW_COLUMNS}), due_date, released_at, checklist:support_checklist_items(${CHECKLIST_COLUMNS}), nudges:support_nudges(${NUDGE_COLUMNS})`;
+const TICKET_BASE_COLUMNS =
+  "id, title, description, kind, area, priority, internal, status, label_id, merged_into, merged_at, created_at, updated_at, resolved_at, due_date, released_at, author:admin_users!support_tickets_created_by_fkey(name, role, avatar_url)";
+const TICKET_COLUMNS = `${TICKET_BASE_COLUMNS}, replies:support_replies(${REPLY_COLUMNS}), attachments:support_attachments(${ATTACHMENT_COLUMNS}), events:support_status_events(${EVENT_COLUMNS}), views:support_ticket_views(${VIEW_COLUMNS}), checklist:support_checklist_items(${CHECKLIST_COLUMNS}), nudges:support_nudges(${NUDGE_COLUMNS})`;
+// O aviso de chamados só precisa saber a situação e quem falou por último (e o texto, para o aviso flutuante).
+const ATTENTION_REPLY_COLUMNS = "id, body, created_at, reply_to_id, quotes_opening, sticker, author:admin_users!support_replies_author_id_fkey(name, role, avatar_url)";
+const ATTENTION_COLUMNS = `${TICKET_BASE_COLUMNS}, replies:support_replies(${ATTENTION_REPLY_COLUMNS})`;
 const LABEL_COLUMNS = "id, name, color";
 const CANNED_COLUMNS = "id, title, body";
 const cannedRowSchema = z.object({ id: z.string(), title: z.string(), body: z.string() });
@@ -83,7 +88,8 @@ const replyRowSchema = z.object({
   quotes_opening: z.boolean(),
   sticker: z.string().nullable(),
   author: authorSchema,
-  reactions: z.array(reactionRowSchema),
+  // Ausentes na leitura leve do aviso de chamados (ATTENTION_COLUMNS).
+  reactions: z.array(reactionRowSchema).default([]),
 });
 
 const attachmentRowSchema = z.object({
@@ -133,13 +139,14 @@ const ticketRowSchema = z.object({
   resolved_at: z.string().nullable(),
   author: authorSchema,
   replies: z.array(replyRowSchema),
-  attachments: z.array(attachmentRowSchema),
-  events: z.array(eventRowSchema),
-  views: z.array(viewRowSchema),
+  // Ausentes na leitura leve do aviso de chamados (ATTENTION_COLUMNS).
+  attachments: z.array(attachmentRowSchema).default([]),
+  events: z.array(eventRowSchema).default([]),
+  views: z.array(viewRowSchema).default([]),
   due_date: z.string().nullable(),
   released_at: z.string().nullable(),
-  checklist: z.array(checklistRowSchema),
-  nudges: z.array(z.object({ created_at: z.string() })),
+  checklist: z.array(checklistRowSchema).default([]),
+  nudges: z.array(z.object({ created_at: z.string() })).default([]),
 });
 
 type AttachmentRow = z.infer<typeof attachmentRowSchema>;
@@ -236,6 +243,12 @@ export class SupabaseSupportTicketRepository implements SupportTicketRepository 
 
   async listAll(): Promise<SupportTicket[]> {
     const { data, error } = await this.client.from("support_tickets").select(TICKET_COLUMNS).order("updated_at", { ascending: false });
+    if (error) fail(error);
+    return data.map((row) => toTicket(row));
+  }
+
+  async listForAttention(): Promise<SupportTicket[]> {
+    const { data, error } = await this.client.from("support_tickets").select(ATTENTION_COLUMNS).order("updated_at", { ascending: false });
     if (error) fail(error);
     return data.map((row) => toTicket(row));
   }

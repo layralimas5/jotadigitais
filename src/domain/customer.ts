@@ -121,6 +121,22 @@ function sheetOf(record: CustomerRecord | null, orders: readonly Order[]): Custo
 const latestDate = (dates: readonly (string | null | undefined)[]) =>
   dates.filter((date): date is string => Boolean(date)).sort().at(-1) ?? null;
 
+const newestFirst = (orders: readonly Order[]): Order[] => [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+/**
+ * A lista de pedidos do painel vem sem o CPF/CNPJ (abrir o documento cifrado custa caro por pedido), e é ele que
+ * marca o checkout com ficha. Na ficha de um cliente, `documents` (código do pedido → documento) completa os pedidos
+ * dele e a ficha é montada de novo. Cadastro manual já traz o próprio documento.
+ */
+export function withCheckoutDocuments(customer: CustomerSummary, documents: ReadonlyMap<string, string>): CustomerSummary {
+  if (customer.record) return customer;
+  const orders = customer.orders.map((order) => {
+    const document = documents.get(order.code) ?? order.customer.document;
+    return { ...order, customer: { ...order.customer, document } };
+  });
+  return { ...customer, orders, sheet: sheetOf(null, newestFirst(orders)) };
+}
+
 function summarize(key: string, orders: Order[], record: CustomerRecord | null, sales: Revenue[]): CustomerSummary {
   const sorted = [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const manualSales = [...sales].sort((a, b) => b.date.localeCompare(a.date));

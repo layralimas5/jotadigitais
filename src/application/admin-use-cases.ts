@@ -8,7 +8,7 @@ import { isAccountDevice, type AccountDevice } from "@/domain/account-device";
 import type { StockAlert } from "@/domain/stock-alert";
 import { hasDuplicateTier, sortPricingRules, type AccountPricingRule } from "@/domain/account-pricing";
 import { sameEmail, type AdminUser } from "@/domain/admin-user";
-import { groupCustomers, withLoyalty, withoutHidden, type CustomerRecord, type CustomerSummary } from "@/domain/customer";
+import { groupCustomers, withCheckoutDocuments, withLoyalty, withoutHidden, type CustomerRecord, type CustomerSummary } from "@/domain/customer";
 import type { Coupon } from "@/domain/coupon";
 import { sortCountries, type Country } from "@/domain/country";
 import type { DashboardSource } from "@/domain/dashboard";
@@ -338,6 +338,14 @@ export async function listCustomers(deps: AdminDeps): Promise<CustomerSummary[]>
     deps.customers.listLoyaltyWallets(),
   ]);
   return withLoyalty(withoutHidden(groupCustomers(orders, records, revenues), hidden), wallets);
+}
+
+/** Ficha de um cliente: a da lista, com o CPF/CNPJ dos pedidos dele (aberto só aqui, não na lista toda). */
+export async function findCustomer(deps: AdminDeps, key: string): Promise<CustomerSummary | null> {
+  const customer = (await listCustomers(deps)).find((item) => item.key === key);
+  if (!customer || customer.record) return customer ?? null;
+  const documents = await deps.orders.documentsOf(customer.orders.map((order) => order.code));
+  return withCheckoutDocuments(customer, documents);
 }
 
 /** Só os cadastros feitos à mão, em ordem de nome (para escolher numa lista). */

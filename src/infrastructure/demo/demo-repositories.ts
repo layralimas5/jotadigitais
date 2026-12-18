@@ -436,6 +436,9 @@ function addCreditCoupon(state: DemoState, order: Order, amount: number): string
 const withPayments = (order: Order): Order => ({ ...order, payments: order.payments ?? [] });
 
 /** Pedidos salvos antes do carrinho (ou do reembolso) não têm os campos dele. */
+/** Como no Supabase: a lista do painel vem sem o CPF/CNPJ, que a ficha do cliente pede à parte (documentsOf). */
+const withoutDocument = (order: Order): Order => ({ ...order, customer: { ...order.customer, document: null } });
+
 const withCart = (order: Order): Order => ({
   ...withPayments(order),
   cartCode: order.cartCode ?? null,
@@ -648,7 +651,18 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
 
   async listAll(): Promise<Order[]> {
     await simulateLatency();
-    return [...this.db.read().orders].map(withCart).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return [...this.db.read().orders]
+      .map(withCart)
+      .map(withoutDocument)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async documentsOf(codes: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    await simulateLatency();
+    const wanted = new Set(codes);
+    return new Map(
+      this.db.read().orders.flatMap((order) => (wanted.has(order.code) && order.customer.document ? [[order.code, order.customer.document]] : [])),
+    );
   }
 
   async confirmPixPayment(paymentId: string): Promise<void> {
