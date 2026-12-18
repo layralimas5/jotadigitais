@@ -24,6 +24,7 @@
     "db:test:own-coupon": "node scripts/db-test-own-coupon.mjs",
     "db:test:affiliate-code": "node scripts/db-test-affiliate-code.mjs",
     "db:test:outside-sales": "node scripts/db-test-outside-sales.mjs",
+    "db:test:affiliate-video": "node scripts/db-test-affiliate-video.mjs",
     "test:referral": "node scripts/referral-match-check.ts",
     "test:profile-link": "node scripts/profile-link-check.ts",
     "test:error-audit": "node scripts/error-audit-check.ts"

@@ -443,6 +443,9 @@ export function videoEmbedOf(url: string): VideoEmbed {
   return { kind: "link", src: url };
 }
 
+/** Link que vira player na página (não só um link para abrir fora). */
+export const isPlayableVideoUrl = (url: string) => url.startsWith("https://") && videoEmbedOf(url).kind !== "link";
+
 function youtube(id: string): VideoEmbed {
   const clean = id.replace(/[^\w-]/g, "");
   return { kind: "iframe", src: `https://www.youtube-nocookie.com/embed/${clean}?rel=0&modestbranding=1` };

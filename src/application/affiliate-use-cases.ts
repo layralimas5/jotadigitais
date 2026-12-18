@@ -56,6 +56,7 @@ import {
 } from "@/domain/affiliate-rewards";
 import type { Account } from "@/domain/account";
 import { isValidCpf } from "@/domain/brazil";
+import { isPlayableVideoUrl } from "@/domain/course";
 import { COUPON_CODE_PATTERN, MAX_COUPON_PERCENT, normalizeCouponCode } from "@/domain/coupon";
 import type { Cents } from "@/domain/money";
 import type { Partner } from "@/domain/partner";
@@ -105,6 +106,9 @@ export const affiliateProgramSchema = z.object({
   manualApprovalAbove: cents("o valor", 0, 100_000_000),
   terms: z.string().trim().max(20_000, "Use no máximo 20.000 caracteres."),
   welcomeText: optionalText(2000),
+  introVideoUrl: optionalText(500).refine((url) => url === null || isPlayableVideoUrl(url), {
+    message: "Cole o link de um vídeo do YouTube, Vimeo, Google Drive ou Panda.",
+  }),
   incentiveSales: z
     .number({ message: "Informe quantas vendas entram no exemplo." })
     .int("Use um número inteiro.")

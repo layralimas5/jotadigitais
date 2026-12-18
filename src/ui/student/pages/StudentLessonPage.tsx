@@ -7,7 +7,7 @@ import { ErrorState } from "@/ui/components/StateViews";
 import { useDocumentMeta } from "@/ui/hooks/useDocumentMeta";
 import { cn } from "@/ui/lib/cn";
 import { FormAlert, PreviewHint, StudentSpinner } from "../components/StudentUi";
-import { VideoPlayer } from "../components/VideoPlayer";
+import { VideoPlayer } from "@/ui/components/VideoPlayer";
 import { formatDay, formatDuration } from "../format";
 import { useStudentAction, useStudentCourse, useStudentLesson } from "../hooks";
 import { useStudentPaths, useStudentPortal, useStudentPreview } from "../session";

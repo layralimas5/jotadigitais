@@ -34,6 +34,8 @@ import { AFFILIATE_TERMS_TEMPLATE } from "@/domain/affiliate-terms-template";
 import { formatBRL, formatCentsInput, parseMoneyToCents } from "@/domain/money";
 import { Button } from "@/ui/components/Button";
 import { TextField } from "@/ui/components/form/Fields";
+import { VideoPlayer } from "@/ui/components/VideoPlayer";
+import { isPlayableVideoUrl } from "@/domain/course";
 import { FormSection, LoadingBlock } from "../components/AdminUi";
 import {
   SegmentedField,
@@ -56,6 +58,7 @@ interface ProgramFormValues {
   manualApprovalAbove: string;
   terms: string;
   welcomeText: string;
+  introVideoUrl: string;
   incentiveSales: string;
   bannerTitle: string;
   bannerText: string;
@@ -119,6 +122,7 @@ const fromProgram = (program: AffiliateProgram): ProgramFormValues => ({
   manualApprovalAbove: formatCentsInput(program.manualApprovalAbove),
   terms: program.terms,
   welcomeText: program.welcomeText ?? "",
+  introVideoUrl: program.introVideoUrl ?? "",
   incentiveSales: String(program.incentiveSales),
   bannerTitle: program.bannerTitle ?? "",
   bannerText: program.bannerText ?? "",
@@ -147,6 +151,7 @@ const toRaw = (values: ProgramFormValues) => ({
   manualApprovalAbove: parseMoneyToCents(values.manualApprovalAbove),
   terms: values.terms,
   welcomeText: values.welcomeText,
+  introVideoUrl: values.introVideoUrl,
   incentiveSales: Number(values.incentiveSales.trim()),
   bannerTitle: values.bannerTitle,
   bannerText: values.bannerText,
@@ -503,6 +508,24 @@ function ProgramForm({
             onChange={(event) => update({ welcomeText: event.target.value })}
             error={errors.welcomeText}
           />
+          <TextField
+            label="Vídeo explicativo (opcional)"
+            name="introVideoUrl"
+            type="url"
+            inputMode="url"
+            maxLength={500}
+            placeholder="https://www.youtube.com/watch?v=..."
+            value={values.introVideoUrl}
+            onChange={(event) => update({ introVideoUrl: event.target.value })}
+            error={errors.introVideoUrl}
+            hint="Aparece no topo do painel do afiliado. Cole o link do YouTube, Vimeo, Google Drive ou Panda. No YouTube, o vídeo pode ficar como Não listado. Em branco, não aparece vídeo."
+          />
+          {isPlayableVideoUrl(values.introVideoUrl.trim()) && (
+            <div className="max-w-md">
+              <p className="mb-2 text-xs text-mist">Prévia do vídeo no painel do afiliado</p>
+              <VideoPlayer url={values.introVideoUrl.trim()} title="Vídeo explicativo" />
+            </div>
+          )}
           <TextAreaField
             label="Termos do programa"
             name="terms"
