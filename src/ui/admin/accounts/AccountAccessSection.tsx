@@ -63,7 +63,12 @@ export const profileLoginInputOf = (values: AccessFormValues) => ({
 /** Ordem dos campos na tela, para levar o foco ao primeiro com erro. */
 export const ACCESS_FIELD_ORDER = ["email", "password", "device", "referenceEmail", "username", "profilePassword", "backupCodes"] as const;
 
-export function validateAccess(values: AccessFormValues): AccessFormErrors {
+/** Conta Disponível aparece na vitrine: só pode ir para lá com a senha do perfil, que vai para quem comprar. */
+export const PROFILE_PASSWORD_REQUIRED = "Preencha a senha do perfil. Sem ela a conta não pode ficar Disponível no site.";
+
+export const hasProfilePassword = (values: Pick<AccessFormValues, "profilePassword">) => values.profilePassword.trim() !== "";
+
+export function validateAccess(values: AccessFormValues, { announcing }: { announcing: boolean }): AccessFormErrors {
   const email = accountAccessSchema.safeParse(emailAccessInputOf(values));
   const profile = profileLoginSchema.safeParse(profileLoginInputOf(values));
   const emailErrors = email.success ? {} : fieldErrorsOf(email.error);
@@ -73,7 +78,7 @@ export function validateAccess(values: AccessFormValues): AccessFormErrors {
     password: emailErrors.password,
     device: emailErrors.device,
     username: profileErrors.username,
-    profilePassword: profileErrors.password,
+    profilePassword: profileErrors.password ?? (announcing && !hasProfilePassword(values) ? PROFILE_PASSWORD_REQUIRED : undefined),
     backupCodes: Object.entries(profileErrors).find(([key]) => key.startsWith("backupCodes"))?.[1],
     referenceEmail: profileErrors.referenceEmail,
   };
@@ -90,6 +95,8 @@ interface AccountAccessSectionProps {
   errors: AccessFormErrors;
   onChange: (values: AccessFormValues) => void;
   platform: Platform;
+  /** Status Disponível: a senha do perfil passa a ser obrigatória. */
+  announcing: boolean;
 }
 
 /** Título de cada bloco: deixa claro qual login é do e-mail e qual é da rede. */
@@ -106,7 +113,7 @@ function AccessGroupTitle({ title, hint }: { title: string; hint: string }) {
  * Login da conta: o e-mail (salvo na aba E-mails, ligado a esta conta) e o usuário e a senha do perfil na rede.
  * Tudo vai para quem comprar, na mensagem de entrega do WhatsApp.
  */
-export function AccountAccessSection({ values, errors, onChange, platform }: AccountAccessSectionProps) {
+export function AccountAccessSection({ values, errors, onChange, platform, announcing }: AccountAccessSectionProps) {
   const network = PLATFORM_LABEL[platform];
   const copy = useCopy();
   const email = values.email.trim();
@@ -181,7 +188,11 @@ export function AccountAccessSection({ values, errors, onChange, platform }: Acc
         value={values.profilePassword}
         onChange={(profilePassword) => onChange({ ...values, profilePassword })}
         error={errors.profilePassword}
-        hint="Não é a senha do e-mail. Pode deixar em branco e anotar depois."
+        hint={
+          announcing
+            ? "Obrigatória para a conta ficar Disponível no site. Não é a senha do e-mail."
+            : "Obrigatória para anunciar. Não é a senha do e-mail. Com a conta Reservada ou Vendida, pode anotar depois."
+        }
       />
       {showBackupCodes && (
         <BackupCodesFields codes={values.backupCodes} error={errors.backupCodes} onChange={(backupCodes) => onChange({ ...values, backupCodes })} />
