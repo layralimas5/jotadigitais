@@ -5,12 +5,12 @@ import { formatBRL } from "@/domain/money";
 import type { Order } from "@/domain/order";
 import { paymentPartLabel, type OrderPayment } from "@/domain/payment";
 import { buildPixCode } from "@/domain/pix";
-import { acceptsPix } from "@/domain/store-settings";
+import { hasStaticPixData, pixViaInfinitePay } from "@/domain/store-settings";
 import { Button } from "@/ui/components/Button";
 import { useCardCheckout } from "@/ui/hooks/useCardCheckout";
 import { usePixCharge } from "@/ui/hooks/usePixCharge";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
-import { useStoreSettings } from "@/ui/hooks/useStoreSettings";
+import { useStoreSettings, useStoreSettingsReady } from "@/ui/hooks/useStoreSettings";
 import { cn } from "@/ui/lib/cn";
 import { editable } from "@/ui/lib/site-preview";
 
@@ -54,13 +54,13 @@ interface PartProps {
   onPaid: () => void;
 }
 
-function PixPayment({ order, payment, onPaid }: PartProps) {
+function C6PixPayment({ order, payment, onPaid }: PartProps) {
   const settings = useStoreSettings();
   const charge = usePixCharge(order.code, payment, onPaid);
   const c6Code = charge.status === "ready" ? charge.c6Code : null;
   const staticCode = useMemo(
     () =>
-      acceptsPix(settings)
+      hasStaticPixData(settings)
         ? buildPixCode({
             key: settings.pixKey ?? "",
             receiverName: settings.pixReceiverName ?? "",
@@ -104,6 +104,48 @@ function PixPayment({ order, payment, onPaid }: PartProps) {
       </div>
     </div>
   );
+}
+
+/** Pix provisório: o cliente paga o Pix no checkout da InfinitePay e volta confirmado, igual ao cartão. */
+function InfinitePayPixPayment({ order, payment }: { order: Order; payment: OrderPayment }) {
+  const checkout = useCardCheckout();
+  return (
+    <div className="space-y-3 text-left">
+      <p className="text-sm text-fog">
+        Você vai para a tela segura da InfinitePay. Lá, escolha <strong className="text-white">Pix</strong>, pague pelo app
+        do seu banco e volte para cá. A confirmação é automática.
+      </p>
+      <Button
+        type="button"
+        className="w-full sm:w-auto"
+        disabled={checkout.pending}
+        onClick={() => void checkout.open(order.code, payment.id)}
+      >
+        <QrCode aria-hidden className="size-4" />
+        {checkout.pending ? "Abrindo o pagamento…" : `Pagar ${formatBRL(payment.amount)} no Pix`}
+      </Button>
+      {checkout.error && (
+        <p role="alert" className="text-sm text-[#ff7a7a]">
+          {checkout.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Quem cobra o Pix vem de Site > Contato. Parte que já abriu o checkout da InfinitePay continua nele. */
+function PixPayment({ order, payment, onPaid }: PartProps) {
+  const settings = useStoreSettings();
+  const ready = useStoreSettingsReady();
+  if (payment.checkoutUrl || pixViaInfinitePay(settings)) return <InfinitePayPixPayment order={order} payment={payment} />;
+  if (!ready) {
+    return (
+      <p role="status" className="text-sm text-mist">
+        Preparando o Pix…
+      </p>
+    );
+  }
+  return <C6PixPayment order={order} payment={payment} onPaid={onPaid} />;
 }
 
 const installmentsLabel = (count: number) => (count === 1 ? "pagamento à vista (1x)" : `${count}x`);

@@ -37,6 +37,7 @@ import { formatBRL, type Cents } from "@/domain/money";
 import { MAX_REFUND_NOTE_LENGTH, MIN_CREDIT_CENTS, REFUND_METHODS } from "@/domain/order";
 import { PAYMENT_PLANS } from "@/domain/payment";
 import { PLATFORMS } from "@/domain/platform";
+import { PIX_PROVIDERS } from "@/domain/store-settings";
 import { REFERRED_BY_MAX_LENGTH } from "@/domain/referral";
 import { DATA_REQUEST_KINDS } from "@/domain/privacy";
 import {
@@ -865,6 +866,7 @@ export const storeSettingsSchema = z.object({
     .int("Use um número inteiro.")
     .min(1, "A garantia precisa ter pelo menos 1 dia.")
     .max(90, "Use no máximo 90 dias."),
+  pixProvider: z.enum(PIX_PROVIDERS).default("c6"),
   pixKey: optionalText(77),
   pixReceiverName: z
     .string()

@@ -12,6 +12,7 @@ export class DemoPaymentGateway implements PaymentGateway {
   async cardCheckoutUrl(orderCode: string, paymentId: string): Promise<string> {
     await new Promise((resolve) => setTimeout(resolve, 600));
     this.orders.settlePart(paymentId, "card");
+    this.orders.settlePart(paymentId, "pix");
     return `/pedido/${orderCode}`;
   }
 
