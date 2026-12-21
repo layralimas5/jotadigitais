@@ -37,6 +37,12 @@ export interface DatabaseUsage {
   measuredAt: string;
 }
 
+/** Arquivo que nada no sistema usa mais (foto de conta apagada ou trocada): vai para a lixeira da aba Armazenamento. */
+export interface UnusedFile {
+  name: string;
+  bytes: number;
+}
+
 /** Faixas de alerta: abaixo de 70% tranquilo, até 90% atenção, acima disso perto do limite. */
 export type UsageLevel = "ok" | "warning" | "critical";
 

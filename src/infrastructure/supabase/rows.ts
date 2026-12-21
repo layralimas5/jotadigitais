@@ -5,7 +5,7 @@ import { ACCOUNT_STATUSES, effectiveStatus, EMPTY_MOCKUP, type Account, type Acc
 import { BRAZIL_STATES } from "@/domain/brazil";
 import { fallbackCountryName } from "@/domain/country";
 import { LEAD_SOURCES } from "@/domain/lead";
-import { ORDER_STATUSES, PAYMENT_METHODS, type Order } from "@/domain/order";
+import { BAN_RESOLUTIONS, ORDER_STATUSES, PAYMENT_METHODS, type Order } from "@/domain/order";
 import { PAYMENT_PART_STATUSES } from "@/domain/payment";
 import { PLATFORMS } from "@/domain/platform";
 import { TESTIMONIAL_KINDS, type Testimonial, type TestimonialData } from "@/domain/testimonial";
@@ -191,6 +191,10 @@ const orderRowSchema = z.object({
   refund_amount_cents: z.number().int().nullish(),
   refund_note: z.string().nullish(),
   refund_credit_code: z.string().nullish(),
+  banned_at: z.string().nullish(),
+  banned_account_handle: z.string().nullish(),
+  ban_resolution: z.enum(BAN_RESOLUTIONS).nullish(),
+  ban_note: z.string().nullish(),
   // Pedidos de antes do carrinho vêm sem estes; cart_items só vem na página pública do pedido principal.
   cart_code: z.string().nullish(),
   cart_items: z
@@ -237,7 +241,7 @@ const ORDER_PAYMENT_COLUMNS =
 export const ORDER_COLUMNS =
   // Sem o CPF/CNPJ: abrir o documento cifrado (cofre + pgp_sym_decrypt) custava ~1 ms por pedido em toda lista do
   // painel. A ficha do cliente pede o dele à parte (ORDER_DOCUMENT_COLUMNS).
-  "code, account_id, account_handle, account_name, account_platform, customer_name, customer_email, customer_whatsapp, customer_birth_date, customer_instagram, customer_city, customer_state, customer_source, customer_referred_by, payment_method, total_cents, coupon_code, discount_cents, loyalty_credit_cents, status, expires_at, created_at, delivered_at, refunded_at, refund_amount_cents, refund_note, refund_credit_code, cart_code, " +
+  "code, account_id, account_handle, account_name, account_platform, customer_name, customer_email, customer_whatsapp, customer_birth_date, customer_instagram, customer_city, customer_state, customer_source, customer_referred_by, payment_method, total_cents, coupon_code, discount_cents, loyalty_credit_cents, status, expires_at, created_at, delivered_at, refunded_at, refund_amount_cents, refund_note, refund_credit_code, banned_at, banned_account_handle, ban_resolution, ban_note, cart_code, " +
   `payments:order_payments(${ORDER_PAYMENT_COLUMNS})`;
 
 // customer_document_plain devolve o número aberto só para administrador.
@@ -277,6 +281,10 @@ export function toOrder(raw: unknown): Order {
     refundAmount: row.refund_amount_cents ?? null,
     refundNote: row.refund_note ?? null,
     refundCreditCode: row.refund_credit_code ?? null,
+    bannedAt: row.banned_at ?? null,
+    bannedAccountHandle: row.banned_account_handle ?? null,
+    banResolution: row.ban_resolution ?? null,
+    banNote: row.ban_note ?? null,
     cartCode: row.cart_code ?? null,
     cartItems: (row.cart_items ?? []).map((item) => ({
       code: item.code,

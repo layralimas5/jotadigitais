@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, ArrowRight, CreditCard, Mail, MessageCircle, QrCode, ShoppingBag, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Ban, CreditCard, Mail, MessageCircle, QrCode, ShoppingBag, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { changeOrderStatus, confirmPixPayment, loadOrdersBoard, markOrderRefunded } from "@/application/admin-use-cases";
@@ -8,7 +8,10 @@ import type { MessageTemplates } from "@/domain/message-template";
 import { matchesOrderFilters, ORDER_SORT_LABEL, sortOrders, type OrderSort, type PaymentFilter } from "@/domain/order-filters";
 import { formatBRL } from "@/domain/money";
 import {
+  BAN_RESOLUTION_LABEL,
   canRefund,
+  canReportBan,
+  isBanned,
   isCartLead,
   isRefunded,
   isRefundedToCredit,
@@ -16,6 +19,7 @@ import {
   nextStatusesOf,
   paidAmountOf,
   refundedAmountOf,
+  type DeliveryTarget,
   type Order,
   type OrderStatus,
 } from "@/domain/order";
@@ -45,11 +49,13 @@ import { usePagination } from "../lib/use-pagination";
 import { orderMessage } from "../lib/messages";
 import { canOpen, FINALIZED_PATH } from "../navigation";
 import { creditWhatsappUrlOf } from "../orders/credit-message";
+import { BanAccountDialog, type BanOutcome } from "../orders/BanAccountDialog";
+import { DeliveryDialog } from "../delivery/DeliveryDialog";
 import { RefundOrderDialog, type RefundOutcome } from "../orders/RefundOrderDialog";
 import { WhatsAppContactLink } from "../whatsapp/WhatsAppContactLink";
 import { useToast } from "../toast";
 
-type Tab = OrderStage | "all";
+type Tab = OrderStage | "all" | "banned";
 
 const ORDER_NOUN: Noun = { one: "pedido", many: "pedidos", feminine: false };
 
@@ -66,13 +72,21 @@ const SORT_OPTIONS: readonly FilterOption<OrderSort>[] = (Object.keys(ORDER_SORT
   label: ORDER_SORT_LABEL[sort],
 }));
 
-const TABS: readonly { id: Tab; label: string }[] = [...ORDER_STAGES.map((stage) => ({ id: stage, label: ORDER_STAGE_LABEL[stage] })), { id: "all", label: "Todos" }];
+const TABS: readonly { id: Tab; label: string }[] = [
+  ...ORDER_STAGES.map((stage) => ({ id: stage, label: ORDER_STAGE_LABEL[stage] })),
+  { id: "banned", label: "Banidas" },
+  { id: "all", label: "Todos" },
+];
+
+/** "Banidas" junta as vendas com "Conta banida", de qualquer etapa; as outras abas seguem a etapa do pedido. */
+const inTab = (tab: Tab, order: Order, stage: OrderStage) => (tab === "banned" ? isBanned(order) : tab === "all" || stage === tab);
 
 const EMPTY_TITLE: Record<Tab, string> = {
   pending: "Nenhum pedido pendente",
   delivered: "Nenhuma conta entregue em garantia",
   finalized: "Nenhuma venda finalizada",
   canceled: "Nenhum pedido cancelado",
+  banned: "Nenhuma conta banida",
   all: "Nenhum pedido ainda",
 };
 
@@ -228,6 +242,32 @@ function RefundButton({ order, busy, onRefund }: { order: Order; busy: boolean; 
   );
 }
 
+/** "Conta banida" fica ao lado do Reembolsar. */
+function BanButton({ order, busy, onBan }: { order: Order; busy: boolean; onBan: (order: Order) => void }) {
+  if (!canReportBan(order)) return null;
+  return (
+    <Button variant="ghost" disabled={busy} onClick={() => onBan(order)} aria-haspopup="dialog" className="text-[#ff7a7a] hover:text-[#ff9a9a]">
+      <Ban aria-hidden className="size-4" /> Conta banida
+    </Button>
+  );
+}
+
+/** Qual conta foi banida, quando e como o cliente foi atendido. */
+function BanSummary({ order }: { order: Order }) {
+  if (!order.bannedAt || !order.banResolution) return null;
+  return (
+    <p className="mt-4 flex gap-2 rounded-xl border border-[#ff7a7a]/35 bg-[#ff7a7a]/[0.06] px-3 py-2 text-xs text-fog">
+      <Ban aria-hidden className="mt-0.5 size-3.5 shrink-0 text-[#ff9a9a]" />
+      <span>
+        <strong className="font-semibold text-white">{order.bannedAccountHandle}</strong> banida em {dateTime.format(new Date(order.bannedAt))}.{" "}
+        {BAN_RESOLUTION_LABEL[order.banResolution]}
+        {order.banResolution === "replacement" && `: ${order.accountHandle}`}. Comissão do afiliado cancelada.
+        {order.banNote && <span className="mt-1 block text-mist">“{order.banNote}”</span>}
+      </span>
+    </p>
+  );
+}
+
 /** Saldo enviado de novo à cliente pelo card do pedido, caso ela tenha perdido o código. */
 function ResendCreditLink({ order, code }: { order: Order; code: string }) {
   const url = creditWhatsappUrlOf(order.customer, { code, amount: refundedAmountOf(order) });
@@ -275,11 +315,12 @@ interface OrderCardProps {
   onConfirmPix: (order: Order, payment: OrderPayment) => void;
   onRefunded: (order: Order) => void;
   onRefund: (order: Order) => void;
+  onBan: (order: Order) => void;
   /** Mostra o atalho para Finalizados: só para quem pode abrir a tela. */
   showFinalized: boolean;
 }
 
-function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy, onAction, onConfirmPix, onRefunded, onRefund, showFinalized }: OrderCardProps) {
+function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy, onAction, onConfirmPix, onRefunded, onRefund, onBan, showFinalized }: OrderCardProps) {
   const actions = nextStatusesOf(order);
   const refunded = isRefunded(order);
   const reduceMotion = useReducedMotion();
@@ -361,11 +402,13 @@ function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy
       <CartNote order={order} cartSize={cartSize} onShowCart={onShowCart} />
       <PaymentParts order={order} busy={busy} onConfirmPix={onConfirmPix} />
       <RefundNotice order={order} busy={busy} onRefunded={onRefunded} />
+      <BanSummary order={order} />
       <RefundSummary order={order} />
 
       {order.status === "delivered" && !refunded && (
         <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-end">
           <SendAccessButton order={order} resend />
+          <BanButton order={order} busy={busy} onBan={onBan} />
           <RefundButton order={order} busy={busy} onRefund={onRefund} />
           {showFinalized && (
             <Link
@@ -381,6 +424,7 @@ function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy
       {actions.length > 0 && (
         <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
           {order.status === "paid" && <SendAccessButton order={order} />}
+          <BanButton order={order} busy={busy} onBan={onBan} />
           <RefundButton order={order} busy={busy} onRefund={onRefund} />
           {actions.map((status) => (
             <Button
@@ -459,6 +503,16 @@ export default function OrdersPage() {
     else toast.show(creditCode ? done : `${done} O valor entrou em despesas.`);
     board.reload();
   };
+  const [orderToBan, setOrderToBan] = useState<Order | null>(null);
+  const [replacementAccess, setReplacementAccess] = useState<DeliveryTarget | null>(null);
+  const onBanned = ({ resolution, creditCode, delivery }: BanOutcome) => {
+    setOrderToBan(null);
+    if (resolution === "replacement") toast.show("Conta banida registrada. Agora mande o acesso da conta nova.");
+    else if (creditCode) toast.show(`Conta banida registrada. Saldo ${creditCode} criado: o código fica no card do pedido.`);
+    else toast.show("Conta banida registrada. O reembolso entrou em despesas.");
+    setReplacementAccess(delivery);
+    board.reload();
+  };
   const showRefunds = () => {
     setQuery("");
     clearFilters();
@@ -490,7 +544,7 @@ export default function OrdersPage() {
     [staged, query, range, payment],
   );
   const visible = useMemo(
-    () => sortOrders(searched.filter(({ stage }) => tab === "all" || stage === tab).map(({ order }) => order), sort),
+    () => sortOrders(searched.filter(({ order, stage }) => inTab(tab, order, stage)).map(({ order }) => order), sort),
     [searched, tab, sort],
   );
   const pagination = usePagination(visible, {
@@ -510,7 +564,7 @@ export default function OrdersPage() {
     setTab("all");
     clearFilters();
   };
-  const countOf = (id: Tab) => (data ? searched.filter(({ stage }) => id === "all" || stage === id).length : null);
+  const countOf = (id: Tab) => (data ? searched.filter(({ order, stage }) => inTab(id, order, stage)).length : null);
 
   const apply = async (order: Order, status: OrderStatus) => {
     const result = await change.run(order, status);
@@ -637,6 +691,7 @@ export default function OrdersPage() {
                   onConfirmPix={(order, payment) => setPixToConfirm({ order, payment })}
                   onRefunded={setToRefund}
                   onRefund={setSaleToRefund}
+                  onBan={setOrderToBan}
                   showFinalized={showFinalized}
                 />
               ))}
@@ -679,6 +734,8 @@ export default function OrdersPage() {
       />
 
       <RefundOrderDialog order={saleToRefund} onClose={() => setSaleToRefund(null)} onRefunded={onSaleRefunded} />
+      <BanAccountDialog order={orderToBan} onClose={() => setOrderToBan(null)} onBanned={onBanned} />
+      <DeliveryDialog order={replacementAccess} onClose={() => setReplacementAccess(null)} />
 
       <ConfirmDialog
         open={pixToConfirm !== null}

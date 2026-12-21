@@ -252,13 +252,14 @@ export const COMMISSION_VIA_LABEL: Record<CommissionVia, string> = {
   manual: "Indicação",
 };
 
-export const COMMISSION_CANCEL_REASONS = ["order_canceled", "self_purchase", "manual"] as const;
+export const COMMISSION_CANCEL_REASONS = ["order_canceled", "self_purchase", "manual", "account_banned"] as const;
 export type CommissionCancelReason = (typeof COMMISSION_CANCEL_REASONS)[number];
 
 export const COMMISSION_CANCEL_REASON_LABEL: Record<CommissionCancelReason, string> = {
   order_canceled: "Pedido cancelado",
   self_purchase: "Compra do próprio afiliado",
   manual: "Cancelada pela loja",
+  account_banned: "Conta banida",
 };
 
 export interface AffiliateCommission {

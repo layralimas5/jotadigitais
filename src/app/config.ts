@@ -24,8 +24,8 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 /** ID do app do Google (público por desenho): sem ele, o Google Agenda aparece como "falta preparar". */
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || null;
 
-/** Plano do Supabase, para a aba Armazenamento mostrar o limite certo. Sem a variável, o grátis. */
-const supabasePlan: SupabasePlan = import.meta.env.VITE_SUPABASE_PLAN?.trim() === "pro" ? "pro" : "free";
+/** Plano do Supabase, para a aba Armazenamento mostrar o limite certo. Desde 18/12/2026 o projeto está no Pro. */
+const supabasePlan: SupabasePlan = import.meta.env.VITE_SUPABASE_PLAN?.trim() === "free" ? "free" : "pro";
 
 /** Chave pública do push (VAPID). Pública por desenho; a privada fica só nos segredos da função push-send. */
 const vapidPublicKey =

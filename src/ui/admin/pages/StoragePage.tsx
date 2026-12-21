@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CheckCircle2, Database, ExternalLink, FolderOpen, HardDrive, OctagonAlert, Plus, RefreshCw, type LucideIcon } from "lucide-react";
-import { loadStorageUsage, type StorageReading } from "@/application/storage-use-cases";
+import { AlertTriangle, CheckCircle2, Database, ExternalLink, FolderOpen, HardDrive, OctagonAlert, Plus, RefreshCw, Trash2, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { emptyMediaTrash, loadMediaTrash, loadStorageUsage, type StorageReading } from "@/application/storage-use-cases";
 import {
   STORAGE_PROVIDER_LABEL,
   bucketLabelOf,
@@ -12,6 +13,7 @@ import {
   type DatabaseUsage,
   type Meter,
   type TableUsage,
+  type UnusedFile,
   type UsageLevel,
 } from "@/domain/storage";
 import { Button } from "@/ui/components/Button";
@@ -19,8 +21,10 @@ import { ErrorState } from "@/ui/components/StateViews";
 import { cn } from "@/ui/lib/cn";
 import { EASE_OUT_EXPO } from "@/ui/lib/motion";
 import { useViewRole } from "../admin-view";
-import { LoadingBlock, PageHeader } from "../components/AdminUi";
-import { useAdminQuery } from "../hooks";
+import { InlineError, LoadingBlock, PageHeader } from "../components/AdminUi";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { useAdminQuery, useMutation } from "../hooks";
+import { useToast } from "../toast";
 
 /** Quantas tabelas aparecem em "o que mais ocupa": o resto é miúdo. */
 const TOP_TABLES = 8;
@@ -40,8 +44,8 @@ function TrafficNote() {
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-line bg-ink/40 px-4 py-3 text-xs text-mist">
       <span>
-        <span className="font-medium text-fog">Tráfego do mês:</span> o grátis libera cerca de 5 GB de dados saindo para os visitantes (fotos da
-        vitrine contam). O Supabase só mostra esse número no painel dele.
+        <span className="font-medium text-fog">Tráfego do mês:</span> o plano tem um limite de dados saindo para os visitantes (fotos da vitrine
+        contam). O Supabase só mostra esse número no painel dele.
       </span>
       <a
         href={SUPABASE_USAGE_URL}
@@ -207,6 +211,82 @@ function FailedDatabase({ reading, onRetry }: { reading: Extract<StorageReading,
   );
 }
 
+const totalBytes = (files: readonly UnusedFile[]) => files.reduce((sum, file) => sum + file.bytes, 0);
+
+/** Lixeira: fotos de contas apagadas ou trocadas que ficaram ocupando espaço. Esvaziar apaga de vez. */
+function MediaTrashCard({ role, onEmptied }: { role: "admin" | "developer"; onEmptied: () => void }) {
+  const trash = useAdminQuery((deps) => loadMediaTrash(deps, role), `media-trash-${role}`);
+  const [confirming, setConfirming] = useState(false);
+  const toast = useToast();
+  const empty = useMutation(async (deps, files: readonly UnusedFile[]) => {
+    await emptyMediaTrash(deps, role, files);
+    return true;
+  });
+  const files = trash.status === "success" ? trash.data : [];
+
+  const confirmEmpty = async () => {
+    const done = await empty.run(files);
+    setConfirming(false);
+    if (!done) return;
+    toast.show(`${count.format(files.length)} ${files.length === 1 ? "foto apagada" : "fotos apagadas"}. Espaço liberado.`);
+    trash.reload();
+    onEmptied();
+  };
+
+  return (
+    <section aria-labelledby="media-trash-title" className="rounded-3xl border border-line bg-surface/60 p-5 sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white/[0.06]">
+            <Trash2 aria-hidden className="size-5 text-fog" />
+          </span>
+          <div>
+            <h2 id="media-trash-title" className="font-display text-base font-semibold text-white">
+              Lixeira
+            </h2>
+            <p className="mt-0.5 text-sm text-mist">
+              {trash.status === "loading" && "Procurando fotos sem uso…"}
+              {trash.status === "error" && "Não deu para abrir a lixeira agora."}
+              {trash.status === "success" &&
+                (files.length === 0
+                  ? "Vazia. Nenhuma foto sobrando."
+                  : `${count.format(files.length)} ${files.length === 1 ? "foto" : "fotos"} de contas apagadas ou trocadas, ${formatBytes(totalBytes(files))}.`)}
+            </p>
+          </div>
+        </div>
+        {trash.status === "error" ? (
+          <Button variant="secondary" onClick={trash.reload}>
+            Tentar de novo
+          </Button>
+        ) : (
+          <Button variant="secondary" disabled={files.length === 0 || empty.pending} onClick={() => setConfirming(true)}>
+            <Trash2 aria-hidden className="size-4" /> Esvaziar lixeira
+          </Button>
+        )}
+      </div>
+      {empty.error && (
+        <div className="mt-4">
+          <InlineError message={empty.error.message} />
+        </div>
+      )}
+      <ConfirmDialog
+        open={confirming}
+        title="Esvaziar a lixeira?"
+        description={
+          <>
+            Apaga de vez {count.format(files.length)} {files.length === 1 ? "foto" : "fotos"} ({formatBytes(totalBytes(files))}) que nenhuma conta usa
+            mais. As fotos das contas cadastradas não são tocadas. Não dá para desfazer.
+          </>
+        }
+        confirmLabel="Esvaziar"
+        pending={empty.pending}
+        onConfirm={() => void confirmEmpty()}
+        onClose={() => setConfirming(false)}
+      />
+    </section>
+  );
+}
+
 /** Lugar reservado para os próximos bancos: cada um que for conectado aparece com o mesmo controle. */
 function NextDatabases({ developer }: { developer: boolean }) {
   return (
@@ -248,6 +328,7 @@ export default function StoragePage() {
             <FailedDatabase key={`${reading.name}-${index}`} reading={reading} onRetry={readings.reload} />
           ),
         )}
+      {(role === "admin" || role === "developer") && <MediaTrashCard role={role} onEmptied={readings.reload} />}
       <NextDatabases developer={role === "developer"} />
     </div>
   );

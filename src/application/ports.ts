@@ -43,7 +43,7 @@ import type { DeliveryMessage, DeliveryMessageData } from "@/domain/delivery-mes
 import type { ProfileLogin } from "@/domain/delivery-login";
 import type { StoredNotification } from "@/domain/notification";
 import type { PushDeviceStatus, PushKind } from "@/domain/push";
-import type { Customer, Order, OrderRefund, OrderRefundResult, OrderStatus, PaymentMethod } from "@/domain/order";
+import type { Customer, Order, OrderBan, OrderBanResult, OrderRefund, OrderRefundResult, OrderStatus, PaymentMethod } from "@/domain/order";
 import type { EmailAccount, EmailAccountData, EmailAccountListItem } from "@/domain/email-account";
 import type { Partner, PartnerData } from "@/domain/partner";
 import type { Platform } from "@/domain/platform";
@@ -59,7 +59,7 @@ import type {
 import type { SiteContent } from "@/domain/site-content";
 import type { SiteVideoType } from "@/domain/site-video";
 import type { ProfileLookup } from "@/domain/profile-lookup";
-import type { DatabaseUsage } from "@/domain/storage";
+import type { DatabaseUsage, UnusedFile } from "@/domain/storage";
 import type { StoreFeatures } from "@/domain/store-features";
 import type { StoreSettings } from "@/domain/store-settings";
 import type { TagColors } from "@/domain/tag-color";
@@ -418,6 +418,11 @@ export interface AdminOrderRepository {
    * único e devolve o código.
    */
   refund(code: string, refund: OrderRefund): Promise<OrderRefundResult>;
+  /**
+   * "Conta banida": cancela a comissão ainda não paga, tira a conta banida da vitrine e atende o cliente com dinheiro,
+   * saldo ou outra conta do estoque. O pedido guarda qual conta foi banida.
+   */
+  reportBan(code: string, ban: OrderBan): Promise<OrderBanResult>;
 }
 
 export interface AdminCustomerRepository {
@@ -682,6 +687,13 @@ export interface StorageUsageReader {
   /** Nome do banco na tela, para apontar qual falhou se a leitura der erro. */
   readonly name: string;
   read(): Promise<DatabaseUsage>;
+}
+
+/** Lixeira da aba Armazenamento: fotos de conta que nenhuma conta usa mais. */
+export interface MediaTrash {
+  listUnused(): Promise<UnusedFile[]>;
+  /** Apaga de vez os arquivos (não há como desfazer). */
+  remove(names: readonly string[]): Promise<void>;
 }
 
 /** Lê os números públicos de um perfil pelo link. Falha com `ProfileLookupError`. */

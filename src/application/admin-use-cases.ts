@@ -47,11 +47,13 @@ import { TooManyDeliveryMessagesError } from "@/domain/errors";
 import {
   buyerOrderOf,
   canRefund,
+  canReportBan,
   isReservationExpired,
   maxRefundOf,
   needsRefund,
   nextStatusesOf,
   type Order,
+  type OrderBanResult,
   type OrderRefundResult,
   type OrderStatus,
 } from "@/domain/order";
@@ -97,6 +99,7 @@ import type {
   AdminUserRepository,
   AccessRepository,
   StorageUsageReader,
+  MediaTrash,
   AuthService,
   SupportTicketRepository,
   AuthState,
@@ -126,6 +129,7 @@ import {
   expenseDataSchema,
   leadDataSchema,
   messageTemplatesSchema,
+  orderBanSchema,
   orderRefundSchema,
   accountDeviceSchema,
   mfaCodeSchema,
@@ -197,6 +201,8 @@ export interface AdminDeps {
   course: CourseAdminRepository;
   /** Um leitor por banco conectado: a aba Armazenamento soma todos. */
   storage: readonly StorageUsageReader[];
+  /** Lixeira da aba Armazenamento. */
+  mediaTrash: MediaTrash;
   /** Card da segunda no painel do Jota: próxima remessa e abertura do carrinho dos alunos. */
   restock: RestockAnnouncementRepository;
   /** Aba Auditoria: erros do site, do painel e do servidor. Só a desenvolvedora lê. */
@@ -327,6 +333,12 @@ export async function refundOrder(deps: AdminDeps, order: Order, raw: unknown): 
   if (!canRefund(order)) throw new InvalidTransitionError();
   const refund = parseOrThrow(orderRefundSchema(maxRefundOf(order)), raw);
   return deps.orders.refund(order.code, refund);
+}
+
+/** "Conta banida" numa venda paga ou entregue: comissão travada e cliente atendido com dinheiro, saldo ou outra conta. */
+export async function reportBannedAccount(deps: AdminDeps, order: Order, raw: unknown): Promise<OrderBanResult> {
+  if (!canReportBan(order)) throw new InvalidTransitionError();
+  return deps.orders.reportBan(order.code, parseOrThrow(orderBanSchema(maxRefundOf(order)), raw));
 }
 
 export async function listCustomers(deps: AdminDeps): Promise<CustomerSummary[]> {

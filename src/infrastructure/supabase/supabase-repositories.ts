@@ -58,7 +58,7 @@ import {
   TooManyPrivacyAttemptsError,
   CannotChangeAccessError,
 } from "@/domain/errors";
-import { MAX_CART_ITEMS, RESERVATION_HOLD_MINUTES, type Order, type OrderRefund, type OrderRefundResult, type OrderStatus } from "@/domain/order";
+import { MAX_CART_ITEMS, RESERVATION_HOLD_MINUTES, type Order, type OrderBan, type OrderBanResult, type OrderRefund, type OrderRefundResult, type OrderStatus } from "@/domain/order";
 import { BRAZIL_STATES, type CustomerRecord, type CustomerRecordData, type HiddenCustomer } from "@/domain/customer";
 import type { LoyaltyWallet } from "@/domain/loyalty";
 import {
@@ -172,6 +172,14 @@ function failFromRefund(error: PostgrestError): never {
   if (error.message.includes("invalid_amount")) throw new BackendError(error, "O valor do reembolso passa do que foi cobrado neste pedido.");
   if (error.message.includes("credit_too_low")) throw new BackendError(error, "O saldo precisa ser de pelo menos R$ 1,00.");
   return failFromRpc(error);
+}
+
+const banResultRow = z.object({ credit_code: z.string().nullish() });
+
+function failFromBan(error: PostgrestError): never {
+  if (error.message.includes("ban_not_allowed")) throw new InvalidTransitionError();
+  if (error.message.includes("invalid_swap")) throw new BackendError(error, "Não deu para trocar: escolha uma conta disponível no estoque.");
+  return failFromRefund(error);
 }
 
 /** Erros de regra que as funções do banco levantam com `raise exception '<código>'`. */
@@ -497,6 +505,18 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
     const { data, error } = await this.client.rpc("refund_order", args);
     if (error) failFromRefund(error);
     return { restocked: z.boolean().parse(data), creditCode: null };
+  }
+
+  async reportBan(code: string, ban: OrderBan): Promise<OrderBanResult> {
+    const { data, error } = await this.client.rpc("report_banned_account", {
+      p_code: code,
+      p_resolution: ban.resolution,
+      p_amount_cents: ban.amount,
+      p_new_account_id: ban.newAccountId,
+      p_note: ban.note,
+    });
+    if (error) failFromBan(error);
+    return { creditCode: banResultRow.parse(data).credit_code ?? null };
   }
 
   async confirmPixPayment(paymentId: string): Promise<void> {

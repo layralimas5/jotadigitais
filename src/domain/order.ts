@@ -95,6 +95,14 @@ export interface Order {
   refundNote: string | null;
   /** Código do cupom de saldo quando o "Reembolsar" virou saldo em vez de dinheiro. */
   refundCreditCode: string | null;
+  /** Quando o Jota marcou "Conta banida"; nulo se a conta não foi banida. */
+  bannedAt: string | null;
+  /** A conta que foi banida (depois de uma troca, o pedido aponta para a conta nova). */
+  bannedAccountHandle: string | null;
+  /** Como o cliente foi atendido quando a conta foi banida. */
+  banResolution: BanResolution | null;
+  /** Observação anotada na "Conta banida". */
+  banNote: string | null;
   /** Cobranças do pedido, na ordem. Pedidos de antes do pagamento dividido chegam sem nenhuma. */
   payments: OrderPayment[];
   /**
@@ -188,6 +196,38 @@ export interface OrderRefundResult {
   /** Código do cupom criado quando o reembolso virou saldo. */
   creditCode: string | null;
 }
+
+/**
+ * "Conta banida": o cliente recebe o dinheiro de volta (entra em Reembolsos), um saldo para a próxima compra ou outra
+ * conta do estoque. Nos três casos a comissão do afiliado é cancelada e a conta banida não volta para a vitrine.
+ */
+export const BAN_RESOLUTIONS = ["money", "credit", "replacement"] as const;
+export type BanResolution = (typeof BAN_RESOLUTIONS)[number];
+
+export const BAN_RESOLUTION_LABEL: Record<BanResolution, string> = {
+  money: "Dinheiro devolvido",
+  credit: "Virou saldo",
+  replacement: "Recebeu outra conta",
+};
+
+/** O que o Jota informa na "Conta banida". `amount` vale para dinheiro e saldo; `newAccountId`, para outra conta. */
+export interface OrderBan {
+  resolution: BanResolution;
+  amount: Cents | null;
+  newAccountId: string | null;
+  note: string | null;
+}
+
+export interface OrderBanResult {
+  /** Código do cupom criado quando a resolução foi saldo. */
+  creditCode: string | null;
+}
+
+export const isBanned = (order: Pick<Order, "bannedAt">) => Boolean(order.bannedAt);
+
+/** Mesmo filtro da função `report_banned_account`: venda paga ou entregue, sem reembolso, com conta, uma vez. */
+export const canReportBan = (order: Pick<Order, "status" | "refundedAt" | "bannedAt" | "accountId">) =>
+  canRefund(order) && !isBanned(order) && order.accountId !== null;
 
 /** Venda desfeita: dinheiro devolvido ("Reembolsar" ou "Já estornei") ou valor que virou saldo. */
 export const isRefunded = (order: Pick<Order, "refundedAt">) => Boolean(order.refundedAt);

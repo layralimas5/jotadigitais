@@ -34,7 +34,7 @@ import { CONTROLLER_FIELDS, LEGAL_DOCUMENT_SLUGS } from "@/domain/legal/legal-do
 import { LEGAL_LIMITS } from "@/domain/legal/legal-editing";
 import { MAX_PARTNER_TAGS } from "@/domain/partner";
 import { formatBRL, type Cents } from "@/domain/money";
-import { MAX_REFUND_NOTE_LENGTH, MIN_CREDIT_CENTS, REFUND_METHODS } from "@/domain/order";
+import { BAN_RESOLUTIONS, MAX_REFUND_NOTE_LENGTH, MIN_CREDIT_CENTS, REFUND_METHODS } from "@/domain/order";
 import { PAYMENT_PLANS } from "@/domain/payment";
 import { PLATFORMS } from "@/domain/platform";
 import { PIX_PROVIDERS } from "@/domain/store-settings";
@@ -763,6 +763,33 @@ export const orderRefundSchema = (maxAmount: Cents) =>
       path: ["amount"],
       message: `O saldo precisa ser de pelo menos ${formatBRL(MIN_CREDIT_CENTS)}.`,
     });
+
+/** "Conta banida" no pedido. Dinheiro e saldo pedem o valor (teto do pedido); outra conta pede a conta do estoque. */
+export const orderBanSchema = (maxAmount: Cents) =>
+  z
+    .object({
+      resolution: z.enum(BAN_RESOLUTIONS),
+      amount: z.number().int().nullable(),
+      newAccountId: z.string().nullable(),
+      note: optionalText(MAX_REFUND_NOTE_LENGTH),
+    })
+    .superRefine((ban, ctx) => {
+      if (ban.resolution === "replacement") {
+        if (!ban.newAccountId) ctx.addIssue({ code: "custom", path: ["newAccountId"], message: "Escolha a conta que o cliente vai receber." });
+        return;
+      }
+      const amount = moneyAmount
+        .max(maxAmount, `O valor vai até ${formatBRL(maxAmount)}, o que foi cobrado neste pedido.`)
+        .min(ban.resolution === "credit" ? MIN_CREDIT_CENTS : 1, `O saldo precisa ser de pelo menos ${formatBRL(MIN_CREDIT_CENTS)}.`)
+        .safeParse(ban.amount);
+      if (!amount.success) ctx.addIssue({ code: "custom", path: ["amount"], message: amount.error.issues[0]?.message ?? "Valor inválido." });
+    })
+    .transform((ban) => ({
+      resolution: ban.resolution,
+      amount: ban.resolution === "replacement" ? null : ban.amount,
+      newAccountId: ban.resolution === "replacement" ? ban.newAccountId : null,
+      note: ban.note,
+    }));
 
 /** Mesmas regras da tabela revenues. */
 export const revenueDataSchema = z.object({

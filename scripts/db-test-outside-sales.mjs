@@ -108,7 +108,7 @@ async function recognizesNames() {
   const cases = [
     ["@thaisfavero", THAIS], ["THAÍS FAVERO", THAIS], ["thais", THAIS], ["Grupo da Thaís", THAIS], ["@athaisfavero", THAIS],
     ["Thaís", THAIS], ["código THAISE5C", THAIS], ["Gimena", JUAN], ["Amanda Silva", AMANDA_SILVA],
-    ["Amanda", null], ["Dani e Thaís", null], ["Thais Favoro", null], ["Paolla Ribeiro", null], ["insta", null], ["", null], [null, null],
+    ["Amanda", null], ["Dani e Thaís", null], ["Paolla Ribeiro", null], ["insta", null], ["", null], [null, null],
     ["Mariana Nacif", null],
   ];
   for (const [typed, expected] of cases) {

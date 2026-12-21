@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import type { StorageUsageReader } from "@/application/ports";
-import { SUPABASE_PLANS, type DatabaseUsage, type SupabasePlan } from "@/domain/storage";
+import type { MediaTrash, StorageUsageReader } from "@/application/ports";
+import { SUPABASE_PLANS, type DatabaseUsage, type SupabasePlan, type UnusedFile } from "@/domain/storage";
 import { fail } from "./supabase-repositories";
 
 const usageSchema = z.object({
@@ -40,5 +40,28 @@ export class SupabaseStorageUsageReader implements StorageUsageReader {
       buckets: usage.buckets,
       measuredAt: usage.measured_at,
     };
+  }
+}
+
+const unusedFilesSchema = z.array(z.object({ name: z.string(), bytes: z.coerce.number() }));
+
+/** O Storage apaga em lotes; 100 por chamada fica longe do limite da API. */
+const REMOVE_BATCH = 100;
+
+/** Lixeira: a função unused_media_files lista, a API do Storage apaga (o banco não deixa apagar arquivo direto). */
+export class SupabaseMediaTrash implements MediaTrash {
+  constructor(private readonly client: SupabaseClient) {}
+
+  async listUnused(): Promise<UnusedFile[]> {
+    const { data, error } = await this.client.rpc("unused_media_files");
+    if (error) fail(error);
+    return unusedFilesSchema.parse(data);
+  }
+
+  async remove(names: readonly string[]): Promise<void> {
+    for (let start = 0; start < names.length; start += REMOVE_BATCH) {
+      const { error } = await this.client.storage.from("media").remove(names.slice(start, start + REMOVE_BATCH));
+      if (error) throw new Error("Não deu para apagar todos os arquivos agora. Tente de novo.", { cause: error });
+    }
   }
 }

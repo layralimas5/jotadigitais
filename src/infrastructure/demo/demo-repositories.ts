@@ -51,6 +51,7 @@ import {
   RESERVATION_HOLD_MINUTES,
   needsRefund,
   canRefund,
+  canReportBan,
   isRefunded,
   maxRefundOf,
   nextStatusesOf,
@@ -58,6 +59,8 @@ import {
   generateOrderCode,
   maskEmail,
   type Order,
+  type OrderBan,
+  type OrderBanResult,
   type OrderRefund,
   type OrderRefundResult,
   type OrderStatus,
@@ -446,6 +449,10 @@ const withCart = (order: Order): Order => ({
   refundAmount: order.refundAmount ?? null,
   refundNote: order.refundNote ?? null,
   refundCreditCode: order.refundCreditCode ?? null,
+  bannedAt: order.bannedAt ?? null,
+  bannedAccountHandle: order.bannedAccountHandle ?? null,
+  banResolution: order.banResolution ?? null,
+  banNote: order.banNote ?? null,
   loyaltyCredit: order.loyaltyCredit ?? 0,
 });
 
@@ -597,6 +604,10 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
         refundAmount: null,
         refundNote: null,
         refundCreditCode: null,
+        bannedAt: null,
+        bannedAccountHandle: null,
+        banResolution: null,
+        banNote: null,
         // Só o principal cobra, e cobra o carrinho inteiro.
         payments:
           index > 0
@@ -713,6 +724,46 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
       ];
       return { restocked, creditCode: null };
     });
+  }
+
+  /** Espelha `report_banned_account`: dinheiro e saldo como no Reembolsar; outra conta como na troca de conta. */
+  async reportBan(code: string, ban: OrderBan): Promise<OrderBanResult> {
+    const current = this.db.read().orders.find((item) => item.code === code);
+    if (!current || !canReportBan(withCart(current))) throw new InvalidTransitionError();
+    const bannedHandle = current.accountHandle;
+    const bannedId = current.accountId;
+    let creditCode: string | null = null;
+    if (ban.resolution === "replacement") {
+      await simulateLatency();
+      this.db.write((state) => {
+        const order = state.orders.find((item) => item.code === code);
+        if (!order || !ban.newAccountId) throw new InvalidTransitionError();
+        const newAccount = accountToHandOver(state, ban.newAccountId);
+        order.accountId = newAccount.id;
+        order.accountHandle = newAccount.handle;
+        order.accountName = newAccount.displayName;
+        order.accountPlatform = newAccount.platform;
+        newAccount.status = order.status === "paid" ? "reserved" : "sold";
+        newAccount.reservedUntil = null;
+      });
+    } else {
+      const result = await this.refund(code, { method: ban.resolution, amount: ban.amount ?? 0, restock: false, note: ban.note });
+      creditCode = result.creditCode;
+    }
+    this.db.write((state) => {
+      const order = state.orders.find((item) => item.code === code);
+      const banned = state.accounts.find((account) => account.id === bannedId);
+      if (banned) {
+        banned.status = "sold";
+        banned.reservedUntil = null;
+      }
+      if (!order) return;
+      order.bannedAt = new Date().toISOString();
+      order.bannedAccountHandle = bannedHandle;
+      order.banResolution = ban.resolution;
+      order.banNote = ban.note;
+    });
+    return { creditCode };
   }
 
   /**

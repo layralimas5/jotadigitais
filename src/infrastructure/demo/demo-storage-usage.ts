@@ -1,5 +1,5 @@
-import type { StorageUsageReader } from "@/application/ports";
-import { SUPABASE_PLANS, type DatabaseUsage } from "@/domain/storage";
+import type { MediaTrash, StorageUsageReader } from "@/application/ports";
+import { SUPABASE_PLANS, type DatabaseUsage, type UnusedFile } from "@/domain/storage";
 
 const KB = 1024;
 const MB = 1024 * KB;
@@ -36,5 +36,22 @@ export class DemoStorageUsageReader implements StorageUsageReader {
       buckets,
       measuredAt: new Date().toISOString(),
     };
+  }
+}
+
+/** Lixeira do modo demonstração: três fotos de exemplo que somem ao esvaziar. */
+export class DemoMediaTrash implements MediaTrash {
+  private files: UnusedFile[] = [
+    { name: "accounts/exemplo-1.webp", bytes: 61 * KB },
+    { name: "accounts/exemplo-2.webp", bytes: 48 * KB },
+    { name: "accounts/exemplo-3.webp", bytes: 75 * KB },
+  ];
+
+  async listUnused(): Promise<UnusedFile[]> {
+    return [...this.files];
+  }
+
+  async remove(names: readonly string[]): Promise<void> {
+    this.files = this.files.filter((file) => !names.includes(file.name));
   }
 }

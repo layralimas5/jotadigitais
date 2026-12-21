@@ -41,10 +41,10 @@ import { DemoAuthService, DemoImageStorage, DemoVideoStorage } from "@/infrastru
 import { DemoSupportTicketRepository } from "@/infrastructure/demo/demo-support";
 import { DemoStaffChatRepository } from "@/infrastructure/demo/demo-staff-chat";
 import { DemoAccessRepository } from "@/infrastructure/demo/demo-access";
-import { DemoStorageUsageReader } from "@/infrastructure/demo/demo-storage-usage";
+import { DemoMediaTrash, DemoStorageUsageReader } from "@/infrastructure/demo/demo-storage-usage";
 import { DemoPushService } from "@/infrastructure/demo/demo-push";
 import { SupabasePushService } from "@/infrastructure/supabase/supabase-push";
-import { SupabaseStorageUsageReader } from "@/infrastructure/supabase/supabase-storage-usage";
+import { SupabaseMediaTrash, SupabaseStorageUsageReader } from "@/infrastructure/supabase/supabase-storage-usage";
 import { GoogleCalendarService } from "@/infrastructure/google-calendar";
 import { DemoPaymentGateway } from "@/infrastructure/demo/demo-payment-gateway";
 import { SupabasePaymentGateway } from "@/infrastructure/supabase/supabase-payment-gateway";
@@ -208,6 +208,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       course: new SupabaseCourseAdminRepository(client),
       // Banco novo: acrescente aqui o leitor dele e a aba Armazenamento passa a mostrar os dois.
       storage: [new SupabaseStorageUsageReader(client, backendConfig.supabasePlan)],
+      mediaTrash: new SupabaseMediaTrash(client),
       restock: new SupabaseRestockAnnouncementRepository(client),
       errorAudit: new SupabaseErrorAuditRepository(client),
     },
@@ -270,6 +271,7 @@ function demoAdminDeps(db: DemoDatabase, authKeyPrefix?: string) {
     access: new DemoAccessRepository(db, users, auth),
     course: new DemoCourseAdminRepository(db),
     storage: [new DemoStorageUsageReader()],
+    mediaTrash: new DemoMediaTrash(),
     restock: new DemoRestockAnnouncementRepository(db),
     errorAudit: new DemoErrorAuditRepository(db),
   };
