@@ -1,6 +1,7 @@
 // Testa o cashback do cartão fidelidade (migration loyalty_cashback) num Postgres em memória: a 1ª compra não ganha,
 // a 2ª ganha 5%, o saldo só libera depois da garantia, vale 45 dias, abate no checkout (com cupom, no carrinho e no
-// pagamento dividido), volta quando o pedido cancela, exige o WhatsApp do dono e não abre nada para o anon.
+// pagamento dividido), volta quando o pedido cancela, exige o WhatsApp do dono, fica guardado quando o cliente pede e não
+// abre nada para o anon.
 // Uso: npm run db:test:loyalty
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -27,13 +28,13 @@ function check(condition, message) {
 }
 
 /** Anônimo vem de um IP novo a cada chamada: os limites por IP do checkout não entram no teste. */
-async function as(role, fn) {
+async function as(role, fn, headers = {}) {
   ipCounter += 1;
   const claims = role === "authenticated" ? JSON.stringify({ sub: ADMIN_ID, aal: "aal1", session_id: ADMIN_SESSION }) : "";
   await db.exec("reset role;");
   await db.query(
     `select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false), set_config('request.headers', $3, false)`,
-    [role === "authenticated" ? ADMIN_ID : "", claims, JSON.stringify({ "cf-connecting-ip": `10.7.${Math.floor(ipCounter / 250)}.${ipCounter % 250}` })],
+    [role === "authenticated" ? ADMIN_ID : "", claims, JSON.stringify({ "cf-connecting-ip": `10.7.${Math.floor(ipCounter / 250)}.${ipCounter % 250}`, ...headers })],
   );
   await db.exec(`set role ${role};`);
   try {
@@ -73,7 +74,7 @@ async function newAccount(price) {
   return row.rows[0].id;
 }
 
-function placeOrder(buyer, price, { coupon = null, method = "pix", firstPart = null } = {}) {
+function placeOrder(buyer, price, { coupon = null, method = "pix", firstPart = null, keep = null } = {}) {
   const [terms, privacy] = consent;
   return newAccount(price).then((accountId) =>
     as("anon", () =>
@@ -85,11 +86,12 @@ function placeOrder(buyer, price, { coupon = null, method = "pix", firstPart = n
            p_installments => null::integer, p_coupon_code => $10::text) as data`,
         [accountId, buyer.whatsapp, buyer.document, terms.version, terms.sha256, privacy.version, privacy.sha256, method, firstPart, coupon],
       ),
+      keep === null ? {} : { "x-loyalty-keep": keep },
     ).then((r) => r.rows[0].data),
   );
 }
 
-async function placeCart(buyer, prices) {
+async function placeCart(buyer, prices, { keep = null } = {}) {
   const ids = [];
   for (const price of prices) ids.push(await newAccount(price));
   const [terms, privacy] = consent;
@@ -101,6 +103,7 @@ async function placeCart(buyer, prices) {
          p_coupon_code => null::text) as data`,
       [ids, buyer.whatsapp, buyer.document, terms.version, terms.sha256, privacy.version, privacy.sha256],
     ),
+    keep === null ? {} : { "x-loyalty-keep": keep },
   ).then((r) => r.rows[0].data);
 }
 
@@ -145,8 +148,8 @@ async function setup() {
   const latest = async (slug) =>
     (await db.query(`select version, sha256 from public.legal_documents where slug = $1 order by published_at desc, version desc limit 1`, [slug])).rows[0];
   consent = [await latest("terms"), await latest("privacy")];
-  const registered = await db.query(`select 1 from supabase_migrations.schema_migrations where version = '20270211120000'`);
-  check(registered.rows.length === 1, "migration registrada em schema_migrations");
+  const registered = await db.query(`select 1 from supabase_migrations.schema_migrations where version in ('20270211120000', '20270225120000')`);
+  check(registered.rows.length === 2, "migrations registradas em schema_migrations");
 }
 
 async function earnAndRelease() {
@@ -213,6 +216,15 @@ async function spend(maria) {
   check(split.loyalty_credit_cents === 0 && split.total_cents === 2000, "pagamento dividido: o saldo não quebra a 2ª parte");
   await setStatus(split.code, "canceled");
 
+  const kept = await placeOrder(maria, 50000, { keep: "1" });
+  check(kept.loyalty_credit_cents === 0 && kept.total_cents === 50000, "guardar o saldo: o pedido não abate nada");
+  wallet = await walletOf(maria);
+  check(wallet.available_cents === 2000 && wallet.used_cents === 0, "guardar o saldo: ele continua inteiro na carteira");
+  await setStatus(kept.code, "canceled");
+  const odd = await placeOrder(maria, 50000, { keep: "sim" });
+  check(odd.loyalty_credit_cents === 2000, "cabeçalho com outro valor não guarda: o saldo é usado como antes");
+  await setStatus(odd.code, "canceled");
+
   const paid = await placeOrder(maria, 50000);
   check(paid.loyalty_credit_cents === 2000 && paid.total_cents === 48000, "compra paga com saldo");
   await setStatus(paid.code, "paid");
@@ -234,6 +246,13 @@ async function cartAndRetroactive() {
   await deliver(recent.code, 20);
   wallet = await walletOf(joao);
   check(wallet.available_cents === 4000, "compra antiga ainda dentro do prazo gera saldo (quem comprou antes também ganha)");
+
+  const keptCart = await placeCart(joao, [30000, 20000], { keep: "1" });
+  check(
+    keptCart.loyalty_credit_cents === 0 && keptCart.cart_items.every((item) => item.loyalty_credit_cents === 0),
+    "carrinho com o saldo guardado: nenhuma conta abate",
+  );
+  await setStatus(keptCart.code, "canceled");
 
   const cart = await placeCart(joao, [30000, 20000]);
   const items = cart.cart_items;

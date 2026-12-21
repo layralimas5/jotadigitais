@@ -211,6 +211,8 @@ export const checkoutSchema = z
     firstPartCents: z.number({ message: "Informe quanto vai no primeiro cartão." }).int().positive().nullable(),
     /** Cupom já aplicado na prévia. O desconto em si é calculado de novo no banco. */
     couponCode: couponCodeField.nullable().default(null),
+    /** Guardar o saldo de cashback para a próxima compra em vez de abater neste pedido. */
+    keepLoyalty: z.boolean().default(false),
     acceptedTerms: z.literal(true, {
       message: "Para continuar, aceite os Termos de Uso e a Política de Privacidade e confirme que tem 18 anos ou mais.",
     }),

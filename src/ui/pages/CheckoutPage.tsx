@@ -26,6 +26,7 @@ import { CheckoutHoldHint, CheckoutHoldTimer } from "@/ui/sections/checkout/Chec
 import { holdAnnouncement } from "@/ui/sections/checkout/hold-announcement";
 import { CheckoutPaymentStep } from "@/ui/sections/checkout/CheckoutPaymentStep";
 import { CheckoutProfileFields, useCheckoutSources } from "@/ui/sections/checkout/CheckoutProfileFields";
+import { KeepLoyaltyField } from "@/ui/sections/checkout/KeepLoyaltyField";
 import { MonetizedConfirmDialog } from "@/ui/sections/checkout/MonetizedConfirmDialog";
 import { PrefilledNotice, RememberDataField } from "@/ui/sections/checkout/SavedCheckoutControls";
 import { OrderSummary, subtotalOf } from "@/ui/sections/checkout/OrderSummary";
@@ -50,10 +51,11 @@ function CheckoutForm({ accounts, coupon, preview, onPlaced, holdHint }: Checkou
   const monetized = monetizedWithoutShop(accounts);
   // Dados já validados esperando o cliente confirmar que a conta monetizada não tem TikTok Shop.
   const [awaitingConfirmation, setAwaitingConfirmation] = useState<CheckoutData | null>(null);
+  const [keepLoyalty, setKeepLoyalty] = useState(false);
 
   const register = async (data: CheckoutData) => {
     const accountIds = accounts.map((account) => account.id);
-    const placed = await placeOrder.submit(accountIds, { ...data, couponCode: coupon.code });
+    const placed = await placeOrder.submit(accountIds, { ...data, couponCode: coupon.code, keepLoyalty });
     if (!placed) return;
     persistChoice();
     savePendingOrder({ code: placed.order.code, expiresAt: placed.order.expiresAt });
@@ -88,7 +90,10 @@ function CheckoutForm({ accounts, coupon, preview, onPlaced, holdHint }: Checkou
       {prefilled && !preview && <PrefilledNotice onForget={forgetSaved} />}
       <CheckoutProfileFields accounts={accounts} values={values} errors={errors} setField={setField} setAbroad={setAbroad} />
       <CheckoutPaymentStep total={coupon.total} pixEnabled={pixEnabled} values={values} errors={errors} setField={setField} />
-      {!preview && <RememberDataField checked={remember} onChange={setRemember} />}
+      <div className="space-y-4">
+        <KeepLoyaltyField checked={keepLoyalty} onChange={setKeepLoyalty} disabled={preview} />
+        {!preview && <RememberDataField checked={remember} onChange={setRemember} />}
+      </div>
 
       {placeOrder.state.status === "error" && (
         <p role="alert" className="rounded-2xl border border-alert/30 bg-alert/[0.07] p-4 text-sm text-white">

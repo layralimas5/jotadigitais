@@ -209,6 +209,7 @@ export async function placeOrder(deps: UseCaseDeps, accountIds: string[], data: 
     paymentMethod: data.paymentMethod,
     firstPartCents: split ? data.firstPartCents : null,
     couponCode: data.couponCode,
+    keepLoyalty: data.keepLoyalty,
     consents: await currentLegalConsents(deps),
   });
   return { order };

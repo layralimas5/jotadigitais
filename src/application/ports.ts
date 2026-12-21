@@ -144,6 +144,8 @@ export interface NewOrder {
   firstPartCents: number | null;
   /** Cupom digitado; o banco confere e calcula o desconto de novo. */
   couponCode: string | null;
+  /** O cliente escolheu guardar o saldo de cashback: o banco não abate nada neste pedido. */
+  keepLoyalty: boolean;
   /** Termos de Uso e Política de Privacidade aceitos no checkout; o banco grava como prova. */
   consents: LegalConsent[];
 }

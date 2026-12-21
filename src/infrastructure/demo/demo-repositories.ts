@@ -577,7 +577,7 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
       const afterCoupon = subtotal - (coupon?.discount ?? 0);
       // Como `apply_loyalty_credit`: o saldo do cliente abate depois do cupom, repartido do mesmo jeito.
       const split = input.paymentMethod === "two_cards" || input.paymentMethod === "card_pix";
-      const credit = demoLoyaltyCredit(state, input.customer, afterCoupon, split, input.firstPartCents);
+      const credit = input.keepLoyalty ? 0 : demoLoyaltyCredit(state, input.customer, afterCoupon, split, input.firstPartCents);
       const creditShares = splitCouponDiscount(discounted, credit);
       const total = afterCoupon - credit;
       const expiresAt = new Date(now + RESERVATION_HOLD_MINUTES * MINUTE_MS).toISOString();

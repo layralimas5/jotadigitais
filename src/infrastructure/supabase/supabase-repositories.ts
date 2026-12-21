@@ -151,6 +151,19 @@ function heldElsewhereError(error: PostgrestError): AccountHeldError | AccountUn
 }
 
 /** Com o código da pessoa, o banco reconhece a pré-reserva dela no "Finalizar" e barra só a de outra pessoa. */
+/** Cabeçalho que pede ao banco para não abater o cashback (migration 20270225120000_loyalty_keep_choice). */
+const LOYALTY_KEEP_HEADER = "x-loyalty-keep";
+
+/** Pedido novo: a pré-reserva do checkout e a escolha de guardar o saldo vão como cabeçalho. */
+function asCheckout<Request extends { setHeader(name: string, value: string): Request }>(
+  request: Request,
+  token: string | null,
+  keepLoyalty: boolean,
+): Request {
+  const held = asHolder(request, token);
+  return keepLoyalty ? held.setHeader(LOYALTY_KEEP_HEADER, "1") : held;
+}
+
 function asHolder<Request extends { setHeader(name: string, value: string): Request }>(request: Request, token: string | null): Request {
   return token ? request.setHeader(CHECKOUT_HOLDER_HEADER, token) : request;
 }
@@ -429,7 +442,7 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
       p_installments: null,
       p_coupon_code: input.couponCode,
     });
-    const { data, error } = await asHolder(request, this.holderToken());
+    const { data, error } = await asCheckout(request, this.holderToken(), input.keepLoyalty);
     if (error) failFromOrderRpc(error);
     return toOrder(data);
   }
@@ -452,7 +465,7 @@ export class SupabaseOrderRepository implements OrderRepository, AdminOrderRepos
       p_installments: null,
       p_coupon_code: input.couponCode,
     });
-    const { data, error } = await asHolder(request, this.holderToken());
+    const { data, error } = await asCheckout(request, this.holderToken(), input.keepLoyalty);
     if (error) failFromOrderRpc(error);
     return toOrder(data);
   }

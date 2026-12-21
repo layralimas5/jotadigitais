@@ -96,7 +96,7 @@ export function OrderSummary({ accounts, coupon, preview }: OrderSummaryProps) {
         <Gift aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-300" />
         <span>
           <span className="font-semibold text-fog">Cashback:</span> {LOYALTY_RULE_TEXT} Se você já tem saldo, ele é descontado
-          sozinho ao finalizar, com o mesmo CPF e WhatsApp das suas compras.
+          ao finalizar, com o mesmo CPF e WhatsApp das suas compras, ou fica guardado se você preferir.
         </span>
       </p>
 
