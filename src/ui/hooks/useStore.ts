@@ -9,10 +9,13 @@ import {
   listAccounts,
   listPublicPraise,
   listStockCountries,
+  listPreorderOptions,
   listTestimonials,
   placeOrder,
+  placePreorder,
   type PlacedOrder,
 } from "@/application/use-cases";
+import type { PreorderTier } from "@/domain/preorder";
 import { isShownInStorefront } from "@/domain/storefront";
 import { useStorefrontVisibility } from "@/ui/components/stock-alert/StorefrontClosed";
 import { attachStoredAffiliateClick } from "./useAffiliateRef";
@@ -60,23 +63,43 @@ export function useOrder(code: string) {
 
 type PlaceOrderState = { status: "idle" } | { status: "submitting" } | { status: "error"; message: string };
 
-export function usePlaceOrder() {
+/** Registra o pedido, liga o clique do afiliado guardado e mostra o erro em texto. */
+function usePlacing<Args extends unknown[]>(place: (...args: Args) => Promise<PlacedOrder>) {
   const [state, setState] = useState<PlaceOrderState>({ status: "idle" });
 
-  const submit = useCallback(async (accountIds: string[], data: CheckoutData): Promise<PlacedOrder | null> => {
-    setState({ status: "submitting" });
-    try {
-      const placed = await placeOrder(store, accountIds, data);
-      await attachStoredAffiliateClick(placed.order.code);
-      setState({ status: "idle" });
-      return placed;
-    } catch (error) {
-      console.error(error);
-      const message = error instanceof Error ? error.message : "Não foi possível concluir o pedido.";
-      setState({ status: "error", message });
-      return null;
-    }
-  }, []);
+  const submit = useCallback(
+    async (...args: Args): Promise<PlacedOrder | null> => {
+      setState({ status: "submitting" });
+      try {
+        const placed = await place(...args);
+        await attachStoredAffiliateClick(placed.order.code);
+        setState({ status: "idle" });
+        return placed;
+      } catch (error) {
+        console.error(error);
+        const message = error instanceof Error ? error.message : "Não foi possível concluir o pedido.";
+        setState({ status: "error", message });
+        return null;
+      }
+    },
+    [place],
+  );
 
   return { state, submit };
+}
+
+const placeStoreOrder = (accountIds: string[], data: CheckoutData) => placeOrder(store, accountIds, data);
+const placeStorePreorder = (tier: PreorderTier, data: CheckoutData) => placePreorder(store, tier, data);
+
+export function usePlaceOrder() {
+  return usePlacing(placeStoreOrder);
+}
+
+export function usePlacePreorder() {
+  return usePlacing(placeStorePreorder);
+}
+
+/** Faixas que aceitam encomenda agora; vazio com a encomenda desligada. */
+export function usePreorderOptions() {
+  return useAsync(() => listPreorderOptions(store), "preorder-options");
 }

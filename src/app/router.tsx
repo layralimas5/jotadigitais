@@ -8,6 +8,7 @@ const CatalogPage = lazy(() => import("@/ui/pages/CatalogPage"));
 const AccountPage = lazy(() => import("@/ui/pages/AccountPage"));
 const CartPage = lazy(() => import("@/ui/pages/CartPage"));
 const CheckoutPage = lazy(() => import("@/ui/pages/CheckoutPage"));
+const PreorderPage = lazy(() => import("@/ui/pages/PreorderPage"));
 const OrderPage = lazy(() => import("@/ui/pages/OrderPage"));
 const LegalDocumentPage = lazy(() => import("@/ui/pages/LegalDocumentPage"));
 const MyDataPage = lazy(() => import("@/ui/pages/MyDataPage"));
@@ -105,6 +106,7 @@ export const router = createBrowserRouter([
       { path: "carrinho", element: <CartPage /> },
       { path: "checkout", element: <CheckoutPage /> },
       { path: "checkout/:slug", element: <CheckoutPage /> },
+      { path: "encomenda/:category/:min", element: <PreorderPage /> },
       { path: "pedido/:code", element: <OrderPage /> },
       { path: "termos-de-uso", element: <LegalDocumentPage slug="terms" /> },
       { path: "politica-de-privacidade", element: <LegalDocumentPage slug="privacy" /> },

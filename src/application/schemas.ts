@@ -916,6 +916,7 @@ export type StoreSettingsInput = z.input<typeof storeSettingsSchema>;
 /** Recursos opcionais do painel (colunas *_enabled de store_settings). */
 export const storeFeaturesSchema = z.object({
   supplierPartners: z.boolean(),
+  preorders: z.boolean(),
 });
 
 /** Mesmo limite da função set_sold_accounts_total no banco. */

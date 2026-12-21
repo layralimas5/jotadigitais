@@ -169,7 +169,7 @@ function asHolder<Request extends { setHeader(name: string, value: string): Requ
 }
 
 /** Checkout e página do pedido: o limite de tentativas tem mensagem própria (a do Meus dados fala de privacidade). */
-function failFromOrderRpc(error: PostgrestError): never {
+export function failFromOrderRpc(error: PostgrestError): never {
   const rejection = couponRejectionOf(error.message);
   if (rejection && isCouponOwnRejection(rejection)) throw new CouponRejectedError(rejection, COUPON_REJECTION_MESSAGE[rejection]);
   if (error.message.includes("too_many_attempts")) throw new TooManyAttemptsError();

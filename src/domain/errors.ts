@@ -408,3 +408,20 @@ export class WhatsAppAiUnavailableError extends Error {
     this.name = "WhatsAppAiUnavailableError";
   }
 }
+
+export type PreorderRejection = "disabled" | "in_stock" | "full" | "tier_not_found";
+
+const PREORDER_REJECTION_MESSAGE: Record<PreorderRejection, string> = {
+  disabled: "A encomenda não está disponível agora. Fale com a gente no WhatsApp.",
+  in_stock: "Chegou conta dessa faixa no estoque. Volte para a vitrine e compre na hora.",
+  full: "As vagas de encomenda desse tipo acabaram por agora. Tente outra faixa ou peça para avisarmos quando chegar.",
+  tier_not_found: "Essa faixa mudou na tabela de preços. Atualize a página e escolha de novo.",
+};
+
+/** O banco recusou a encomenda: a faixa mudou de situação entre a escolha e o pagamento. */
+export class PreorderRejectedError extends Error {
+  constructor(readonly reason: PreorderRejection) {
+    super(PREORDER_REJECTION_MESSAGE[reason]);
+    this.name = "PreorderRejectedError";
+  }
+}

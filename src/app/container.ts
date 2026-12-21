@@ -96,6 +96,8 @@ import { SupabaseErrorAuditRepository, SupabaseErrorReporter } from "@/infrastru
 import { DemoErrorAuditRepository, DemoErrorReporter } from "@/infrastructure/demo/demo-error-audit";
 import type { ErrorReporter } from "@/application/error-reporting";
 import { backendConfig, defaultStoreSettings } from "./config";
+import { SupabasePreorderService } from "@/infrastructure/supabase/supabase-preorders";
+import { DemoPreorderService } from "@/infrastructure/demo/demo-preorders";
 
 export type BackendMode = "supabase" | "demo";
 
@@ -164,6 +166,7 @@ function supabaseContainer(url: string, anonKey: string): Container {
       siteFeedback: new SupabaseSiteFeedbackService(client),
       accountReleases: new SupabaseAccountReleaseChecker(client),
       checkoutHolds: new SupabaseCheckoutHoldService(client, checkoutHolderToken),
+      preorders: new SupabasePreorderService(client),
     },
     admin: {
       auth: new SupabaseAuthService(client, passwordChecker),
@@ -293,6 +296,7 @@ function demoContainer(): Container {
       stockAlerts: new DemoStockAlertService(db),
       siteFeedback: new DemoSiteFeedbackService(db),
       checkoutHolds: new DemoCheckoutHoldService(db, checkoutHolderToken),
+      preorders: new DemoPreorderService(db),
     },
     admin,
     affiliates: { portal: new DemoAffiliatePortalService(db), tracking: new DemoAffiliateTrackingService(db) },

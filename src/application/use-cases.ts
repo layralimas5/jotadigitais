@@ -6,7 +6,8 @@ import { AccountNotFoundError, AccountUnavailableError, OrderNotFoundError } fro
 import type { CheckoutHold } from "@/domain/checkout-hold";
 import type { CouponPreview } from "@/domain/coupon";
 import { countriesInStock, type CountryStock } from "./catalog";
-import { MAX_CART_ITEMS, type Order } from "@/domain/order";
+import { MAX_CART_ITEMS, type Customer, type Order } from "@/domain/order";
+import type { PreorderTier } from "@/domain/preorder";
 import { checkSplit, isSplitPlan } from "@/domain/payment";
 import type { TagColors } from "@/domain/tag-color";
 import type { TagMessages } from "@/domain/tag-message";
@@ -32,6 +33,7 @@ import type {
   TestimonialRepository,
   AccountReleaseChecker,
   CheckoutHoldService,
+  PreorderService,
 } from "./ports";
 import { currentLegalConsents } from "./legal-documents";
 import { ValidationError, couponCodeField, parseOrThrow, referredByFor, siteContentSchema, siteFeedbackSchema, stockAlertSchema, type CheckoutData } from "./schemas";
@@ -52,6 +54,7 @@ export interface UseCaseDeps {
   siteFeedback: SiteFeedbackService;
   accountReleases: AccountReleaseChecker;
   checkoutHolds: CheckoutHoldService;
+  preorders: PreorderService;
 }
 
 /** "Me avise quando chegar": valida no navegador e o banco confere de novo. */
@@ -181,6 +184,44 @@ async function purchasableAccounts(deps: Pick<UseCaseDeps, "accounts">, accountI
   );
 }
 
+/** O checkout pede só nome, WhatsApp, CPF e como conheceu a loja. */
+function customerOf(data: CheckoutData): Customer {
+  return {
+    name: data.name,
+    email: null,
+    whatsapp: data.whatsapp,
+    document: data.document,
+    birthDate: null,
+    instagram: null,
+    city: null,
+    state: null,
+    source: data.source,
+    referredBy: referredByFor(data),
+  };
+}
+
+/** Faixas que aceitam encomenda agora (tipo esgotado com vaga). */
+export function listPreorderOptions(deps: Pick<UseCaseDeps, "preorders">): Promise<PreorderTier[]> {
+  return deps.preorders.listOptions();
+}
+
+/** Encomenda: paga a faixa agora e recebe a primeira conta que chegar. Sem cupom e sem cashback. */
+export async function placePreorder(deps: Pick<UseCaseDeps, "preorders" | "legal">, tier: PreorderTier, data: CheckoutData): Promise<PlacedOrder> {
+  const split = isSplitPlan(data.paymentMethod);
+  if (split) {
+    const check = checkSplit(tier.price, data.firstPartCents);
+    if (!check.ok) throw new ValidationError(check.message, { firstPartCents: check.message });
+  }
+  const order = await deps.preorders.place({
+    tier: { category: tier.category, minFollowers: tier.minFollowers },
+    customer: customerOf(data),
+    paymentMethod: data.paymentMethod,
+    firstPartCents: split ? data.firstPartCents : null,
+    consents: await currentLegalConsents(deps),
+  });
+  return { order };
+}
+
 /** Uma conta é o checkout normal; várias são o carrinho, com um pagamento só para todas. */
 export async function placeOrder(deps: UseCaseDeps, accountIds: string[], data: CheckoutData): Promise<PlacedOrder> {
   const accounts = await purchasableAccounts(deps, accountIds);
@@ -194,18 +235,7 @@ export async function placeOrder(deps: UseCaseDeps, accountIds: string[], data: 
 
   const order = await deps.orders.place({
     accountIds,
-    customer: {
-      name: data.name,
-      email: null,
-      whatsapp: data.whatsapp,
-      document: data.document,
-      birthDate: null,
-      instagram: null,
-      city: null,
-      state: null,
-      source: data.source,
-      referredBy: referredByFor(data),
-    },
+    customer: customerOf(data),
     paymentMethod: data.paymentMethod,
     firstPartCents: split ? data.firstPartCents : null,
     couponCode: data.couponCode,

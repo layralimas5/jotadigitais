@@ -608,6 +608,7 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
         bannedAccountHandle: null,
         banResolution: null,
         banNote: null,
+        preorder: null,
         // Só o principal cobra, e cobra o carrinho inteiro.
         payments:
           index > 0

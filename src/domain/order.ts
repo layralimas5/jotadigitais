@@ -3,6 +3,7 @@ import type { LeadSource } from "./lead";
 import type { Cents } from "./money";
 import { PAYMENT_PLANS, type OrderPayment, type PaymentPlan } from "./payment";
 import type { Platform } from "./platform";
+import type { OrderPreorder } from "./preorder";
 
 /** Forma de pagamento do pedido inteiro. As divididas viram duas cobranças em `Order.payments`. */
 export const PAYMENT_METHODS = PAYMENT_PLANS;
@@ -112,6 +113,8 @@ export interface Order {
   cartCode: string | null;
   /** Contas do carrinho, o principal primeiro. Só a página pública do pedido principal recebe; nos outros casos, vazio. */
   cartItems: OrderCartItem[];
+  /** Encomenda: a faixa paga antes de a conta chegar. Nulo em compra de conta do estoque. */
+  preorder: OrderPreorder | null;
 }
 
 /** Mesmo limite da função `cart_max_items` no banco. */
@@ -252,8 +255,12 @@ export function maxRefundOf(order: Pick<Order, "total" | "cartCode" | "payments"
 export const refundedAmountOf = (order: Pick<Order, "refundAmount" | "payments">): Cents => order.refundAmount ?? paidAmountOf(order);
 
 /** Status que o painel ainda pode dar ao pedido. Venda reembolsada fica parada, como no gatilho `sync_order_status`. */
-export const nextStatusesOf = (order: Pick<Order, "status" | "refundedAt">): readonly OrderStatus[] =>
-  isRefunded(order) ? [] : ORDER_TRANSITIONS[order.status];
+/** Encomenda sem conta ainda não tem o que entregar: "Entregue" só aparece depois que a conta chega. */
+export const nextStatusesOf = (order: Pick<Order, "status" | "refundedAt"> & Partial<Pick<Order, "preorder" | "accountId">>): readonly OrderStatus[] => {
+  if (isRefunded(order)) return [];
+  const waitingStock = order.preorder != null && order.accountId === null;
+  return waitingStock ? ORDER_TRANSITIONS[order.status].filter((status) => status !== "delivered") : ORDER_TRANSITIONS[order.status];
+};
 
 export function isReservationExpired(order: Pick<Order, "status" | "expiresAt">, now: Date = new Date()): boolean {
   return order.status === "awaiting_payment" && new Date(order.expiresAt).getTime() <= now.getTime();

@@ -17,6 +17,7 @@ import { CatalogFilters } from "@/ui/sections/catalog/CatalogFilters";
 import { CountryPicker } from "@/ui/sections/catalog/CountryPicker";
 import { CatalogIntro } from "@/ui/sections/catalog/CatalogIntro";
 import { CategoryPicker } from "@/ui/sections/catalog/CategoryPicker";
+import { PreorderOffer } from "@/ui/sections/catalog/PreorderOffer";
 import { ResultsHeader } from "@/ui/sections/catalog/ResultsHeader";
 import { listTitleOf } from "@/ui/sections/catalog/category-view";
 import { useSiteContent } from "@/ui/hooks/useSiteContent";
@@ -120,6 +121,7 @@ export default function CatalogPage() {
                 availableCount={availableCount}
                 clearSearch={selectedCard === "all" ? null : searchFor("all")}
               />
+              <PreorderOffer card={selectedCard} />
 
               <div className="mt-5" aria-busy={accounts.stale || undefined}>
                 {accounts.status === "loading" && (

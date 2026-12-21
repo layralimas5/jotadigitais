@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, ArrowRight, Ban, CreditCard, Mail, MessageCircle, QrCode, ShoppingBag, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Ban, CalendarClock, CreditCard, Mail, MessageCircle, QrCode, ShoppingBag, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { changeOrderStatus, confirmPixPayment, loadOrdersBoard, markOrderRefunded } from "@/application/admin-use-cases";
@@ -24,6 +24,7 @@ import {
   type OrderStatus,
 } from "@/domain/order";
 import { paymentPartLabel, PAYMENT_PLANS, PAYMENT_PLAN_LABEL, type OrderPayment } from "@/domain/payment";
+import { formatPreorderDeadline, isAwaitingStock, isPreorderOverdue, preorderTitle } from "@/domain/preorder";
 import { PLATFORM_LABEL } from "@/domain/platform";
 import { ORDER_STAGES, ORDER_STAGE_LABEL, deliveredAtOf, matchesOrderQuery, orderStageOf, type OrderStage } from "@/domain/sale";
 import { Button } from "@/ui/components/Button";
@@ -253,6 +254,37 @@ function BanButton({ order, busy, onBan }: { order: Order; busy: boolean; onBan:
 }
 
 /** Qual conta foi banida, quando e como o cliente foi atendido. */
+/** Encomenda: a faixa paga e em que pé está (esperando a conta, prazo vencido ou conta já separada). */
+function PreorderNote({ order }: { order: Order }) {
+  const preorder = order.preorder;
+  if (!preorder) return null;
+  const overdue = isPreorderOverdue(order);
+  const deadline = preorder.deadlineAt ? ` até ${formatPreorderDeadline(preorder.deadlineAt)}` : "";
+  const state = preorder.assignedAt
+    ? `conta separada em ${formatDate(preorder.assignedAt)}. Falta entregar.`
+    : isAwaitingStock(order)
+      ? overdue
+        ? "prazo vencido. Combine com o cliente: dinheiro de volta ou crédito (Reembolsar)."
+        : `esperando a conta chegar${deadline}. Ela é separada sozinha quando você anunciar uma conta dessa faixa.`
+      : order.status === "awaiting_payment"
+        ? "esperando o pagamento."
+        : "";
+  return (
+    <p
+      className={cn(
+        "mt-4 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs",
+        overdue ? "border-alert/40 bg-alert/[0.07] text-white" : "border-electric/30 bg-electric/[0.06] text-fog",
+      )}
+    >
+      <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-electric" />
+      <span>
+        <span className="font-semibold text-white">Encomenda {preorderTitle(preorder)}</span>
+        {state && `: ${state}`}
+      </span>
+    </p>
+  );
+}
+
 function BanSummary({ order }: { order: Order }) {
   if (!order.bannedAt || !order.banResolution) return null;
   return (
@@ -399,6 +431,7 @@ function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy
         </div>
       </dl>
 
+      <PreorderNote order={order} />
       <CartNote order={order} cartSize={cartSize} onShowCart={onShowCart} />
       <PaymentParts order={order} busy={busy} onConfirmPix={onConfirmPix} />
       <RefundNotice order={order} busy={busy} onRefunded={onRefunded} />
@@ -423,7 +456,7 @@ function OrderCard({ order, cartSize, onShowCart, guaranteeDays, templates, busy
 
       {actions.length > 0 && (
         <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-          {order.status === "paid" && <SendAccessButton order={order} />}
+          {order.status === "paid" && !isAwaitingStock(order) && <SendAccessButton order={order} />}
           <BanButton order={order} busy={busy} onBan={onBan} />
           <RefundButton order={order} busy={busy} onRefund={onRefund} />
           {actions.map((status) => (

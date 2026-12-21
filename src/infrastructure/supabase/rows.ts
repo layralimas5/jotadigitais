@@ -7,6 +7,8 @@ import { fallbackCountryName } from "@/domain/country";
 import { LEAD_SOURCES } from "@/domain/lead";
 import { BAN_RESOLUTIONS, ORDER_STATUSES, PAYMENT_METHODS, type Order } from "@/domain/order";
 import { PAYMENT_PART_STATUSES } from "@/domain/payment";
+import type { OrderPreorder } from "@/domain/preorder";
+import { STOCK_CATEGORIES } from "@/domain/stock";
 import { PLATFORMS } from "@/domain/platform";
 import { TESTIMONIAL_KINDS, type Testimonial, type TestimonialData } from "@/domain/testimonial";
 
@@ -211,6 +213,21 @@ const orderRowSchema = z.object({
       }),
     )
     .nullish(),
+  // Encomenda: o painel lê as colunas; a página pública (public_order_json) devolve o objeto `preorder`.
+  preorder_category: z.enum(STOCK_CATEGORIES).nullish(),
+  preorder_min_followers: z.number().int().nullish(),
+  preorder_max_followers: z.number().int().nullish(),
+  preorder_deadline_at: z.string().nullish(),
+  preorder_assigned_at: z.string().nullish(),
+  preorder: z
+    .object({
+      category: z.enum(STOCK_CATEGORIES),
+      min_followers: z.number().int(),
+      max_followers: z.number().int().nullable(),
+      deadline_at: z.string().nullable(),
+      assigned_at: z.string().nullable(),
+    })
+    .nullish(),
   // Pedidos de antes do pagamento dividido não têm cobranças.
   payments: z
     .array(
@@ -241,12 +258,34 @@ const ORDER_PAYMENT_COLUMNS =
 export const ORDER_COLUMNS =
   // Sem o CPF/CNPJ: abrir o documento cifrado (cofre + pgp_sym_decrypt) custava ~1 ms por pedido em toda lista do
   // painel. A ficha do cliente pede o dele à parte (ORDER_DOCUMENT_COLUMNS).
-  "code, account_id, account_handle, account_name, account_platform, customer_name, customer_email, customer_whatsapp, customer_birth_date, customer_instagram, customer_city, customer_state, customer_source, customer_referred_by, payment_method, total_cents, coupon_code, discount_cents, loyalty_credit_cents, status, expires_at, created_at, delivered_at, refunded_at, refund_amount_cents, refund_note, refund_credit_code, banned_at, banned_account_handle, ban_resolution, ban_note, cart_code, " +
+  "code, account_id, account_handle, account_name, account_platform, customer_name, customer_email, customer_whatsapp, customer_birth_date, customer_instagram, customer_city, customer_state, customer_source, customer_referred_by, payment_method, total_cents, coupon_code, discount_cents, loyalty_credit_cents, status, expires_at, created_at, delivered_at, refunded_at, refund_amount_cents, refund_note, refund_credit_code, banned_at, banned_account_handle, ban_resolution, ban_note, cart_code, preorder_category, preorder_min_followers, preorder_max_followers, preorder_deadline_at, preorder_assigned_at, " +
   `payments:order_payments(${ORDER_PAYMENT_COLUMNS})`;
 
 // customer_document_plain devolve o número aberto só para administrador.
 export const ORDER_DOCUMENT_COLUMNS = "code, document:customer_document_plain";
 export const orderDocumentRowSchema = z.object({ code: z.string(), document: z.string().nullable() });
+
+type OrderRow = z.infer<typeof orderRowSchema>;
+
+function preorderOf(row: OrderRow): OrderPreorder | null {
+  if (row.preorder) {
+    return {
+      category: row.preorder.category,
+      minFollowers: row.preorder.min_followers,
+      maxFollowers: row.preorder.max_followers,
+      deadlineAt: row.preorder.deadline_at,
+      assignedAt: row.preorder.assigned_at,
+    };
+  }
+  if (!row.preorder_category) return null;
+  return {
+    category: row.preorder_category,
+    minFollowers: row.preorder_min_followers ?? 0,
+    maxFollowers: row.preorder_max_followers ?? null,
+    deadlineAt: row.preorder_deadline_at ?? null,
+    assignedAt: row.preorder_assigned_at ?? null,
+  };
+}
 
 export function toOrder(raw: unknown): Order {
   const row = orderRowSchema.parse(raw);
@@ -286,6 +325,7 @@ export function toOrder(raw: unknown): Order {
     banResolution: row.ban_resolution ?? null,
     banNote: row.ban_note ?? null,
     cartCode: row.cart_code ?? null,
+    preorder: preorderOf(row),
     cartItems: (row.cart_items ?? []).map((item) => ({
       code: item.code,
       accountHandle: item.account_handle,

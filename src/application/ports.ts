@@ -81,6 +81,7 @@ import type {
 import type { Testimonial, TestimonialData } from "@/domain/testimonial";
 import type { StickerId } from "@/domain/sticker";
 import type { ChatPresence, ChatReads, ChatRole, StaffChatMessage } from "@/domain/staff-chat";
+import type { PreorderTier, PreorderTierKey } from "@/domain/preorder";
 
 // ---------------------------------------------------------------------------
 // Loja (site público)
@@ -148,6 +149,21 @@ export interface NewOrder {
   keepLoyalty: boolean;
   /** Termos de Uso e Política de Privacidade aceitos no checkout; o banco grava como prova. */
   consents: LegalConsent[];
+}
+
+/** Encomenda: uma faixa da tabela de preços paga antes de a conta chegar. O banco confere preço, estoque e vagas. */
+export interface NewPreorder {
+  tier: PreorderTierKey;
+  customer: Customer;
+  paymentMethod: PaymentMethod;
+  firstPartCents: number | null;
+  consents: LegalConsent[];
+}
+
+export interface PreorderService {
+  /** Faixas sem conta no estoque que aceitam encomenda agora; vazio com a encomenda desligada. */
+  listOptions(): Promise<PreorderTier[]>;
+  place(input: NewPreorder): Promise<Order>;
 }
 
 /** Prévia do cupom no checkout: o banco confere e devolve o desconto sobre a soma das contas. */

@@ -1,11 +1,12 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { Clock, Inbox, MessageCircle, Sparkles } from "lucide-react";
+import { CalendarClock, Clock, Inbox, MessageCircle, Sparkles } from "lucide-react";
 import { Fragment, useEffect, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { OrderNotFoundError } from "@/domain/errors";
 import { formatBRL } from "@/domain/money";
 import { chargedAmounts, isCartMember, type Order } from "@/domain/order";
 import { PAYMENT_PLAN_LABEL } from "@/domain/payment";
+import { PREORDER_DEADLINE_DAYS, formatPreorderDeadline, isAwaitingStock, isPreorderOverdue, preorderTitle } from "@/domain/preorder";
 import { whatsappMessageUrl } from "@/domain/store-settings";
 import { accessRequestText } from "@/domain/whatsapp";
 import { ButtonLink, buttonClasses } from "@/ui/components/Button";
@@ -60,6 +61,7 @@ const PREVIEW_ORDER: Order = {
   bannedAccountHandle: null,
   banResolution: null,
   banNote: null,
+  preorder: null,
   payments: [],
   cartCode: null,
   cartItems: [],
@@ -67,7 +69,11 @@ const PREVIEW_ORDER: Order = {
 
 /** O @ da conta ou, no carrinho, "suas 3 contas". */
 const accountsLabel = (order: Order) =>
-  order.cartItems.length > 1 ? `suas ${order.cartItems.length} contas` : order.accountHandle;
+  order.preorder && order.accountId === null
+    ? "sua encomenda"
+    : order.cartItems.length > 1
+      ? `suas ${order.cartItems.length} contas`
+      : order.accountHandle;
 
 /** Troca {nome} e {conta} na página do pedido. */
 const fillOrderTokens = (text: string, order: Order) =>
@@ -75,6 +81,14 @@ const fillOrderTokens = (text: string, order: Order) =>
 
 /** A frase abaixo do título destaca o @ da conta onde estiver {conta}. */
 function ReservedLine({ text, order }: { text: string; order: Order }) {
+  if (order.preorder && order.accountId === null) {
+    return (
+      <p className="mx-auto mt-4 max-w-md text-mist">
+        Encomenda de <span className="font-semibold text-white">{preorderTitle(order.preorder)}</span>.{" "}
+        {order.status === "awaiting_payment" ? "Pague para garantir sua vaga na fila." : "Você recebe a primeira conta que chegar."}
+      </p>
+    );
+  }
   // O texto editável fala de uma conta só; no carrinho a frase é fixa para não sair "a conta suas 3 contas".
   if (order.cartItems.length > 1) {
     return (
@@ -93,6 +107,28 @@ function ReservedLine({ text, order }: { text: string; order: Order }) {
         </Fragment>
       ))}
     </p>
+  );
+}
+
+/** Encomenda paga esperando a conta: até quando vai o prazo e o que acontece se ele passar. */
+function PreorderWaiting({ order }: { order: Order }) {
+  const deadline = order.preorder?.deadlineAt ?? null;
+  const overdue = isPreorderOverdue(order);
+  return (
+    <div role="status" className="mx-auto mt-8 flex max-w-md items-start gap-3 rounded-2xl border border-line bg-surface/70 p-4 text-left text-sm">
+      <CalendarClock aria-hidden className="mt-0.5 size-5 shrink-0 text-electric" />
+      {overdue ? (
+        <p className="text-fog">
+          O prazo da encomenda passou. Fale com a loja no WhatsApp para escolher: dinheiro de volta ou crédito na loja.
+        </p>
+      ) : (
+        <p className="text-fog">
+          <span className="font-semibold text-white">Esperando a conta chegar.</span>{" "}
+          {deadline ? `Prazo até ${formatPreorderDeadline(deadline)}.` : `Prazo de ${PREORDER_DEADLINE_DAYS} dias.`} Quando ela chegar, o acesso vai para o
+          seu WhatsApp. Se não chegar no prazo, você escolhe: dinheiro de volta ou crédito na loja.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -148,7 +184,8 @@ function OrderConfirmation({ order, onPaid }: { order: Order; onPaid: () => void
   // Cancelado com pagamento: a conta foi para outra pessoa antes de o pagamento cair (o banco reativa sozinho quando dá).
   const paidLate = canceled && order.payments.some((payment) => payment.status === "paid");
   // Pago: a mensagem com o código faz o acesso sair sozinho no WhatsApp (entrega automática).
-  const canRequestAccess = (order.status === "paid" || order.status === "delivered") && !isCartMember(order) && whatsappUrl;
+  const canRequestAccess =
+    (order.status === "paid" || order.status === "delivered") && !isCartMember(order) && !isAwaitingStock(order) && whatsappUrl;
   const charged = chargedAmounts(order);
   // Esperando pagamento, o pagamento sobe para logo abaixo do relógio: no celular ele aparece sem rolar a página.
   const payFirst = awaiting && !isCartMember(order);
@@ -238,6 +275,8 @@ function OrderConfirmation({ order, onPaid }: { order: Order; onPaid: () => void
           <dd className="mt-1 font-semibold text-white">{PAYMENT_PLAN_LABEL[order.paymentMethod]}</dd>
         </div>
       </dl>
+
+      {isAwaitingStock(order) && <PreorderWaiting order={order} />}
 
       {!payFirst && payments}
 

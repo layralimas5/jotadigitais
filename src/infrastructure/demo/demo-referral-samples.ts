@@ -69,6 +69,7 @@ function toOrder(sample: Sample, account: Account | undefined, now: number): Ord
     bannedAccountHandle: null,
     banResolution: null,
     banNote: null,
+    preorder: null,
     payments: [],
     cartCode: sample.cartCode ?? null,
     cartItems: [],

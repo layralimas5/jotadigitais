@@ -5,7 +5,7 @@ import { platformOfStockCategory } from "@/domain/stock";
 import { newId, simulateLatency, type DemoDatabase } from "./demo-database";
 
 /** Exemplo do pedido do Jota: "1k Shop piloto 420, 2k Shop ativo 520". */
-const SEED_RULES: readonly AccountPricingRule[] = [
+export const SEED_RULES: readonly AccountPricingRule[] = [
   { id: "prc_seed_pilot_1k", platform: "tiktok", category: "shop_pilot", minFollowers: 1000, price: 42_000, active: true },
   { id: "prc_seed_full_2k", platform: "tiktok", category: "shop_full", minFollowers: 2000, price: 52_000, active: true },
 ];
