@@ -111,8 +111,8 @@ export default function CatalogPage() {
             />
 
             <section aria-labelledby="contas-title" className="mt-8 sm:mt-12">
-              <CountryPicker selected={country} onSelect={(code) => update("pais", code)} />
               <CatalogFilters range={range} sort={sort} update={update} />
+              <CountryPicker selected={country} onSelect={(code) => update("pais", code)} />
 
               <ResultsHeader
                 ref={resultsRef}

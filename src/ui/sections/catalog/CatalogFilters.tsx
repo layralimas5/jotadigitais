@@ -7,7 +7,7 @@ type CatalogFiltersProps = Pick<CatalogParams, "range" | "sort" | "update">;
 /**
  * Barra de filtros que acompanha a rolagem: faixa de seguidores e ordem (destaques primeiro: TikTok com Shop do
  * menor para o maior). A rede se escolhe nos cards de tipo logo acima; a fileira de redes saiu a pedido do Jota porque
- * repetia os cards. O país fica nos botões do CountryPicker, sempre à vista. Sem busca por nome.
+ * repetia os cards. O país fica no CountryPicker, logo abaixo. Sem busca por nome.
  */
 export function CatalogFilters({ range, sort, update }: CatalogFiltersProps) {
   return (
