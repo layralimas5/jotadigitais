@@ -312,15 +312,20 @@ export class SupabaseAccountRepository implements AccountRepository, AdminAccoun
   }
 
   async swap(swap: AccountSwap): Promise<AccountSwapResult> {
-    const { data, error } = await this.client.rpc("swap_customer_account", {
-      p_old_account_id: swap.oldAccountId,
-      p_new_account_id: swap.newAccountId,
-      p_restock: swap.restock,
-    });
+    const accounts = { p_old_account_id: swap.oldAccountId, p_new_account_id: swap.newAccountId };
+    const { data, error } =
+      swap.fate === "banned"
+        ? await this.client.rpc("swap_banned_account", { ...accounts, p_note: swap.note })
+        : await this.client.rpc("swap_customer_account", { ...accounts, p_restock: swap.fate === "restock" });
     if (error?.message.includes("invalid_swap")) throw new InvalidAccountSwapError();
     if (error) failFromRpc(error);
     const row = accountSwapRow.parse(data);
     return { customerName: row.customer_name, customerWhatsapp: row.customer_whatsapp, orderCode: row.order_code };
+  }
+
+  async clearBan(id: string): Promise<void> {
+    const { error } = await this.client.from("account_bans").delete().eq("account_id", id);
+    if (error) fail(error);
   }
 
   private failOnWrite(error: PostgrestError, slug: string): never {

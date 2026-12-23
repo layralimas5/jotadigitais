@@ -1,15 +1,17 @@
+import { Ban, Store, Tag } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { sellAccountOutside, swapCustomerAccount } from "@/application/admin-use-cases";
 import { normalizeSearch } from "@/application/catalog";
 import { accountSwapSchema, fieldErrorsOf, outsideSaleSchema } from "@/application/schemas";
 import type { Account } from "@/domain/account";
 import { EXPENSE_PAYMENT_METHODS, EXPENSE_PAYMENT_METHOD_LABEL } from "@/domain/finance";
-import type { DeliveryTarget } from "@/domain/order";
+import { MAX_REFUND_NOTE_LENGTH, type DeliveryTarget } from "@/domain/order";
+import type { OldAccountFate } from "@/domain/outside-sale";
 import { PLATFORM_LABEL } from "@/domain/platform";
 import { Button } from "@/ui/components/Button";
 import { TextField } from "@/ui/components/form/Fields";
 import { InlineError } from "../components/AdminUi";
-import { SegmentedField, SelectField, ToggleField } from "../components/FormControls";
+import { SegmentedField, SelectField, TextAreaField } from "../components/FormControls";
 import { Modal } from "../components/Modal";
 import { formatCentsInput, parseMoneyToCents } from "../forms/account-form";
 import { useMutation } from "../hooks";
@@ -22,6 +24,19 @@ const MODE_OPTIONS: { value: HandOverMode; label: string }[] = [
 ];
 
 const PAYMENT_OPTIONS = EXPENSE_PAYMENT_METHODS.map((method) => ({ value: method, label: EXPENSE_PAYMENT_METHOD_LABEL[method] }));
+
+const FATE_OPTIONS = [
+  { value: "restock", label: "Vitrine", icon: <Store aria-hidden className="size-4 shrink-0" /> },
+  { value: "banned", label: "Banida", icon: <Ban aria-hidden className="size-4 shrink-0" /> },
+  { value: "sold", label: "Vendida", icon: <Tag aria-hidden className="size-4 shrink-0" /> },
+] as const;
+
+const FATE_TEXT: Record<OldAccountFate, string> = {
+  restock: "A conta antiga volta para a vitrine como disponível.",
+  banned:
+    "A conta antiga não volta para a vitrine e fica em observação em Contas, no filtro Banidas. A comissão do afiliado que ainda não foi paga é cancelada.",
+  sold: "A conta antiga continua como vendida.",
+};
 
 interface HandOverFormProps {
   account: Account;
@@ -109,7 +124,8 @@ function OutsideSaleForm({ account, onDone }: HandOverFormProps) {
 function SwapForm({ account, accounts, onDone }: HandOverFormProps & { accounts: readonly Account[] }) {
   const [query, setQuery] = useState("");
   const [oldAccountId, setOldAccountId] = useState("");
-  const [restock, setRestock] = useState(true);
+  const [fate, setFate] = useState<OldAccountFate>("restock");
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string>();
   const swap = useMutation(swapCustomerAccount);
 
@@ -118,6 +134,7 @@ function SwapForm({ account, accounts, onDone }: HandOverFormProps & { accounts:
     const taken = accounts.filter(
       (item) =>
         item.status !== "available" &&
+        !item.ban &&
         item.id !== account.id &&
         (item.id === oldAccountId || normalizeSearch(`${item.displayName} ${item.handle}`).includes(needle)),
     );
@@ -129,7 +146,7 @@ function SwapForm({ account, accounts, onDone }: HandOverFormProps & { accounts:
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const result = accountSwapSchema.safeParse({ oldAccountId, newAccountId: account.id, restock });
+    const result = accountSwapSchema.safeParse({ oldAccountId, newAccountId: account.id, fate, note });
     setError(result.success ? undefined : fieldErrorsOf(result.error).oldAccountId);
     if (!result.success) return;
     const buyer = await swap.run(result.data);
@@ -158,12 +175,21 @@ function SwapForm({ account, accounts, onDone }: HandOverFormProps & { accounts:
         onChange={(event) => setOldAccountId(event.target.value)}
         error={error}
       />
-      <ToggleField
-        label="Devolver para a vitrine"
-        description="A conta antiga volta como disponível. Desligado, ela continua como vendida."
-        checked={restock}
-        onChange={setRestock}
-      />
+      <div>
+        <SegmentedField<OldAccountFate> legend="O que fazer com a conta antiga?" name="fate" columns={3} value={fate} options={FATE_OPTIONS} onChange={setFate} />
+        <p className="mt-2 text-xs leading-relaxed text-mist">{FATE_TEXT[fate]}</p>
+      </div>
+      {fate === "banned" && (
+        <TextAreaField
+          label="Observação (opcional)"
+          name="note"
+          rows={2}
+          maxLength={MAX_REFUND_NOTE_LENGTH}
+          placeholder="Ex.: pedi revisão no TikTok, ver de novo na sexta"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      )}
       {swap.error && <InlineError message={swap.error.message} />}
       <Button type="submit" size="lg" disabled={swap.pending}>
         {swap.pending ? "Trocando…" : "Trocar e ver os dados"}

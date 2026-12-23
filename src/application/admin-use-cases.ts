@@ -242,6 +242,10 @@ export function swapCustomerAccount(deps: AdminDeps, raw: unknown): Promise<Acco
   return deps.accounts.swap(parseOrThrow(accountSwapSchema, raw));
 }
 
+export function clearAccountBan(deps: AdminDeps, id: string): Promise<void> {
+  return deps.accounts.clearBan(id);
+}
+
 export function deleteAccount(deps: AdminDeps, id: string): Promise<void> {
   return deps.accounts.remove(id);
 }

@@ -45,13 +45,14 @@ const accountRowSchema = z.object({
   // Só o painel lê (ACCOUNT_COLUMNS); na vitrine vem sem.
   device: z.string().nullish(),
   created_by_name: z.string().nullish(),
+  ban: z.object({ banned_at: z.string(), note: z.string().nullable() }).nullish(),
 });
 
 /** O que a chave anon pode ler de uma conta: sem o parceiro que a forneceu. */
 export const PUBLIC_ACCOUNT_COLUMNS =
   "id, slug, platform, display_name, handle, niche, country, country_info:countries(name), followers, price_cents, compare_at_price_cents, status, reserved_until, description, avatar_url, images, stats, listed_at, profile_url, mockup, specs, tags";
 
-export const ACCOUNT_COLUMNS = `${PUBLIC_ACCOUNT_COLUMNS}, partner_id, stats_synced_at, device, created_by_name`;
+export const ACCOUNT_COLUMNS = `${PUBLIC_ACCOUNT_COLUMNS}, partner_id, stats_synced_at, device, created_by_name, ban:account_bans(banned_at, note)`;
 
 export function toAccount(raw: unknown): Account {
   const row = accountRowSchema.parse(raw);
@@ -87,6 +88,7 @@ export function toAccount(raw: unknown): Account {
     reservedUntil: row.reserved_until,
     countryName: row.country_info?.name ?? fallbackCountryName(base.country),
     announcedBy: row.created_by_name ?? null,
+    ban: row.ban ? { bannedAt: row.ban.banned_at, note: row.ban.note } : null,
   };
 }
 

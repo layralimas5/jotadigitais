@@ -1,9 +1,9 @@
 import { PreviousPrice } from "@/ui/components/account/PreviousPrice";
-import { BadgeDollarSign, ChevronDown, ExternalLink, KeyRound, MessageCircle, Plus, Search, Tags } from "lucide-react";
+import { BadgeDollarSign, Ban, ChevronDown, ExternalLink, KeyRound, MessageCircle, Plus, Search, Tags, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { normalizeSearch } from "@/application/catalog";
-import { deleteAccounts, findDeliveryLogin, listAllAccounts, saveAccount } from "@/application/admin-use-cases";
+import { clearAccountBan, deleteAccounts, findDeliveryLogin, listAllAccounts, saveAccount } from "@/application/admin-use-cases";
 import { ACCOUNT_STATUSES, formatCount, isMonetized, type Account, type AccountStatus } from "@/domain/account";
 import { canEditAnnouncedAccounts, canUseStoreArea } from "@/domain/admin-user";
 import { sortCountries, type Country } from "@/domain/country";
@@ -30,6 +30,7 @@ import { FilterSelect } from "../components/FilterSelect";
 import { Pagination } from "../components/Pagination";
 import { useViewAccess } from "../admin-view";
 import { useAdminQuery, useMutation } from "../hooks";
+import { formatDate } from "../lib/dates";
 import { useBulkDelete, type Noun } from "../lib/use-bulk-delete";
 import { usePagination } from "../lib/use-pagination";
 import { useSelection, type Selection } from "../lib/use-selection";
@@ -45,6 +46,18 @@ const statusTone: Record<AccountStatus, string> = {
 type StatusChange = (account: Account, status: AccountStatus) => void;
 
 const ACCOUNT_NOUN: Noun = { one: "conta", many: "contas", feminine: true };
+
+/** Banida não é um status da conta: ela segue vendida, em observação. */
+type StatusFilter = AccountStatus | "all" | "banned";
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "Todos os status" },
+  ...ACCOUNT_STATUSES.map((option) => ({ value: option, label: ACCOUNT_STATUS_LABEL[option] })),
+  { value: "banned", label: "Banidas" },
+];
+
+const matchesStatus = (account: Account, filter: StatusFilter) =>
+  filter === "all" || (filter === "banned" ? Boolean(account.ban) : account.status === filter);
 
 type MonetizationFilter = "all" | "monetized" | "not_monetized";
 
@@ -62,6 +75,19 @@ function MonetizedBadge() {
     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-px text-[0.65rem] font-semibold text-emerald-300">
       <BadgeDollarSign aria-hidden className="size-3" /> Monetizada
     </span>
+  );
+}
+
+function BanNotice({ account }: { account: Account }) {
+  if (!account.ban) return null;
+  return (
+    <p className="mt-1 flex items-start gap-1 text-xs text-[#ff7a7a]">
+      <Ban aria-hidden className="mt-0.5 size-3 shrink-0" />
+      <span className="min-w-0 break-words">
+        Banida em {formatDate(account.ban.bannedAt)}
+        {account.ban.note && <span className="text-fog"> · {account.ban.note}</span>}
+      </span>
+    </p>
   );
 }
 
@@ -104,6 +130,7 @@ function AccountIdentity({ account }: { account: Account }) {
           {isMonetized(account) && <MonetizedBadge />}
         </p>
         {account.announcedBy && <p className="truncate text-xs text-mist">Anunciada por {account.announcedBy}</p>}
+        <BanNotice account={account} />
       </div>
     </div>
   );
@@ -140,6 +167,22 @@ function HandOverButton({ account, onHandOver }: { account: Account; onHandOver:
   );
 }
 
+function ClearBanButton({ account, onClearBan, disabled }: { account: Account; onClearBan: (account: Account) => void; disabled: boolean }) {
+  if (!account.ban) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onClearBan(account)}
+      disabled={disabled}
+      aria-label={`Tirar ${account.handle} das banidas`}
+      title="Tirar das banidas"
+      className="relative z-10 grid size-9 place-items-center rounded-full text-mist hover:bg-white/[0.06] hover:text-white disabled:cursor-wait"
+    >
+      <Undo2 aria-hidden className="size-4" />
+    </button>
+  );
+}
+
 function SiteLink({ account }: { account: Account }) {
   return (
     <a
@@ -161,6 +204,7 @@ interface ListProps {
   onDelete: (account: Account) => void;
   /** Nulo para quem não cuida de pedidos e financeiro. */
   onHandOver: ((account: Account) => void) | null;
+  onClearBan: (account: Account) => void;
   selection: Selection;
   busy: boolean;
   /** Ajudante não apaga conta anunciada: sem caixinha de seleção nem lixeira. */
@@ -169,7 +213,7 @@ interface ListProps {
 
 const selectedRow = "bg-electric/[0.06] hover:bg-electric/[0.08]";
 
-function AccountsTable({ accounts, onStatusChange, onShare, onDelete, onHandOver, selection, busy, canDelete }: ListProps) {
+function AccountsTable({ accounts, onStatusChange, onShare, onDelete, onHandOver, onClearBan, selection, busy, canDelete }: ListProps) {
   return (
     <div className="hidden overflow-hidden rounded-3xl border border-line lg:block">
       <table className="w-full text-left text-sm">
@@ -213,6 +257,7 @@ function AccountsTable({ accounts, onStatusChange, onShare, onDelete, onHandOver
               <td className="px-4 py-3"><StatusSelect account={account} onChange={onStatusChange} disabled={busy} /></td>
               <td className="px-4 py-3">
                 <span className="flex justify-end">
+                  <ClearBanButton account={account} onClearBan={onClearBan} disabled={busy} />
                   <HandOverButton account={account} onHandOver={onHandOver} />
                   <ShareButton account={account} onShare={onShare} />
                   <SiteLink account={account} />
@@ -227,7 +272,7 @@ function AccountsTable({ accounts, onStatusChange, onShare, onDelete, onHandOver
   );
 }
 
-function AccountsCards({ accounts, onStatusChange, onShare, onHandOver, selection, busy, canDelete }: ListProps) {
+function AccountsCards({ accounts, onStatusChange, onShare, onHandOver, onClearBan, selection, busy, canDelete }: ListProps) {
   return (
     <ul className="grid grid-cols-1 gap-2.5 lg:hidden">
       {accounts.map((account) => (
@@ -251,6 +296,7 @@ function AccountsCards({ accounts, onStatusChange, onShare, onHandOver, selectio
               <AccountIdentity account={account} />
             </div>
             <span className="flex shrink-0">
+              <ClearBanButton account={account} onClearBan={onClearBan} disabled={busy} />
               <HandOverButton account={account} onHandOver={onHandOver} />
               <ShareButton account={account} onShare={onShare} />
               <SiteLink account={account} />
@@ -300,9 +346,21 @@ export default function AccountsListPage() {
     toast.show(`${saved.handle}: ${ACCOUNT_STATUS_LABEL[status].toLowerCase()}`);
     accounts.reload();
   };
+  const clearBan = useMutation(async (deps, id: string) => {
+    await clearAccountBan(deps, id);
+    return true;
+  });
+  const onClearBan = async (account: Account) => {
+    if (!(await clearBan.run(account.id))) {
+      toast.show("Não foi possível tirar a conta das banidas.", "error");
+      return;
+    }
+    toast.show(`${account.handle} saiu das banidas e continua como vendida`);
+    accounts.reload();
+  };
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState<Platform | "all">("all");
-  const [status, setStatus] = useState<AccountStatus | "all">("all");
+  const [status, setStatus] = useState<StatusFilter>("all");
   const [monetization, setMonetization] = useState<MonetizationFilter>("all");
   const [country, setCountry] = useState<string>("all");
   const [announcer, setAnnouncer] = useState<string>("all");
@@ -351,7 +409,7 @@ export default function AccountsListPage() {
     return accounts.data.filter(
       (account) =>
         (platform === "all" || account.platform === platform) &&
-        (status === "all" || account.status === status) &&
+        matchesStatus(account, status) &&
         (country === "all" || account.country === country) &&
         (announcer === "all" || account.announcedBy === announcer) &&
         matchesMonetization(account, monetization) &&
@@ -382,8 +440,9 @@ export default function AccountsListPage() {
     onShare: setSharing,
     onDelete: (account) => trash.ask([account]),
     onHandOver: canHandOver ? setHandingOver : null,
+    onClearBan: (account) => void onClearBan(account),
     selection,
-    busy: changeStatus.pending,
+    busy: changeStatus.pending || clearBan.pending,
     canDelete,
   };
 
@@ -440,7 +499,7 @@ export default function AccountsListPage() {
             label="Status"
             className="lg:min-w-0 lg:flex-1 2xl:w-44 2xl:flex-none"
             value={status}
-            options={[{ value: "all", label: "Todos os status" }, ...ACCOUNT_STATUSES.map((option) => ({ value: option, label: ACCOUNT_STATUS_LABEL[option] }))]}
+            options={STATUS_OPTIONS}
             onChange={setStatus}
           />
           <FilterSelect

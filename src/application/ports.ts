@@ -408,6 +408,8 @@ export interface AdminAccountRepository {
   sellOutside(sale: OutsideSale): Promise<void>;
   /** Troca a conta de um cliente por outra, sem lançar receita de novo. Devolve quem recebe a conta nova. */
   swap(swap: AccountSwap): Promise<AccountSwapResult>;
+  /** Tira a conta banida da observação. Ela continua como vendida. */
+  clearBan(id: string): Promise<void>;
 }
 
 export interface AdminTestimonialRepository {

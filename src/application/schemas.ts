@@ -32,6 +32,7 @@ import {
 } from "@/domain/coupon";
 import { CONTROLLER_FIELDS, LEGAL_DOCUMENT_SLUGS } from "@/domain/legal/legal-document";
 import { LEGAL_LIMITS } from "@/domain/legal/legal-editing";
+import { OLD_ACCOUNT_FATES } from "@/domain/outside-sale";
 import { MAX_PARTNER_TAGS } from "@/domain/partner";
 import { formatBRL, type Cents } from "@/domain/money";
 import { BAN_RESOLUTIONS, MAX_REFUND_NOTE_LENGTH, MIN_CREDIT_CENTS, REFUND_METHODS } from "@/domain/order";
@@ -818,9 +819,11 @@ export const accountSwapSchema = z
   .object({
     oldAccountId: z.string().min(1, "Escolha a conta que o cliente vai devolver."),
     newAccountId: z.string().min(1),
-    restock: z.boolean(),
+    fate: z.enum(OLD_ACCOUNT_FATES),
+    note: optionalText(MAX_REFUND_NOTE_LENGTH),
   })
-  .refine((swap) => swap.oldAccountId !== swap.newAccountId, { path: ["oldAccountId"], message: "Escolha uma conta diferente." });
+  .refine((swap) => swap.oldAccountId !== swap.newAccountId, { path: ["oldAccountId"], message: "Escolha uma conta diferente." })
+  .transform((swap) => ({ ...swap, note: swap.fate === "banned" ? swap.note : null }));
 
 // ---------------------------------------------------------------------------
 // Login do painel

@@ -134,6 +134,12 @@ export const EMPTY_MOCKUP: AccountMockup = { bio: null, coverUrl: null, posts: [
 /** Dados que o administrador preenche. */
 export type AccountData = AccountBase & PlatformStats;
 
+/** Conta banida em observação: segue vendida e fora da vitrine até o Jota decidir o que fazer com ela. */
+export interface AccountBan {
+  bannedAt: string;
+  note: string | null;
+}
+
 export type Account = AccountData & {
   id: string;
   /** Prazo da reserva feita no checkout. `null` quando não há reserva ou o pagamento já foi confirmado. */
@@ -142,6 +148,8 @@ export type Account = AccountData & {
   countryName: string;
   /** Quem da equipe anunciou a conta. Só o painel lê; nulo nas contas de antes desse registro. */
   announcedBy?: string | null;
+  /** Só o painel lê; nulo quando a conta não está em observação. */
+  ban?: AccountBan | null;
 };
 
 export type AccountOf<P extends Platform> = Extract<Account, { platform: P }>;

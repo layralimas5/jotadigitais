@@ -11,12 +11,18 @@ export interface OutsideSale {
   paymentMethod: ExpensePaymentMethod;
 }
 
+/** Destino da conta devolvida: volta para a vitrine, fica em observação como banida ou segue como vendida. */
+export const OLD_ACCOUNT_FATES = ["restock", "banned", "sold"] as const;
+
+export type OldAccountFate = (typeof OLD_ACCOUNT_FATES)[number];
+
 export interface AccountSwap {
   /** Conta que o cliente devolve. */
   oldAccountId: string;
   newAccountId: string;
-  /** A conta devolvida volta para a vitrine. */
-  restock: boolean;
+  fate: OldAccountFate;
+  /** Anotação da conta banida; nula nos outros destinos. */
+  note: string | null;
 }
 
 /** Nulos quando a conta devolvida foi marcada como vendida à mão, sem pedido nem receita. */

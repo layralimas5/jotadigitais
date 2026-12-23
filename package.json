@@ -28,6 +28,7 @@
     "db:test:pix-infinitepay": "node scripts/db-test-pix-infinitepay.mjs",
     "db:test:tickets-dec21": "node scripts/db-test-tickets-dec21.mjs",
     "db:test:preorders": "node scripts/db-test-preorders.mjs",
+    "db:test:account-bans": "node scripts/db-test-account-bans.mjs",
     "test:referral": "node scripts/referral-match-check.ts",
     "test:profile-link": "node scripts/profile-link-check.ts",
     "test:error-audit": "node scripts/error-audit-check.ts",

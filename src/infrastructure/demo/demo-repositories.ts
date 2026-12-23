@@ -201,6 +201,8 @@ export class DemoAccountRepository implements AccountRepository, AdminAccountRep
         id,
         reservedUntil: normalizedReservation(data.status, current.reservedUntil),
         countryName: countryNameIn(state, data.country),
+        // Como o gatilho `accounts_clear_ban`: conta que volta a ser vendável sai da observação.
+        ban: data.status === "sold" ? (current.ban ?? null) : null,
       };
       state.accounts[index] = account;
       return account;
@@ -257,8 +259,8 @@ export class DemoAccountRepository implements AccountRepository, AdminAccountRep
     });
   }
 
-  /** Espelha `swap_customer_account`: o pedido ou a receita passa para a conta nova. */
-  async swap({ oldAccountId, newAccountId, restock }: AccountSwap): Promise<AccountSwapResult> {
+  /** Espelha `swap_customer_account` e `swap_banned_account`: o pedido ou a receita passa para a conta nova. */
+  async swap({ oldAccountId, newAccountId, fate, note }: AccountSwap): Promise<AccountSwapResult> {
     await simulateLatency();
     return this.db.write((state) => {
       const oldAccount = state.accounts.find((account) => account.id === oldAccountId);
@@ -275,6 +277,12 @@ export class DemoAccountRepository implements AccountRepository, AdminAccountRep
       const order = soldOutsideLast ? undefined : lastOrder;
       const revenue = soldOutsideLast ? lastRevenue : undefined;
       if (!order && !revenue && oldAccount.status !== "sold") throw new InvalidAccountSwapError();
+      if (order && fate === "banned") {
+        order.bannedAt = new Date().toISOString();
+        order.bannedAccountHandle = oldAccount.handle;
+        order.banResolution = "replacement";
+        order.banNote = note;
+      }
       if (order) {
         order.accountId = newAccount.id;
         order.accountHandle = newAccount.handle;
@@ -283,11 +291,20 @@ export class DemoAccountRepository implements AccountRepository, AdminAccountRep
       }
       if (revenue) revenue.accountId = newAccount.id;
       newAccount.status = order?.status === "paid" ? "reserved" : "sold";
-      oldAccount.status = restock ? "available" : "sold";
+      oldAccount.status = fate === "restock" ? "available" : "sold";
+      oldAccount.ban = fate === "banned" ? { bannedAt: new Date().toISOString(), note } : null;
       newAccount.reservedUntil = null;
       oldAccount.reservedUntil = null;
       const buyer = order?.customer ?? (state.customers ?? []).find((record) => record.id === revenue?.customerId);
       return { customerName: buyer?.name ?? null, customerWhatsapp: buyer?.whatsapp ?? null, orderCode: order?.code ?? null };
+    });
+  }
+
+  async clearBan(id: string): Promise<void> {
+    await simulateLatency();
+    this.db.write((state) => {
+      const account = state.accounts.find((item) => item.id === id);
+      if (account) account.ban = null;
     });
   }
 
@@ -757,6 +774,7 @@ export class DemoOrderRepository implements OrderRepository, AdminOrderRepositor
       if (banned) {
         banned.status = "sold";
         banned.reservedUntil = null;
+        banned.ban = { bannedAt: new Date().toISOString(), note: ban.note };
       }
       if (!order) return;
       order.bannedAt = new Date().toISOString();
