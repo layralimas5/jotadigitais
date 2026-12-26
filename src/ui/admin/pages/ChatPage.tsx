@@ -39,7 +39,7 @@ interface ChatData {
   reads: ChatReads;
 }
 
-/** Entra no canal em tempo real enquanto a tela está aberta: é isso que faz o outro lado ver "online". */
+/** Entra no canal em tempo real enquanto a tela está aberta: é isso que faz o Jota aparecer "online" (a desenvolvedora não aparece). */
 function useChatConnection(role: ChatRole | null, onActivity: () => void) {
   const { deps } = useAdminView();
   const [presence, setPresence] = useState<ChatPresence>(NO_PRESENCE);

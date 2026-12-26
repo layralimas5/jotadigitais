@@ -30,6 +30,9 @@ export interface ChatPresence {
   typing: ReadonlySet<ChatRole>;
 }
 
+/** Só o Jota aparece "online" no chat: a desenvolvedora entra sem anunciar presença. */
+export const announcesPresence = (role: ChatRole): boolean => role !== "developer";
+
 export const CHAT_TEXT_MAX = 4000;
 
 export const otherChatRole = (role: ChatRole): ChatRole => (role === "developer" ? "admin" : "developer");

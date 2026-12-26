@@ -1,7 +1,7 @@
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { StaffChatConnection, StaffChatListener, StaffChatRepository } from "@/application/ports";
-import type { ChatReads, ChatRole, StaffChatMessage } from "@/domain/staff-chat";
+import { announcesPresence, type ChatReads, type ChatRole, type StaffChatMessage } from "@/domain/staff-chat";
 import type { ReactionEmoji } from "@/domain/reaction";
 import { stickerOf, type StickerId } from "@/domain/sticker";
 import { REACTION_COLUMNS, reactionRowSchema, replaceReaction, toReactions } from "./supabase-reactions";
@@ -99,7 +99,7 @@ export class SupabaseStaffChatRepository implements StaffChatRepository {
     channel
       .on("presence", { event: "sync" }, () => {
         online = presenceRoles(channel);
-        for (const who of typing) if (!online.has(who)) stopTyping(who);
+        for (const who of typing) if (announcesPresence(who) && !online.has(who)) stopTyping(who);
         emit();
       })
       .on("broadcast", { event: "typing" }, ({ payload }) => {
@@ -125,7 +125,7 @@ export class SupabaseStaffChatRepository implements StaffChatRepository {
         listener.onActivity();
       })
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") void channel.track({ role, at: new Date().toISOString() });
+        if (status === "SUBSCRIBED" && announcesPresence(role)) void channel.track({ role, at: new Date().toISOString() });
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") console.error(`Chat em tempo real: ${status}`);
       });
 

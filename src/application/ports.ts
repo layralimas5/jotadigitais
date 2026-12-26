@@ -618,7 +618,7 @@ export interface StaffChatRepository {
   markRead(): Promise<void>;
   /** Troca a reação de quem está logado na mensagem; nulo tira. */
   react(messageId: string, emoji: ReactionEmoji | null): Promise<void>;
-  /** Entra no canal em tempo real enquanto o chat está aberto: é isso que faz aparecer "online" para o outro. */
+  /** Entra no canal em tempo real enquanto o chat está aberto: é isso que faz o Jota aparecer "online" (a desenvolvedora não aparece). */
   connect(role: ChatRole, listener: StaffChatListener): StaffChatConnection;
 }
 
