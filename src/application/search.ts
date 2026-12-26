@@ -2,9 +2,11 @@ import type { Account } from "@/domain/account";
 import type { CustomerSummary } from "@/domain/customer";
 import type { Lead } from "@/domain/lead";
 import { formatBRL } from "@/domain/money";
-import type { Order } from "@/domain/order";
+import { isRefunded, type Order } from "@/domain/order";
 import type { Partner } from "@/domain/partner";
 import { PLATFORM_LABEL } from "@/domain/platform";
+import { isAwaitingStock } from "@/domain/preorder";
+import { isFinalized } from "@/domain/sale";
 import { normalizeSearch } from "./catalog";
 
 export const SEARCH_GROUPS = ["page", "account", "order", "customer", "lead", "partner"] as const;
@@ -45,6 +47,12 @@ const ORDER_STATUS_LABEL = {
   canceled: "cancelado",
 } as const;
 
+function orderStatusLabelOf(order: Order): string {
+  if (isRefunded(order)) return "reembolsado";
+  if (isAwaitingStock(order)) return "encomenda, esperando a conta";
+  return ORDER_STATUS_LABEL[order.status];
+}
+
 /** Tudo que dá para encontrar pelo campo de busca do topo, já com a tela que abre cada resultado. */
 export function buildSearchIndex(source: SearchSource): SearchItem[] {
   return [
@@ -60,8 +68,8 @@ export function buildSearchIndex(source: SearchSource): SearchItem[] {
       id: `order:${order.code}`,
       group: "order",
       title: `Pedido ${order.code}`,
-      subtitle: `${order.customer.name} · ${order.accountHandle} · ${ORDER_STATUS_LABEL[order.status]}`,
-      to: order.status === "delivered" ? "/admin/finalizados" : "/admin/pedidos",
+      subtitle: `${order.customer.name} · ${order.accountHandle} · ${orderStatusLabelOf(order)}`,
+      to: isFinalized(order) ? "/admin/finalizados" : "/admin/pedidos",
       keywords: `${order.code} ${order.customer.email ?? ""} ${order.customer.whatsapp ?? ""} ${order.customer.name} ${order.accountHandle}`,
     })),
     ...source.customers.map<SearchItem>((customer) => ({

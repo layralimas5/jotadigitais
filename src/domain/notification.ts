@@ -2,6 +2,7 @@ import { canUseStoreArea, type StaffAccess, type StaffPermission } from "./admin
 import { toLocalIsoDate } from "./finance";
 import { followUpStatusOf, type Lead } from "./lead";
 import { needsRefund, type Order } from "./order";
+import { isAwaitingDelivery } from "./preorder";
 
 /**
  * O sininho junta três origens:
@@ -46,7 +47,7 @@ const plural = (count: number, one: string, many: string) => (count === 1 ? one 
 export function remindersOf(orders: readonly Order[], leads: readonly Lead[], now: Date = new Date()): AppNotification[] {
   const today = toLocalIsoDate(now);
   const toDeliver: AppNotification[] = orders
-    .filter((order) => order.status === "paid")
+    .filter(isAwaitingDelivery)
     .map((order) => ({
       key: `reminder:deliver:${order.code}`,
       kind: "reminder",

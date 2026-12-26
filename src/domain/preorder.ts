@@ -53,6 +53,10 @@ export const preorderTitle = (preorder: Pick<OrderPreorder, "category" | "minFol
 export const isAwaitingStock = (order: { preorder: OrderPreorder | null; accountId: string | null; status: string; refundedAt: string | null }) =>
   order.preorder != null && order.accountId === null && order.status === "paid" && order.refundedAt === null;
 
+/** Pago e pronto para entregar: fora o reembolsado (segue `paid` no banco) e a encomenda que ainda espera a conta. */
+export const isAwaitingDelivery = (order: { preorder: OrderPreorder | null; accountId: string | null; status: string; refundedAt: string | null }) =>
+  order.status === "paid" && order.refundedAt === null && !isAwaitingStock(order);
+
 /** Passou do prazo garantido sem a conta chegar: o Jota combina dinheiro de volta ou crédito. */
 export const isPreorderOverdue = (
   order: { preorder: OrderPreorder | null; accountId: string | null; status: string; refundedAt: string | null },

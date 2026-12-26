@@ -32,6 +32,7 @@
     "test:referral": "node scripts/referral-match-check.ts",
     "test:profile-link": "node scripts/profile-link-check.ts",
     "test:error-audit": "node scripts/error-audit-check.ts",
+    "test:awaiting-delivery": "node --import jiti/register --test scripts/awaiting-delivery-check.ts",
     "test:customer-document": "node --import jiti/register --test scripts/customer-document-check.ts"
   },
   "dependencies": {

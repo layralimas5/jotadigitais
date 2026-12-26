@@ -7,6 +7,7 @@ import type { Cents } from "./money";
 import { isReservationExpired, type Order } from "./order";
 import { summarizePartners, type Partner } from "./partner";
 import { PLATFORMS, type Platform } from "./platform";
+import { isAwaitingDelivery } from "./preorder";
 import { deliveredAtOf, finalizedSales } from "./sale";
 import { countStockByCategory, type StockCount } from "./stock";
 import { stockProfitReport, type StockProfitReport } from "./stock-profit";
@@ -73,7 +74,7 @@ export interface Dashboard {
   finalizedInPeriod: number;
   /** Pedidos com reserva valendo, esperando o Pix ou o cartão. */
   awaitingPayment: number;
-  /** Pagos que ainda não foram entregues. */
+  /** Pagos que já dá para entregar: sem os reembolsados e as encomendas esperando a conta. */
   awaitingDelivery: number;
   /** Leads com retorno vencido ou marcado para hoje. */
   followUpsDue: number;
@@ -158,7 +159,7 @@ export function buildDashboard(source: DashboardSource, period: DashboardPeriod,
     last30Days: summarizeFinance(source, rangeOf("last_30_days", now), now),
     finalizedInPeriod: finalizedInPeriod.length,
     awaitingPayment: orders.filter((order) => order.status === "awaiting_payment" && !isReservationExpired(order, now)).length,
-    awaitingDelivery: orders.filter((order) => order.status === "paid").length,
+    awaitingDelivery: orders.filter(isAwaitingDelivery).length,
     followUpsDue: leads.filter((lead) => {
       const status = followUpStatusOf(lead, today);
       return status === "overdue" || status === "today";
