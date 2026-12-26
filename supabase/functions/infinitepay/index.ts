@@ -9,6 +9,8 @@
 // Nada é marcado como pago só porque alguém avisou: toda confirmação passa pelo payment_check da InfinitePay.
 //
 // Segredos (npx supabase secrets set ...): INFINITEPAY_HANDLE (InfiniteTag sem o $), SITE_URL (ex.: https://jotadigitais.com.br)
+// Opcional: INFINITEPAY_PREORDER_HANDLE (InfiniteTag da conta que recebe só as encomendas). Sem ele, tudo cai na conta principal.
+// Trocar esse segredo só sem encomenda aguardando pagamento: a conferência usa a mesma conta que gerou o link.
 // Deploy: npx supabase functions deploy infinitepay --no-verify-jwt   (o webhook da InfinitePay não manda token do Supabase)
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 import { logServerError } from "../_shared/error-log.ts";
@@ -48,6 +50,21 @@ function env(name: string): string {
   return value;
 }
 
+/** Encomenda é dinheiro de cliente que ainda não recebeu a conta: pode cair numa conta separada da loja. */
+function handleFor(isPreorder: boolean): string {
+  return (isPreorder && Deno.env.get("INFINITEPAY_PREORDER_HANDLE")) || env("INFINITEPAY_HANDLE");
+}
+
+async function handleOfPayment(service: SupabaseClient, paymentId: string): Promise<string | null> {
+  const { data, error } = await service
+    .from("order_payments")
+    .select("orders!inner(preorder_category)")
+    .eq("id", paymentId)
+    .maybeSingle<{ orders: { preorder_category: string | null } }>();
+  if (error) throw error;
+  return data ? handleFor(data.orders.preorder_category !== null) : null;
+}
+
 /** InfinitePay pede o telefone com DDI: +5511999887766. */
 function phoneOf(whatsapp: string | null): string | undefined {
   const digits = (whatsapp ?? "").replace(/\D/g, "");
@@ -71,6 +88,7 @@ interface PaymentRow {
     customer_email: string | null;
     customer_whatsapp: string | null;
     account_handle: string;
+    preorder_category: string | null;
   };
 }
 
@@ -89,7 +107,7 @@ async function createCheckout(service: SupabaseClient, body: Record<string, unkn
   const { data, error } = await service
     .from("order_payments")
     .select(
-      "id, position, method, amount_cents, status, checkout_url, orders!inner(code, status, expires_at, customer_name, customer_email, customer_whatsapp, account_handle)",
+      "id, position, method, amount_cents, status, checkout_url, orders!inner(code, status, expires_at, customer_name, customer_email, customer_whatsapp, account_handle, preorder_category)",
     )
     .eq("id", paymentId)
     .eq("orders.code", code)
@@ -111,7 +129,7 @@ async function createCheckout(service: SupabaseClient, body: Record<string, unkn
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      handle: env("INFINITEPAY_HANDLE"),
+      handle: handleFor(order.preorder_category !== null),
       order_nsu: data.id,
       items: [{ quantity: 1, price: data.amount_cents, description: `Conta ${order.account_handle} - pedido ${order.code}` }],
       redirect_url: `${env("SITE_URL")}/pedido/${order.code}`,
@@ -153,11 +171,14 @@ type CheckResult = "paid" | "not_paid" | "gateway";
 
 /** Pergunta à InfinitePay se a transação foi paga e, se foi, grava na parte do pedido. */
 async function verifyAndSettle(service: SupabaseClient, check: PaymentCheck): Promise<CheckResult> {
+  const handle = await handleOfPayment(service, check.paymentId);
+  if (!handle) return "not_paid";
+
   const response = await fetch(`${API}/payment_check`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      handle: env("INFINITEPAY_HANDLE"),
+      handle,
       order_nsu: check.paymentId,
       transaction_nsu: check.transactionNsu,
       slug: check.slug,
